@@ -13,6 +13,7 @@ import {
   Check,
 } from "lucide-react";
 import { useApp } from "../store";
+import { useEscapeLayer } from "../utils/motion";
 
 interface Slide {
   badge: string;
@@ -146,12 +147,6 @@ export function OnboardingTourModal({ open, onClose }: OnboardingTourModalProps)
   const { set } = useApp();
   const [currentSlide, setCurrentSlide] = useState(0);
 
-  if (!open) return null;
-
-  const slide = TOUR_SLIDES[currentSlide];
-  const IconComponent = slide.icon;
-  const isLast = currentSlide === TOUR_SLIDES.length - 1;
-
   const handleFinish = () => {
     set((s) => ({
       ...s,
@@ -162,6 +157,14 @@ export function OnboardingTourModal({ open, onClose }: OnboardingTourModalProps)
     }));
     onClose();
   };
+
+  useEscapeLayer(open, handleFinish, 80);
+
+  if (!open) return null;
+
+  const slide = TOUR_SLIDES[currentSlide];
+  const IconComponent = slide.icon;
+  const isLast = currentSlide === TOUR_SLIDES.length - 1;
 
   const handleNext = () => {
     if (isLast) {
@@ -179,7 +182,7 @@ export function OnboardingTourModal({ open, onClose }: OnboardingTourModalProps)
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 backdrop-blur-md animate-fade-in"
       style={{ background: "rgba(0, 0, 0, 0.65)" }}
       onClick={(e) => {
         if (e.target === e.currentTarget) handleFinish();
@@ -240,7 +243,7 @@ export function OnboardingTourModal({ open, onClose }: OnboardingTourModalProps)
         </div>
 
         {/* Content Body */}
-        <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
+        <div className="p-6 space-y-4 max-h-[60dvh] overflow-y-auto">
           <p className="text-sm font-medium text-[var(--mut)]">
             {slide.tagline}
           </p>

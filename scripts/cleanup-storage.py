@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 LifeLog GitHub Actions Storage & Workflow Purge Utility
-Purges old workflow runs, stored artifacts, and build caches to free 0.5 GB Actions storage quota.
+Keeps only the latest N workflow runs (default 10) and their artifacts across the entire repo,
+and deletes all older runs, artifacts, and stale caches automatically.
 """
 
 import sys
@@ -11,6 +12,7 @@ import urllib.request
 import urllib.error
 import time
 
+
 def api_request(url, token, method="GET"):
     req = urllib.request.Request(
         url,
@@ -18,9 +20,9 @@ def api_request(url, token, method="GET"):
             "Authorization": f"Bearer {token}",
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "Actions-Storage-Purge"
+            "User-Agent": "Actions-Storage-Purge",
         },
-        method=method
+        method=method,
     )
     try:
         with urllib.request.urlopen(req) as resp:
@@ -40,61 +42,15 @@ def api_request(url, token, method="GET"):
         print(f"  ⚠️ Error: {ex}")
         return None
 
-def purge_artifacts(repo, token):
-    print(f"\n📦 Step 1: Purging all stored artifacts in {repo}...")
-    deleted = 0
-    freed_bytes = 0
-    while True:
-        data = api_request(f"https://api.github.com/repos/{repo}/actions/artifacts?per_page=100", token)
-        if not data or not data.get("artifacts"):
-            break
-        artifacts = data["artifacts"]
-        if not artifacts:
-            break
-        batch_deleted = 0
-        for art in artifacts:
-            art_id = art["id"]
-            size = art.get("size_in_bytes", 0)
-            success = api_request(f"https://api.github.com/repos/{repo}/actions/artifacts/{art_id}", token, method="DELETE")
-            if success:
-                deleted += 1
-                batch_deleted += 1
-                freed_bytes += size
-                if deleted % 10 == 0:
-                    print(f"  ...deleted {deleted} artifacts ({freed_bytes / (1024*1024):.1f} MB freed)")
-            time.sleep(0.2)
-        if batch_deleted == 0:
-            # Prevent infinite loop if unable to delete
-            break
-    print(f"  ✅ Finished: Deleted {deleted} artifacts, freed {freed_bytes / (1024*1024):.2f} MB storage.")
 
-def purge_caches(repo, token):
-    print(f"\n💾 Step 2: Purging build caches in {repo}...")
-    total_deleted = 0
-    while True:
-        data = api_request(f"https://api.github.com/repos/{repo}/actions/caches?per_page=100", token)
-        if not data or not data.get("actions_caches"):
-            break
-        caches = data["actions_caches"]
-        if not caches:
-            break
-        batch_deleted = 0
-        for c in caches:
-            success = api_request(f"https://api.github.com/repos/{repo}/actions/caches/{c['id']}", token, method="DELETE")
-            if success:
-                total_deleted += 1
-                batch_deleted += 1
-            time.sleep(0.2)
-        if batch_deleted == 0:
-            break
-    print(f"  ✅ Deleted {total_deleted} caches.")
-
-def purge_runs(repo, token, keep_count=1):
-    print(f"\n🔄 Step 3: Purging old workflow runs in {repo} (keeping latest {keep_count})...")
+def fetch_all_runs(repo, token):
     all_runs = []
     page = 1
     while True:
-        data = api_request(f"https://api.github.com/repos/{repo}/actions/runs?per_page=100&page={page}", token)
+        data = api_request(
+            f"https://api.github.com/repos/{repo}/actions/runs?per_page=100&page={page}",
+            token,
+        )
         if not data or not data.get("workflow_runs"):
             break
         runs = data["workflow_runs"]
@@ -102,41 +58,149 @@ def purge_runs(repo, token, keep_count=1):
         if len(runs) < 100:
             break
         page += 1
+    all_runs.sort(key=lambda r: r["id"], reverse=True)
+    return all_runs
 
+
+def fetch_all_artifacts(repo, token):
+    all_artifacts = []
+    page = 1
+    while True:
+        data = api_request(
+            f"https://api.github.com/repos/{repo}/actions/artifacts?per_page=100&page={page}",
+            token,
+        )
+        if not data or not data.get("artifacts"):
+            break
+        artifacts = data["artifacts"]
+        all_artifacts.extend(artifacts)
+        if len(artifacts) < 100:
+            break
+        page += 1
+    all_artifacts.sort(key=lambda a: a["id"], reverse=True)
+    return all_artifacts
+
+
+def purge_old_artifacts(repo, token, kept_run_ids, keep_count=10):
+    print(f"\n📦 Step 1: Purging artifacts older than the latest {keep_count} runs in {repo}...")
+    artifacts = fetch_all_artifacts(repo, token)
+    print(f"  Found {len(artifacts)} total artifacts in {repo}.")
+
+    deleted = 0
+    freed_bytes = 0
+    kept_orphan = 0
+
+    for art in artifacts:
+        art_id = art["id"]
+        run_id = (art.get("workflow_run") or {}).get("id")
+        if run_id and run_id in kept_run_ids:
+            continue
+        if not run_id and kept_orphan < keep_count:
+            kept_orphan += 1
+            continue
+
+        size = art.get("size_in_bytes", 0)
+        success = api_request(
+            f"https://api.github.com/repos/{repo}/actions/artifacts/{art_id}",
+            token,
+            method="DELETE",
+        )
+        if success:
+            deleted += 1
+            freed_bytes += size
+            if deleted % 10 == 0:
+                print(
+                    f"  ...deleted {deleted} artifacts ({freed_bytes / (1024 * 1024):.1f} MB freed)"
+                )
+        time.sleep(0.2)
+
+    print(
+        f"  ✅ Finished: Deleted {deleted} old artifacts, freed {freed_bytes / (1024 * 1024):.2f} MB storage."
+    )
+
+
+def purge_old_caches(repo, token, keep_count=10):
+    print(f"\n💾 Step 2: Purging excess build caches in {repo} (keeping latest {keep_count})...")
+    all_caches = []
+    page = 1
+    while True:
+        data = api_request(
+            f"https://api.github.com/repos/{repo}/actions/caches?per_page=100&page={page}",
+            token,
+        )
+        if not data or not data.get("actions_caches"):
+            break
+        caches = data["actions_caches"]
+        all_caches.extend(caches)
+        if len(caches) < 100:
+            break
+        page += 1
+
+    all_caches.sort(key=lambda c: c.get("last_accessed_at", ""), reverse=True)
+    to_delete = all_caches[keep_count:]
+
+    total_deleted = 0
+    for c in to_delete:
+        success = api_request(
+            f"https://api.github.com/repos/{repo}/actions/caches/{c['id']}",
+            token,
+            method="DELETE",
+        )
+        if success:
+            total_deleted += 1
+        time.sleep(0.2)
+
+    print(f"  ✅ Deleted {total_deleted} old caches (kept {min(len(all_caches), keep_count)}).")
+
+
+def purge_old_runs(repo, token, all_runs, keep_count=10):
+    print(f"\n🔄 Step 3: Purging old workflow runs in {repo} (keeping latest {keep_count})...")
     total_runs = len(all_runs)
     print(f"  Found {total_runs} total workflow runs in {repo}.")
 
-    # Sort descending by id to preserve the most recent
-    all_runs.sort(key=lambda r: r["id"], reverse=True)
     to_delete = all_runs[keep_count:]
-    print(f"  Preserving latest {min(total_runs, keep_count)} run(s). Deleting {len(to_delete)} older runs...")
+    print(
+        f"  Preserving latest {min(total_runs, keep_count)} run(s). Deleting {len(to_delete)} older runs..."
+    )
 
     deleted = 0
     for r in to_delete:
         run_id = r["id"]
-        if r.get("status") == "in_progress":
+        if r.get("status") in ("in_progress", "queued", "waiting"):
             continue
-        success = api_request(f"https://api.github.com/repos/{repo}/actions/runs/{run_id}", token, method="DELETE")
+        success = api_request(
+            f"https://api.github.com/repos/{repo}/actions/runs/{run_id}",
+            token,
+            method="DELETE",
+        )
         if success:
             deleted += 1
             if deleted % 20 == 0:
                 print(f"  ...deleted {deleted}/{len(to_delete)} workflow runs")
         time.sleep(0.25)
 
-    print(f"  ✅ Finished: Successfully deleted {deleted} workflow runs.")
+    print(f"  ✅ Finished: Successfully deleted {deleted} old workflow runs.")
 
-def clean_repository(repo, token, keep_count=1):
+
+def clean_repository(repo, token, keep_count=10):
     print("\n" + "=" * 65)
     print(f"  🚀 Starting Storage Purge for: {repo}")
     print("=" * 65)
-    purge_artifacts(repo, token)
-    purge_caches(repo, token)
-    purge_runs(repo, token, keep_count)
-    print(f"✨ {repo} is now clean!")
+    all_runs = fetch_all_runs(repo, token)
+    kept_run_ids = {r["id"] for r in all_runs[:keep_count]}
+    purge_old_artifacts(repo, token, kept_run_ids, keep_count)
+    purge_old_caches(repo, token, keep_count)
+    purge_old_runs(repo, token, all_runs, keep_count)
+    print(f"✨ {repo} is now clean (latest {keep_count} runs preserved)!")
+
 
 def main():
-    token = os.environ.get("RELEASES_TOKEN") or os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-    keep_count = 1
+    token = (
+        os.environ.get("GITHUB_TOKEN")
+        or os.environ.get("GH_TOKEN")
+        or os.environ.get("RELEASES_TOKEN")
+    )
+    keep_count = 10
     custom_repos = []
 
     args = sys.argv[1:]
@@ -168,15 +232,12 @@ def main():
 
     if not token:
         print("❌ Error: GitHub Token required.")
-        print("Usage:")
-        print("  python3 scripts/cleanup-storage.py <YOUR_GITHUB_TOKEN>")
-        print("  python3 scripts/cleanup-storage.py --token <TOKEN> --keep 1 --repos Owner/Repo1 Owner/Repo2")
-        print("  export GITHUB_TOKEN=<TOKEN> && python3 scripts/cleanup-storage.py")
         sys.exit(1)
 
-    repos_to_clean = custom_repos if custom_repos else ["Krrish1411/Lifelog", "Krrish1411/Lifelog-Releases"]
+    default_repo = os.environ.get("GITHUB_REPOSITORY") or "Krrish1411/Lifelog"
+    repos_to_clean = custom_repos if custom_repos else [default_repo]
     print(f"Target Repositories: {repos_to_clean}")
-    print(f"Keeping latest {keep_count} run(s) per repo.")
+    print(f"Keeping latest {keep_count} run(s) and their artifacts per repo.")
 
     for repo in repos_to_clean:
         try:
@@ -184,6 +245,6 @@ def main():
         except Exception as e:
             print(f"❌ Error while cleaning {repo}: {e}")
 
+
 if __name__ == "__main__":
     main()
-

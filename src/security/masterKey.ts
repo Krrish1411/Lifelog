@@ -13,7 +13,15 @@ const td = new TextDecoder();
 
 const PBKDF2_ITERATIONS = 600000;
 const CACHED_KEY_STORAGE = "lifelog.cached_vault_key.v1";
+export const VAULT_LOCKED_STORAGE = "lifelog.vault.locked";
 const VERIFICATION_TOKEN = "__LIFELOG_VERIFY_TOKEN_V1__";
+
+export class VaultLockedError extends Error {
+  constructor(message = "Vault is locked. Master password required.") {
+    super(message);
+    this.name = "VaultLockedError";
+  }
+}
 
 function bufToB64(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
@@ -86,7 +94,7 @@ export async function deriveMasterKey(
     },
     keyMaterial,
     { name: "AES-GCM", length: 256 },
-    true, // extractable so it can be cached in device secure storage
+    false, // non-extractable: kept strictly in RAM, never exported to localStorage
     ["encrypt", "decrypt"]
   );
 }
@@ -131,55 +139,69 @@ export async function verifyMasterKey(
 }
 
 /**
- * Cache the active master key securely in local device storage
- * so the user does not need to re-enter their password on daily launches.
+ * Hold the unlocked Master Key strictly in RAM for the active session
+ * and purge any legacy localStorage cached key from earlier builds.
  */
 export async function cacheMasterKeyOnDevice(key: CryptoKey): Promise<void> {
-  try {
-    if (typeof localStorage !== "undefined") {
-      const raw = await crypto.subtle.exportKey("raw", key);
-      localStorage.setItem(CACHED_KEY_STORAGE, bufToB64(raw));
-      activeMasterKey = key;
-    }
-  } catch (err) {
-    console.warn("Could not cache key in device storage:", err);
+  activeMasterKey = key;
+  if (typeof localStorage !== "undefined") {
+    localStorage.removeItem(CACHED_KEY_STORAGE);
+    localStorage.setItem(VAULT_LOCKED_STORAGE, "1");
   }
 }
 
 /**
- * Retrieve the locally cached Master Key from device storage, if present.
+ * Retrieve the in-memory unlocked Master Key, if present.
  */
 export async function getCachedMasterKey(): Promise<CryptoKey | null> {
-  if (activeMasterKey) return activeMasterKey;
-  if (typeof localStorage === "undefined") return null;
-
-  try {
-    const stored = localStorage.getItem(CACHED_KEY_STORAGE);
-    if (!stored) return null;
-
-    const key = await crypto.subtle.importKey(
-      "raw",
-      b64ToBytes(stored),
-      { name: "AES-GCM" },
-      true,
-      ["encrypt", "decrypt"]
-    );
-    activeMasterKey = key;
-    return key;
-  } catch (err) {
-    console.warn("Failed to load cached master key:", err);
-    return null;
-  }
+  return activeMasterKey;
 }
 
 /**
- * Clear cached key from device (e.g. on manual vault lock or logout)
+ * Clear in-memory unlocked key (e.g. on manual vault lock).
  */
 export function clearCachedMasterKey(): void {
   activeMasterKey = null;
   if (typeof localStorage !== "undefined") {
     localStorage.removeItem(CACHED_KEY_STORAGE);
   }
+}
+
+/**
+ * Clear the master-password lock marker (used when removing master password or erasing vault).
+ */
+export function clearVaultLockFlag(): void {
+  activeMasterKey = null;
+  if (typeof localStorage !== "undefined") {
+    localStorage.removeItem(CACHED_KEY_STORAGE);
+    localStorage.removeItem(VAULT_LOCKED_STORAGE);
+  }
+}
+
+/**
+ * Check if a Master Password is enabled on this vault via SQLite meta rows or lock marker.
+ */
+export async function isMasterPasswordEnabled(
+  metaRows?: { key: string; value: string }[]
+): Promise<boolean> {
+  if (metaRows && metaRows.length > 0) {
+    const row = metaRows.find((r) => r.key === "has_master_password");
+    if (row) {
+      const enabled = row.value === "true";
+      if (typeof localStorage !== "undefined") {
+        if (enabled) {
+          localStorage.setItem(VAULT_LOCKED_STORAGE, "1");
+        } else {
+          localStorage.removeItem(VAULT_LOCKED_STORAGE);
+        }
+      }
+      return enabled;
+    }
+  }
+  if (typeof localStorage !== "undefined") {
+    return localStorage.getItem(VAULT_LOCKED_STORAGE) === "1";
+  }
+  return false;
 }
 
 /**
@@ -224,22 +246,20 @@ export async function decryptData<T = unknown>(
 
 /**
  * Get the active database encryption key.
- * Priority:
- * 1. Device-Bound Hardware Key (AES-GCM-256) for instant, frictionless local storage.
- * 2. Active Master Key (if explicitly set in-memory)
- * 3. Cached Master Key
+ * Enforces Master Password lock state before ever touching the device key.
  */
-export async function getActiveVaultKey(): Promise<CryptoKey> {
+export async function getActiveVaultKey(
+  metaRows?: { key: string; value: string }[]
+): Promise<CryptoKey> {
+  const locked = await isMasterPasswordEnabled(metaRows);
+  if (locked) {
+    if (!activeMasterKey) {
+      throw new VaultLockedError("Vault is locked. Master password required.");
+    }
+    return activeMasterKey;
+  }
   if (activeMasterKey) return activeMasterKey;
-
   const deviceKey = await getDeviceKey();
   if (deviceKey) return deviceKey;
-
-  const cached = await getCachedMasterKey();
-  if (cached) {
-    activeMasterKey = cached;
-    return cached;
-  }
-
   throw new Error("Unable to obtain local device encryption key");
 }

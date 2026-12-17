@@ -3,6 +3,7 @@ import { CalendarDays, Check, ExternalLink, FileText, Flame, Pencil, Play, Plus,
 import { LIFE_LOG_PROJECT_ID, type Task } from "../types";
 import { QUOTES } from "../types";
 import { useApp } from "../store";
+import { useMinuteTick } from "../context/TimerTickContext";
 import {
   addDaysIso,
   fmtClock,
@@ -19,9 +20,11 @@ import {
   trackedByDay,
   uid,
 } from "../utils/core";
-import { decryptText, encryptText, getDeviceKey } from "../utils/crypto";
+import { decryptText, encryptText } from "../utils/crypto";
+import { getActiveVaultKey } from "../security/masterKey";
 import { requestDailyNote } from "../utils/nav";
 import { Btn, EmptyState, Modal, TextArea, TextInput, Toggle, cn } from "../components/ui";
+import { playHabitChime, playTimerToggleSound } from "../utils/audio";
 import { triggerHaptic } from "../utils/native";
 
 const ENERGY_OPTIONS = [
@@ -72,7 +75,8 @@ const DEFAULT_DASHBOARD_WIDGETS: Record<string, boolean> = {
 
 export function Dashboard() {
   const app = useApp();
-  const { state, set, setView, requestFocus, openTaskDialog, toggleDone, toast, liveTick } = app;
+  const { state, set, setView, requestFocus, openTaskDialog, toggleDone, toast } = app;
+  const minuteTick = useMinuteTick();
   const today = todayIso();
   const [quick, setQuick] = useState("");
   const [flashTab, setFlashTab] = useState<"1w" | "1m" | "1y">("1w");
@@ -83,6 +87,7 @@ export function Dashboard() {
   const [mood, setMood] = useState("");
   const feelingInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [expandedSubtasks, setExpandedSubtasks] = useState<Record<string, boolean>>({});
 
   const widgets: Record<string, boolean> = {
     ...DEFAULT_DASHBOARD_WIDGETS,
@@ -136,7 +141,7 @@ export function Dashboard() {
     if (!note) return;
     noteLoadedFor.current = today;
     setNoteStatus("loading");
-    getDeviceKey()
+    getActiveVaultKey()
       .then((k) => decryptText(k, note.blob))
       .then((text) => {
         if (noteLoadedFor.current === today) {
@@ -150,7 +155,7 @@ export function Dashboard() {
     if (noteLoadedFor.current !== today || noteStatus !== "dirty") return;
     const t = setTimeout(async () => {
       setNoteStatus("saving");
-      const key = await getDeviceKey();
+      const key = await getActiveVaultKey();
       const blob = await encryptText(key, noteText);
       set((s) => ({
         ...s,
@@ -163,7 +168,7 @@ export function Dashboard() {
   }, [noteText, noteStatus, today]);
 
   /* ---------- derived numbers ---------- */
-  const tracked = useMemo(() => trackedByDay(state.sessions), [state.sessions, liveTick]);
+  const tracked = useMemo(() => trackedByDay(state.sessions), [state.sessions, minuteTick]);
   const todayMin = tracked.get(today) ?? 0;
   const startOfDay = parseIso(today).getTime();
   const weekMin = useMemo(() => {
@@ -173,7 +178,7 @@ export function Dashboard() {
   }, [tracked, today]);
   const sessionsToday = useMemo(
     () => state.sessions.filter((s) => s.startedAt >= startOfDay && s.mode !== "break"),
-    [state.sessions, startOfDay, liveTick],
+    [state.sessions, startOfDay, minuteTick],
   );
   const anyRunning = state.sessions.some((s) => s.status === "running");
   const lastSessionAt = sessionsToday.reduce((a, s) => Math.max(a, s.endedAt ?? s.startedAt), 0);
@@ -220,6 +225,95 @@ export function Dashboard() {
     return () => clearInterval(t);
   }, []);
   const busyNow = schedule.find((t) => nowMin >= hmToMin(t.dueTime ?? "") && nowMin < hmToMin(t.dueTime ?? "") + t.durationMin);
+
+  type NowUpNextItem = {
+    task: Task;
+    subtaskId?: string | null;
+    startMin: number;
+    endMin: number;
+    timeStr: string;
+    label: string;
+    isNow: boolean;
+  };
+  const nowUpNext = useMemo<NowUpNextItem | null>(() => {
+    const slots: NowUpNextItem[] = [];
+    for (const t of state.tasks) {
+      if (state.settings.showLifeLogProject === false && t.projectId === LIFE_LOG_PROJECT_ID) continue;
+      if (t.done) continue;
+      if (t.timeBlocks && t.timeBlocks.length > 0) {
+        for (const b of t.timeBlocks) {
+          if (b.done || b.date !== today || !b.time) continue;
+          const startMin = hmToMin(b.time);
+          const endMin = startMin + Math.max(5, b.durationMin || 30);
+          slots.push({
+            task: t,
+            subtaskId: b.subtaskId ?? null,
+            startMin,
+            endMin,
+            timeStr: b.time,
+            label: b.label ? `${t.title} · ${b.label}` : t.title,
+            isNow: nowMin >= startMin && nowMin < endMin,
+          });
+        }
+      } else if (t.due === today && t.dueTime) {
+        const startMin = hmToMin(t.dueTime);
+        const endMin = startMin + Math.max(5, t.durationMin || 30);
+        slots.push({
+          task: t,
+          startMin,
+          endMin,
+          timeStr: t.dueTime,
+          label: t.title,
+          isNow: nowMin >= startMin && nowMin < endMin,
+        });
+      }
+    }
+    slots.sort((a, b) => a.startMin - b.startMin);
+    const active = slots.find((x) => x.isNow);
+    if (active) return active;
+    return slots.find((x) => x.startMin >= nowMin) ?? null;
+  }, [state.tasks, today, nowMin, state.settings.showLifeLogProject]);
+
+  const toggleSubtaskInline = (taskId: string, subtaskId: string) => {
+    const ts = Date.now();
+    triggerHaptic("light");
+    set((s) => ({
+      ...s,
+      tasks: s.tasks.map((t) =>
+        t.id === taskId
+          ? {
+              ...t,
+              subtasks: t.subtasks.map((st) =>
+                st.id === subtaskId ? { ...st, done: !st.done, doneAt: !st.done ? ts : null } : st
+              ),
+            }
+          : t
+      ),
+    }));
+  };
+
+  const toggleDashboardHabit = (habitId: string) => {
+    const h = state.habits.find((x) => x.id === habitId);
+    if (!h) return;
+    const done = h.completions.includes(today);
+    triggerHaptic("light");
+    if (!done) playHabitChime();
+    else playTimerToggleSound(true);
+    set((s) => ({
+      ...s,
+      habits: s.habits.map((item) => {
+        if (item.id !== habitId) return item;
+        const nextComp = done
+          ? item.completions.filter((d) => d !== today)
+          : [...item.completions, today];
+        const nextCounts = { ...(item.dailyCounts ?? {}) };
+        if (done) delete nextCounts[today];
+        else nextCounts[today] = item.targetCount ?? 1;
+        return { ...item, completions: nextComp, dailyCounts: nextCounts };
+      }),
+    }));
+    toast(done ? `${h.name} unmarked` : `${h.name} kept today!`, done ? "warn" : "ok");
+  };
 
   const bestHabit = useMemo(() => {
     let best: { name: string; emoji: string; cur: number } | null = null;
@@ -460,45 +554,82 @@ export function Dashboard() {
         {dueTasks.map((t) => {
           const proj = state.projects.find((p) => p.id === t.projectId);
           const overdue = t.due && t.due < today;
+          const isSubOpen = !!expandedSubtasks[t.id];
+          const doneSubs = t.subtasks.filter((st) => st.done).length;
           return (
             <div
               key={t.id}
-              className="group flex items-center gap-2 rounded-xl border px-2.5 py-2 transition-all w-full min-w-0 overflow-hidden"
+              className="group flex flex-col gap-1.5 rounded-xl border px-2.5 py-2 transition-all w-full min-w-0 overflow-hidden"
               style={{ borderColor: "var(--line)", background: "var(--bg)" }}
             >
-              <button
-                onClick={() => toggleDone(t.id)}
-                className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-md border transition-all hover:scale-110 active:scale-95"
-                style={{ borderColor: proj?.color ?? "var(--accent)", cursor: "pointer" }}
-                aria-label="Complete"
-              >
-                <Check size={11} style={{ opacity: 0, transition: "opacity .1s" }} className="group-hover:opacity-60" />
-              </button>
-              <div className="min-w-0 flex-1 overflow-hidden">
-                <div className="flex items-center gap-1.5 text-[13px] font-bold min-w-0 w-full">
-                  {t.emoji && <span className="shrink-0">{t.emoji}</span>}
-                  <span className="truncate flex-1 min-w-0">{t.title}</span>
-                  {t.recurrence && <RotateCcw size={11} className="shrink-0" style={{ color: "var(--mut)" }} />}
-                </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] font-semibold min-w-0" style={{ color: "var(--mut)" }}>
-                  <span className="inline-block h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: proj?.color }} />
-                  <span className="truncate max-w-[100px] sm:max-w-[150px]">{proj?.name}</span>
-                  {t.dueTime && <span className="chip !py-0 text-[10px]">▦ {t.dueTime} · {t.durationMin}m</span>}
-                  {overdue && <span style={{ color: "var(--danger)" }}>overdue · {fmtDayShort(t.due ?? today)}</span>}
-                  {t.estimateMin > 0 && <span>est {fmtDur(t.estimateMin)}</span>}
-                  {taskTracked(t.id) > 0 && <span style={{ color: "var(--accent)" }}>▸ {fmtDur(taskTracked(t.id))} logged</span>}
-                </div>
-              </div>
-              {!compact && (
+              <div className="flex items-center gap-2 min-w-0 w-full">
                 <button
-                  type="button"
-                  onClick={() => requestFocus(t.id)}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-[var(--mut)] hover:text-[var(--accent)] hover:border-[var(--accent)] active:scale-95 transition-all cursor-pointer"
-                  title="Open in Focus mode"
-                  aria-label="Focus on task"
+                  onClick={() => toggleDone(t.id)}
+                  className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-md border transition-all hover:scale-110 active:scale-95"
+                  style={{ borderColor: proj?.color ?? "var(--accent)", cursor: "pointer" }}
+                  aria-label="Complete"
                 >
-                  <Play size={12} />
+                  <Check size={11} style={{ opacity: 0, transition: "opacity .1s" }} className="group-hover:opacity-60" />
                 </button>
+                <div className="min-w-0 flex-1 overflow-hidden">
+                  <div className="flex items-center gap-1.5 text-[13px] font-bold min-w-0 w-full">
+                    {t.emoji && <span className="shrink-0">{t.emoji}</span>}
+                    <span className="truncate flex-1 min-w-0">{t.title}</span>
+                    {t.recurrence && <RotateCcw size={11} className="shrink-0" style={{ color: "var(--mut)" }} />}
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] font-semibold min-w-0" style={{ color: "var(--mut)" }}>
+                    <span className="inline-block h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: proj?.color }} />
+                    <span className="truncate max-w-[100px] sm:max-w-[150px]">{proj?.name}</span>
+                    {t.dueTime && <span className="chip !py-0 text-[10px]">▦ {t.dueTime} · {t.durationMin}m</span>}
+                    {overdue && <span style={{ color: "var(--danger)" }}>overdue · {fmtDayShort(t.due ?? today)}</span>}
+                    {t.estimateMin > 0 && <span>est {fmtDur(t.estimateMin)}</span>}
+                    {taskTracked(t.id) > 0 && <span style={{ color: "var(--accent)" }}>▸ {fmtDur(taskTracked(t.id))} logged</span>}
+                    {t.subtasks.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setExpandedSubtasks((prev) => ({ ...prev, [t.id]: !prev[t.id] }))}
+                        className="chip !py-0 text-[10px] hover:border-[var(--accent)] cursor-pointer"
+                      >
+                        {isSubOpen ? "▾" : "▸"} {doneSubs}/{t.subtasks.length} steps
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {!compact && (
+                  <button
+                    type="button"
+                    onClick={() => requestFocus(t.id)}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-[var(--mut)] hover:text-[var(--accent)] hover:border-[var(--accent)] active:scale-95 transition-all cursor-pointer"
+                    title="Open in Focus mode"
+                    aria-label="Focus on task"
+                  >
+                    <Play size={12} />
+                  </button>
+                )}
+              </div>
+              {isSubOpen && t.subtasks.length > 0 && (
+                <div className="ml-6 flex flex-col gap-1 border-l pl-2.5 pt-0.5" style={{ borderColor: "var(--line)" }}>
+                  {t.subtasks.map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => toggleSubtaskInline(t.id, st.id)}
+                      className="flex items-center gap-2 text-left text-[11.5px] font-semibold cursor-pointer hover:opacity-85"
+                    >
+                      <span
+                        className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border text-[9px]"
+                        style={
+                          st.done
+                            ? { background: "var(--ok)", borderColor: "var(--ok)", color: "#fff" }
+                            : { borderColor: "var(--line)" }
+                        }
+                      >
+                        {st.done ? "✓" : ""}
+                      </span>
+                      <span className={cn("truncate", st.done && "line-through opacity-55")}>{st.title}</span>
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
           );
@@ -739,6 +870,45 @@ export function Dashboard() {
         </div>
       )}
 
+      {/* ------- Now / Up Next Hero Strip ------- */}
+      {nowUpNext && (
+        <div
+          className="card card-hover flex flex-wrap items-center justify-between gap-3 px-4 py-3 w-full min-w-0"
+          style={{
+            borderColor: nowUpNext.isNow ? "var(--accent)" : "var(--line)",
+            background: nowUpNext.isNow ? "var(--accent-soft)" : "var(--panel)",
+          }}
+        >
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <span
+              className="chip !py-0.5 text-[10px] font-bold uppercase shrink-0"
+              style={
+                nowUpNext.isNow
+                  ? { background: "var(--danger)", borderColor: "var(--danger)", color: "#fff" }
+                  : { borderColor: "var(--accent)", color: "var(--accent)" }
+              }
+            >
+              {nowUpNext.isNow ? "NOW" : `IN ${fmtDur(Math.max(1, nowUpNext.startMin - nowMin))}`}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[13.5px] font-bold">
+                {nowUpNext.task.emoji ? `${nowUpNext.task.emoji} ` : ""}{nowUpNext.label}
+              </div>
+              <div className="text-[11px] font-semibold tnum" style={{ color: "var(--mut)" }}>
+                {nowUpNext.timeStr} – {minToHm(nowUpNext.endMin)} ({fmtDur(nowUpNext.endMin - nowUpNext.startMin)})
+              </div>
+            </div>
+          </div>
+          <Btn
+            variant="primary"
+            size="sm"
+            onClick={() => requestFocus(nowUpNext.task.id, nowUpNext.subtaskId ?? null)}
+          >
+            <Play size={12} /> Start Focus
+          </Btn>
+        </div>
+      )}
+
       {/* ------- main grid ------- */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr] w-full min-w-0">
         <div className="stagger flex flex-col gap-4 w-full min-w-0">
@@ -833,20 +1003,29 @@ export function Dashboard() {
                 <div className="font-display text-[15px] font-bold tracking-tight truncate">Habit flames</div>
                 <Btn size="sm" variant="ghost" onClick={() => setView("habits")} className="shrink-0">Open habits</Btn>
               </div>
-              <div className="mt-2 flex flex-col gap-2 w-full min-w-0">
-                {state.habits.length === 0 && (
+              <div className="mt-2 flex flex-col gap-1.5 w-full min-w-0">
+                {state.habits.filter((h) => !h.archived).length === 0 && (
                   <EmptyState icon={Flame} title="No habits yet" body="Create one in the Habits tab." />
                 )}
-                {state.habits.slice(0, 3).map((h) => {
+                {state.habits.filter((h) => !h.archived).slice(0, 4).map((h) => {
                   const doneTodayH = h.completions.includes(today);
                   return (
-                    <div key={h.id} className="flex items-center gap-2 min-w-0 w-full">
+                    <button
+                      key={h.id}
+                      type="button"
+                      onClick={() => toggleDashboardHabit(h.id)}
+                      className="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-all hover:border-[var(--accent)] min-w-0 w-full cursor-pointer"
+                      style={{
+                        borderColor: doneTodayH ? "color-mix(in srgb, var(--ok) 45%, var(--line))" : "var(--line)",
+                        background: doneTodayH ? "color-mix(in srgb, var(--ok) 8%, var(--bg))" : "var(--bg)",
+                      }}
+                    >
                       <span className="text-[16px] shrink-0">{h.emoji}</span>
                       <span className="flex-1 truncate text-[13px] font-bold min-w-0">{h.name}</span>
                       <span className="chip !py-0 text-[10px] shrink-0" style={{ color: doneTodayH ? "var(--ok)" : "var(--mut)" }}>
-                        <Flame size={10} /> {doneTodayH ? "done" : "pending"}
+                        <Flame size={10} /> {doneTodayH ? "done" : "tap to log"}
                       </span>
-                    </div>
+                    </button>
                   );
                 })}
               </div>

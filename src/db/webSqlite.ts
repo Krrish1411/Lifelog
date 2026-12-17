@@ -13,11 +13,21 @@ const DB_BLOB_KEY = "lifelog.sqlite3";
 let sqlJsPromise: Promise<SqlJsStatic> | null = null;
 let dbInstance: Database | null = null;
 let saveDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingFlushNeeded = false;
+let lifecycleListenersBound = false;
+let corruptDbHandler: ((message: string) => void) | null = null;
+
+export function onWebSqliteCorrupt(handler: (message: string) => void): () => void {
+  corruptDbHandler = handler;
+  return () => {
+    if (corruptDbHandler === handler) corruptDbHandler = null;
+  };
+}
 
 function getSqlJs(): Promise<SqlJsStatic> {
   if (!sqlJsPromise) {
     sqlJsPromise = initSqlJs({
-      locateFile: (file) => `/${file}`,
+      locateFile: (file) => `${import.meta.env.BASE_URL}${file}`,
     });
   }
   return sqlJsPromise;
@@ -78,21 +88,65 @@ async function persistBinaryToIDB(data: Uint8Array): Promise<void> {
   }
 }
 
+async function backupCorruptBinaryInIDB(data: Uint8Array): Promise<string | null> {
+  const backupKey = `lifelog_corrupt_backup_${Date.now()}`;
+  try {
+    const idb = await openBinaryIDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = idb.transaction(IDB_STORE, "readwrite");
+      const store = tx.objectStore(IDB_STORE);
+      store.put(data, backupKey);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    return backupKey;
+  } catch (err) {
+    console.error("Failed to back up corrupt SQLite binary:", err);
+    return null;
+  }
+}
+
+export function flushPendingPersistence(): void {
+  if (!dbInstance || !pendingFlushNeeded) return;
+  if (saveDebounceTimer) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = null;
+  }
+  pendingFlushNeeded = false;
+  try {
+    const exported = dbInstance.export();
+    void persistBinaryToIDB(exported);
+  } catch (err) {
+    console.error("Failed flushing SQLite database:", err);
+  }
+}
+
+function bindLifecycleFlushListeners(): void {
+  if (lifecycleListenersBound || typeof window === "undefined") return;
+  lifecycleListenersBound = true;
+  window.addEventListener("pagehide", () => {
+    flushPendingPersistence();
+  });
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        flushPendingPersistence();
+      }
+    });
+  }
+}
+
 function schedulePersistence() {
+  pendingFlushNeeded = true;
   if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
   saveDebounceTimer = setTimeout(() => {
-    if (dbInstance) {
-      try {
-        const exported = dbInstance.export();
-        persistBinaryToIDB(exported).catch(console.error);
-      } catch (err) {
-        console.error("Failed exporting SQLite database:", err);
-      }
-    }
+    saveDebounceTimer = null;
+    flushPendingPersistence();
   }, 400);
 }
 
 export async function initWebDatabase(): Promise<Database> {
+  bindLifecycleFlushListeners();
   if (dbInstance) return dbInstance;
 
   const SQL = await getSqlJs();
@@ -102,7 +156,12 @@ export async function initWebDatabase(): Promise<Database> {
     try {
       dbInstance = new SQL.Database(binary);
     } catch (e) {
-      console.warn("Corrupt SQLite cache, creating fresh database:", e);
+      console.error("Corrupt SQLite cache detected:", e);
+      const backupKey = await backupCorruptBinaryInIDB(binary);
+      const msg = backupKey
+        ? `SQLite database appeared corrupt; raw bytes backed up to "${backupKey}" before starting fresh.`
+        : "SQLite database appeared corrupt; starting a clean local store.";
+      corruptDbHandler?.(msg);
       dbInstance = new SQL.Database();
     }
   } else {

@@ -13,20 +13,22 @@ import { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, LIFE_LOG_PROJECT_ID, STATE_VERSION
 import {
   decryptEnvelope,
   encryptEnvelope,
-  getDeviceKey,
-  hasCrypto,
 } from "./utils/crypto";
+import {
+  VaultLockedError,
+  clearCachedMasterKey,
+  getActiveVaultKey,
+} from "./security/masterKey";
 import { buildSeedState } from "./data/seed";
 import { loadStoredFont } from "./utils/fonts";
-import { fmtClock, nextOccurrence, todayIso } from "./utils/core";
+import { fmtClock, todayIso } from "./utils/core";
 import {
   loadStateFromIDB,
   saveStateToIDB,
   loadErasuredFlag,
-  saveErasedFlag,
-  migrateToIDB,
 } from "./utils/idb";
-import { loadFullStateFromDb, saveFullStateToDb } from "./db/database";
+import { deleteFromDb, loadFullStateFromDb, saveFullStateToDb, unlockVaultWithPassword } from "./db/database";
+import { onWebSqliteCorrupt } from "./db/webSqlite";
 import { runOneTimeLegacyMigration } from "./db/migrateLegacy";
 import {
   cancelTaskDueNotification,
@@ -38,7 +40,10 @@ import { playNotificationAlarmSound, playTaskDoneSound, playTimerToggleSound } f
 import { syncEngine } from "./sync/syncEngine";
 import type { PartialStateDelta } from "./sync/syncTypes";
 import { broadcastWindowState, onWindowStateSync, requestLatestState } from "./utils/windowSync";
-import { X } from "lucide-react";
+import { TimerTickProvider } from "./context/TimerTickContext";
+import { completeRecurringTask } from "./utils/taskRecurrence";
+import { applyCascadeCleanup } from "./utils/cascadeDelete";
+import { Eye, EyeOff, Lock, ShieldAlert, X } from "lucide-react";
 import { cn } from "./components/ui";
 
 const LS_KEY = "lifelog.state.v1";
@@ -99,8 +104,15 @@ interface AppCtx {
   view: ViewId;
   setView: (v: ViewId) => void;
   focusTaskId: string | null;
-  requestFocus: (taskId?: string | null) => void;
+  focusSubtaskId: string | null;
+  requestFocus: (taskId?: string | null, subtaskId?: string | null) => void;
   clearFocusRequest: () => void;
+  pendingProjectFilterId: string | null;
+  setPendingProjectFilterId: (id: string | null) => void;
+  pendingTagFilter: string | null;
+  setPendingTagFilter: (tag: string | null) => void;
+  pendingNoteId: string | null;
+  setPendingNoteId: (id: string | null) => void;
   taskDialog: TaskDialogState;
   openTaskDialog: (o?: Partial<TaskDialogState>) => void;
   closeTaskDialog: () => void;
@@ -111,11 +123,13 @@ interface AppCtx {
   confirmReq: (ConfirmOpts & { open: boolean }) | null;
   resolveConfirm: (v: boolean) => void;
   toggleDone: (taskId: string) => void;
-  liveTick: number;
+  lockVault: () => void;
 }
 
 
-const Ctx = createContext<AppCtx | null>(null);
+const APP_CTX_SYMBOL = Symbol.for("lifelog.app.context.v1");
+const globalStore = globalThis as unknown as Record<symbol, ReturnType<typeof createContext<AppCtx | null>> | undefined>;
+const Ctx = (globalStore[APP_CTX_SYMBOL] ??= createContext<AppCtx | null>(null));
 
 export function useApp(): AppCtx {
   const v = useContext(Ctx);
@@ -194,13 +208,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [view, setView] = useState<ViewId>("dashboard");
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
+  const [focusSubtaskId, setFocusSubtaskId] = useState<string | null>(null);
+  const [pendingProjectFilterId, setPendingProjectFilterId] = useState<string | null>(null);
+  const [pendingTagFilter, setPendingTagFilter] = useState<string | null>(null);
+  const [pendingNoteId, setPendingNoteId] = useState<string | null>(null);
   const [taskDialog, setTaskDialog] = useState<TaskDialogState>({ open: false, taskId: null });
   const [syncDialogOpen, setSyncDialogOpen] = useState(false);
   const openSyncDialog = useCallback(() => setSyncDialogOpen(true), []);
   const closeSyncDialog = useCallback(() => setSyncDialogOpen(false), []);
   const [confirmReq, setConfirmReq] = useState<(ConfirmOpts & { open: boolean }) | null>(null);
   const confirmResolve = useRef<((v: boolean) => void) | null>(null);
-  const warnedCrypto = useRef(false);
+  const [vaultLocked, setVaultLocked] = useState(false);
+  const [dbLoadFailed, setDbLoadFailed] = useState<string | null>(null);
+  const [bootAttempt, setBootAttempt] = useState(0);
 
   const isRemoteSyncRef = useRef(false);
   const isWindowSyncRef = useRef(false);
@@ -208,20 +228,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   stateRef.current = state;
   const prevStateRef = useRef<State | null>(null);
   const firedRemindersRef = useRef<Set<string>>(new Set());
+  const lastSavedStateRef = useRef<State | null>(null);
+  const scheduledNativeAlarmsRef = useRef<Map<string, string>>(new Map());
 
-  // 1-second live ticker for dynamic dashboard, daylog, and reports updates during active sessions
-  const [liveTick, setLiveTick] = useState(0);
   const hasRunningTimer = !!state?.sessions.some(
     (s) => s.status === "running" && (s.pauses.length === 0 || s.pauses[s.pauses.length - 1].resumeAt !== null)
   );
-
-  useEffect(() => {
-    if (!hasRunningTimer) return;
-    const interval = setInterval(() => {
-      setLiveTick((t) => (t + 1) % 1000000);
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [hasRunningTimer]);
 
   /* ----- sync engine listener for incoming remote changes ----- */
   useEffect(() => {
@@ -255,23 +267,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       let next: State | null = null;
-      
+      let locked = false;
+      let loadErr: string | null = null;
+
       // 1. One-time legacy migration to unified SQLite engine
       try {
         const migrated = await runOneTimeLegacyMigration();
         if (migrated) next = mergeState(migrated);
       } catch (e) {
-        console.warn("[LifeLog] SQLite migration check:", e);
+        if (e instanceof VaultLockedError || (e instanceof Error && e.name === "VaultLockedError")) {
+          locked = true;
+        } else {
+          console.warn("[LifeLog] SQLite migration check:", e);
+        }
       }
-      
+
       // 2. Load from unified SQLite database
-      if (!next) {
+      if (!next && !locked) {
         try {
           const dbState = await loadFullStateFromDb();
           if (dbState) next = mergeState(dbState);
         } catch (e) {
-          console.warn("[LifeLog] SQLite loadState:", e);
+          if (e instanceof VaultLockedError || (e instanceof Error && e.name === "VaultLockedError")) {
+            locked = true;
+          } else {
+            console.error("[LifeLog] SQLite loadState failed:", e);
+            loadErr = e instanceof Error ? e.message : String(e);
+          }
         }
+      }
+
+      if (locked) {
+        if (!cancelled) {
+          setVaultLocked(true);
+          setDbLoadFailed(null);
+        }
+        return;
+      }
+
+      if (loadErr) {
+        if (!cancelled) {
+          setDbLoadFailed(loadErr);
+        }
+        return;
       }
 
       // 3. Fallback to legacy IndexedDB if SQLite empty
@@ -279,28 +317,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
         try {
           const idbState = await loadStateFromIDB();
           if (idbState) next = mergeState(idbState);
-        } catch {
+        } catch (e) {
+          if (e instanceof VaultLockedError || (e instanceof Error && e.name === "VaultLockedError")) {
+            if (!cancelled) setVaultLocked(true);
+            return;
+          }
           next = null;
         }
       }
-      
+
       // 4. Fallback to localStorage if IDB failed
       if (!next) {
         try {
-          const key = await getDeviceKey();
+          const key = await getActiveVaultKey();
           const raw = localStorage.getItem(LS_KEY);
           if (raw) next = mergeState(await decryptEnvelope<State>(key, raw));
-        } catch {
+        } catch (e) {
+          if (e instanceof VaultLockedError || (e instanceof Error && e.name === "VaultLockedError")) {
+            if (!cancelled) setVaultLocked(true);
+            return;
+          }
           next = null;
         }
       }
-      
+
       if (!next) {
         const erased = await loadErasuredFlag();
         next = erased ? emptyState() : mergeState(await buildSeedState());
       }
-      
+
       if (!cancelled) {
+        setVaultLocked(false);
+        setDbLoadFailed(null);
         setState(next);
       }
     })();
@@ -308,15 +356,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bootAttempt]);
+
+  /* ----- surface corrupt web sqlite backup notifications ----- */
+  useEffect(() => {
+    return onWebSqliteCorrupt((message) => {
+      setToasts((t) => [...t.slice(-3), { id: toastSeq++, msg: message, kind: "err" }]);
+    });
   }, []);
 
-  /* ----- persist (debounced, row-level encrypted to SQLite) ----- */
+  /* ----- persist (debounced, dirty-table row-level encrypted to SQLite) ----- */
   useEffect(() => {
-    if (!state) return;
+    if (!state || vaultLocked || dbLoadFailed) {
+      lastSavedStateRef.current = null;
+      return;
+    }
     const t = setTimeout(async () => {
-      // 1. Persist to unified SQLite database
+      // 1. Persist only modified tables to unified SQLite database
       try {
-        await saveFullStateToDb(state);
+        await saveFullStateToDb(state, lastSavedStateRef.current);
+        lastSavedStateRef.current = state;
       } catch (e) {
         console.error("[LifeLog] SQLite save error:", e);
       }
@@ -326,7 +385,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await saveStateToIDB(state);
       } catch {
         try {
-          const key = await getDeviceKey();
+          const key = await getActiveVaultKey();
           localStorage.setItem(LS_KEY, await encryptEnvelope(key, state));
         } catch {
           /* storage full / private mode */
@@ -334,7 +393,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     }, 400);
     return () => clearTimeout(t);
-  }, [state]);
+  }, [state, vaultLocked, dbLoadFailed]);
 
   /* ----- live broadcast to connected peer ("Always Sync") ----- */
   useEffect(() => {
@@ -365,12 +424,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }
         }
 
-        // Detect task changes (checkbox done/undone, title, due)
+        // Detect task changes (done, dueTime, durationMin, timeBlocks, subtasks, linkedNoteIds, priority)
         if (prevState.tasks !== state.tasks) {
           const prevMap = new Map(prevState.tasks.map((t) => [t.id, t]));
           const changedTasks = state.tasks.filter((t) => {
             const p = prevMap.get(t.id);
-            return !p || p.done !== t.done || p.due !== t.due || p.title !== t.title;
+            return !p || p !== t;
           });
           if (changedTasks.length > 0) {
             urgentDelta.tasks = changedTasks;
@@ -383,12 +442,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }
         }
 
-        // Detect habit completion toggles
+        // Detect habit completion/count toggles
         if (prevState.habits !== state.habits) {
           const prevMap = new Map(prevState.habits.map((h) => [h.id, h]));
           const changedHabits = state.habits.filter((h) => {
             const p = prevMap.get(h.id);
-            return !p || p.completions.length !== h.completions.length;
+            return !p || p !== h;
           });
           if (changedHabits.length > 0) {
             urgentDelta.habits = changedHabits;
@@ -426,54 +485,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [state]);
 
   const set = useCallback((fn: (s: State) => State) => {
+    let removedAttIds: string[] = [];
     setState((s) => {
       if (!s) return s;
       const next = fn(s);
-      let deleted = next.deleted ? { ...next.deleted } : undefined;
-      const now = Date.now();
-
-      if (s.notes && next.notes && next.notes.length < s.notes.length) {
-        const nextIds = new Set(next.notes.map((n) => n.id));
-        for (const oldN of s.notes) {
-          if (!nextIds.has(oldN.id)) {
-            if (!deleted) deleted = {};
-            if (!deleted.notes) deleted.notes = {};
-            deleted.notes[oldN.id] = now;
-          }
-        }
+      const res = applyCascadeCleanup(s, next, Date.now());
+      removedAttIds = res.removedAttachmentIds;
+      return res.state;
+    });
+    queueMicrotask(() => {
+      if (removedAttIds.length === 0) return;
+      for (const attId of removedAttIds) {
+        deleteFromDb("attachments", attId).catch((err) =>
+          console.warn("[LifeLog] Failed deleting orphaned attachment row:", err)
+        );
+        window.electronAPI?.deleteAttachment(attId).catch((err) =>
+          console.warn("[LifeLog] Failed deleting orphaned Electron attachment:", err)
+        );
       }
-      if (s.tasks && next.tasks && next.tasks.length < s.tasks.length) {
-        const nextIds = new Set(next.tasks.map((t) => t.id));
-        for (const oldT of s.tasks) {
-          if (!nextIds.has(oldT.id)) {
-            if (!deleted) deleted = {};
-            if (!deleted.tasks) deleted.tasks = {};
-            deleted.tasks[oldT.id] = now;
-          }
-        }
-      }
-      if (s.projects && next.projects && next.projects.length < s.projects.length) {
-        const nextIds = new Set(next.projects.map((p) => p.id));
-        for (const oldP of s.projects) {
-          if (!nextIds.has(oldP.id)) {
-            if (!deleted) deleted = {};
-            if (!deleted.projects) deleted.projects = {};
-            deleted.projects[oldP.id] = now;
-          }
-        }
-      }
-      if (s.habits && next.habits && next.habits.length < s.habits.length) {
-        const nextIds = new Set(next.habits.map((h) => h.id));
-        for (const oldH of s.habits) {
-          if (!nextIds.has(oldH.id)) {
-            if (!deleted) deleted = {};
-            if (!deleted.habits) deleted.habits = {};
-            deleted.habits[oldH.id] = now;
-          }
-        }
-      }
-
-      return deleted ? { ...next, deleted } : next;
     });
   }, []);
 
@@ -497,11 +526,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /* ----- focus hand-off (never auto-starts) ----- */
-  const requestFocus = useCallback((taskId?: string | null) => {
+  const requestFocus = useCallback((taskId?: string | null, subtaskId?: string | null) => {
     setFocusTaskId(taskId ?? null);
+    setFocusSubtaskId(subtaskId ?? null);
     setView("focus");
   }, []);
-  const clearFocusRequest = useCallback(() => setFocusTaskId(null), []);
+  const clearFocusRequest = useCallback(() => {
+    setFocusTaskId(null);
+    setFocusSubtaskId(null);
+  }, []);
 
   const openTaskDialog = useCallback((o?: Partial<TaskDialogState>) => {
     setTaskDialog({
@@ -509,6 +542,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       taskId: o?.taskId ?? null,
       projectId: o?.projectId,
       presetDate: o?.presetDate ?? null,
+      presetTime: o?.presetTime ?? null,
+      initialTitle: o?.initialTitle ?? undefined,
     });
   }, []);
   const closeTaskDialog = useCallback(() => setTaskDialog((d) => ({ ...d, open: false })), []);
@@ -522,17 +557,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!task) return s;
         if (task.recurrence) {
           if (task.done) return s; // recurring tasks are never "permanently" done
-          const anchor = task.due ?? todayIso();
-          const nextDue = nextOccurrence(anchor, task.recurrence);
-          if (isNative) cancelTaskDueNotification(taskId);
-          pushToast(`Done — next occurrence ${nextDue}`, "ok");
+          const updated = completeRecurringTask(task);
+          if (isNative) {
+            cancelTaskDueNotification(taskId);
+            scheduledNativeAlarmsRef.current.delete(taskId);
+            if (task.timeBlocks) {
+              for (const b of task.timeBlocks) {
+                const bid = `${taskId}-${b.id}`;
+                cancelTaskDueNotification(bid);
+                scheduledNativeAlarmsRef.current.delete(bid);
+              }
+            }
+          }
+          if (s.settings.soundFeedback !== false) {
+            playTaskDoneSound();
+          }
+          triggerHaptic("success");
+          pushToast(`Done — next occurrence ${updated.due ?? todayIso()}`, "ok");
           return {
             ...s,
-            tasks: s.tasks.map((t) =>
-              t.id === taskId
-                ? { ...t, completions: [...t.completions, { at: Date.now() }], due: nextDue, dueTime: null }
-                : t,
-            ),
+            tasks: s.tasks.map((t) => (t.id === taskId ? updated : t)),
           };
         }
         const nowDone = !task.done;
@@ -542,9 +586,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }
           if (isNative) {
             cancelTaskDueNotification(taskId);
+            scheduledNativeAlarmsRef.current.delete(taskId);
             if (task.timeBlocks) {
               for (const b of task.timeBlocks) {
-                cancelTaskDueNotification(`${taskId}-${b.id}`);
+                const bid = `${taskId}-${b.id}`;
+                cancelTaskDueNotification(bid);
+                scheduledNativeAlarmsRef.current.delete(bid);
               }
             }
           }
@@ -568,7 +615,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   /* ----- reminder scheduler (blocks + multi-blocks + snoozes + Android AlarmManager exact alarms) ----- */
   useEffect(() => {
     if (!state) return;
-    const timers: number[] = [];
+    let activeTimers: number[] = [];
     const leadMin = state.settings.reminderLeadMin;
     const lead = leadMin * 60000;
 
@@ -586,17 +633,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
               .then((reg) => {
                 reg.showNotification(title, {
                   body,
-                  icon: "/icon-192.png",
-                  badge: "/icon-192.png",
+                  icon: `${import.meta.env.BASE_URL}icon-192.png`,
+                  badge: `${import.meta.env.BASE_URL}icon-192.png`,
                   vibrate: [250, 100, 250],
                   tag: `lifelog-${Date.now()}`,
                 } as NotificationOptions);
               })
               .catch(() => {
-                new Notification(title, { body, icon: "/icon-192.png" });
+                new Notification(title, { body, icon: `${import.meta.env.BASE_URL}icon-192.png` });
               });
           } else {
-            new Notification(title, { body, icon: "/icon-192.png" });
+            new Notification(title, { body, icon: `${import.meta.env.BASE_URL}icon-192.png` });
           }
         } catch {
           /* ignore */
@@ -604,24 +651,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const checkReminders = () => {
-      const now = Date.now();
-      for (const t of state.tasks) {
-        if (t.done) {
-          if (isNative) {
-            cancelTaskDueNotification(t.id);
-            if (t.timeBlocks) {
-              for (const b of t.timeBlocks) {
-                cancelTaskDueNotification(`${t.id}-${b.id}`);
-              }
-            }
-          }
-          continue;
-        }
+    const syncNativeAlarm = (
+      alarmId: string,
+      payload: { id: string; title: string; due?: string | null; dueTime?: string | null },
+      sig: string,
+      seenNativeIds: Set<string>
+    ) => {
+      seenNativeIds.add(alarmId);
+      if (scheduledNativeAlarmsRef.current.get(alarmId) !== sig) {
+        scheduledNativeAlarmsRef.current.set(alarmId, sig);
+        scheduleTaskDueNotification(payload, leadMin);
+      }
+    };
 
-        // Schedule background exact alarm via Android AlarmManager (fires even when app is killed)
+    const checkReminders = () => {
+      activeTimers.forEach((t) => clearTimeout(t));
+      activeTimers = [];
+
+      const now = Date.now();
+      const seenNativeIds = new Set<string>();
+
+      for (const t of state.tasks) {
+        if (t.done) continue;
+
         if (state.settings.notifyEnabled && isNative && t.due && t.dueTime) {
-          scheduleTaskDueNotification(t, leadMin);
+          syncNativeAlarm(t.id, t, `${t.due}|${t.dueTime}|${leadMin}`, seenNativeIds);
         }
 
         const targets: { key: string; at: number; what: string }[] = [];
@@ -632,7 +686,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
             what: leadMin > 0 ? `Upcoming: ${t.title}` : `Time block starting: ${t.title}`,
           });
         }
-        // Support all multi-block calendar schedules
         if (t.timeBlocks && t.timeBlocks.length > 0) {
           for (const b of t.timeBlocks) {
             if (!b.done && b.date && b.time) {
@@ -642,9 +695,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 what: `Time block starting (${b.label || "Scheduled"})`,
               });
               if (state.settings.notifyEnabled && isNative) {
-                scheduleTaskDueNotification(
-                  { id: `${t.id}-${b.id}`, title: `${t.title} [${b.label || "Block"}]`, due: b.date, dueTime: b.time },
-                  leadMin,
+                const bid = `${t.id}-${b.id}`;
+                syncNativeAlarm(
+                  bid,
+                  { id: bid, title: `${t.title} [${b.label || "Block"}]`, due: b.date, dueTime: b.time },
+                  `${b.date}|${b.time}|${leadMin}`,
+                  seenNativeIds
                 );
               }
             }
@@ -662,14 +718,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const fire = tg.at - lead;
           const reminderId = `${t.id}-${tg.key}-${fire}`;
 
-          // Catch-up: if it fell due within the last 60 seconds and hasn't fired yet
           if (fire <= now && now - fire < 60000) {
             if (!firedRemindersRef.current.has(reminderId)) {
               firedRemindersRef.current.add(reminderId);
               notify(tg.what, `${t.title} · ${fmtClock(tg.at)}`);
             }
           } else if (fire > now && fire < now + 24 * 3600000) {
-            timers.push(
+            activeTimers.push(
               window.setTimeout(() => {
                 if (!firedRemindersRef.current.has(reminderId)) {
                   firedRemindersRef.current.add(reminderId);
@@ -677,6 +732,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 }
               }, fire - now),
             );
+          }
+        }
+      }
+
+      if (isNative) {
+        for (const alarmId of Array.from(scheduledNativeAlarmsRef.current.keys())) {
+          if (!seenNativeIds.has(alarmId)) {
+            cancelTaskDueNotification(alarmId);
+            scheduledNativeAlarmsRef.current.delete(alarmId);
           }
         }
       }
@@ -690,7 +754,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     document.addEventListener("visibilitychange", onVis);
 
     return () => {
-      timers.forEach((t) => clearTimeout(t));
+      activeTimers.forEach((t) => clearTimeout(t));
+      activeTimers = [];
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVis);
     };
@@ -707,6 +772,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToasts((ts) => ts.filter((t) => t.id !== id));
   }, []);
 
+  const lockVault = useCallback(() => {
+    clearCachedMasterKey();
+    lastSavedStateRef.current = null;
+    setState(null);
+    setVaultLocked(true);
+  }, []);
+
   const value = useMemo<AppCtx | null>(
     () =>
       state
@@ -717,8 +789,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
             view,
             setView,
             focusTaskId,
+            focusSubtaskId,
             requestFocus,
             clearFocusRequest,
+            pendingProjectFilterId,
+            setPendingProjectFilterId,
+            pendingTagFilter,
+            setPendingTagFilter,
+            pendingNoteId,
+            setPendingNoteId,
             taskDialog,
             openTaskDialog,
             closeTaskDialog,
@@ -729,11 +808,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
             confirmReq,
             resolveConfirm,
             toggleDone,
-            liveTick,
+            lockVault,
           }
         : null,
-    [state, set, toast, view, focusTaskId, taskDialog, syncDialogOpen, confirmReq, requestFocus, clearFocusRequest, openTaskDialog, closeTaskDialog, openSyncDialog, closeSyncDialog, confirm, resolveConfirm, toggleDone, liveTick],
+    [state, set, toast, view, focusTaskId, focusSubtaskId, pendingProjectFilterId, pendingTagFilter, pendingNoteId, taskDialog, syncDialogOpen, confirmReq, requestFocus, clearFocusRequest, openTaskDialog, closeTaskDialog, openSyncDialog, closeSyncDialog, confirm, resolveConfirm, toggleDone, lockVault],
   );
+
+  if (vaultLocked) {
+    return (
+      <VaultUnlockScreen
+        onUnlocked={() => {
+          setVaultLocked(false);
+          setDbLoadFailed(null);
+          setBootAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
+
+  if (dbLoadFailed) {
+    return (
+      <div className="fixed inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center" style={{ background: "var(--bg)", color: "var(--text)" }}>
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border" style={{ borderColor: "var(--danger)", background: "color-mix(in srgb, var(--danger) 12%, transparent)", color: "var(--danger)" }}>
+          <ShieldAlert size={22} />
+        </div>
+        <div className="max-w-md space-y-1.5">
+          <h1 className="font-display text-lg font-bold">Vault Load Aborted Safely</h1>
+          <p className="text-[13px]" style={{ color: "var(--mut)" }}>
+            Existing encrypted records could not be decrypted with the current key. LifeLog stopped loading to prevent overwriting your data.
+          </p>
+          <p className="text-[11px] font-mono opacity-80 break-words">{dbLoadFailed}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setDbLoadFailed(null);
+            setBootAttempt((n) => n + 1);
+          }}
+          className="rounded-xl px-4 py-2 text-[13px] font-bold cursor-pointer"
+          style={{ background: "var(--accent)", color: "#fff" }}
+        >
+          Retry Unlock
+        </button>
+      </div>
+    );
+  }
 
   if (!value) {
     return (
@@ -762,19 +881,123 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider value={value}>
-      {children}
-      {/* toast host: swipeable on Android and touch screens */}
-      <div
-        className="pointer-events-none fixed z-[110] left-3.5 right-3.5 sm:left-auto sm:right-5 sm:w-[350px] flex flex-col gap-2"
-        style={{
-          bottom: "calc(78px + var(--safe-bottom, 12px))",
-        }}
-      >
-        {toasts.map((t) => (
-          <SwipeableToast key={t.id} item={t} onDismiss={dismissToast} />
-        ))}
-      </div>
+      <TimerTickProvider hasRunningTimer={hasRunningTimer}>
+        {children}
+        {/* toast host: swipeable on Android and touch screens */}
+        <div
+          className="pointer-events-none fixed z-[110] left-3.5 right-3.5 sm:left-auto sm:right-5 sm:w-[350px] flex flex-col gap-2"
+          style={{
+            bottom: "calc(78px + var(--safe-bottom, 12px))",
+          }}
+        >
+          {toasts.map((t) => (
+            <SwipeableToast key={t.id} item={t} onDismiss={dismissToast} />
+          ))}
+        </div>
+      </TimerTickProvider>
     </Ctx.Provider>
+  );
+}
+
+function VaultUnlockScreen({ onUnlocked }: { onUnlocked: () => void }) {
+  const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!password) {
+      setError("Enter your Master Password.");
+      return;
+    }
+    setUnlocking(true);
+    setError(null);
+    const res = await unlockVaultWithPassword(password);
+    setUnlocking(false);
+    if (res.success) {
+      setPassword("");
+      onUnlocked();
+    } else {
+      setError(res.error || "Incorrect Master Password.");
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[120] flex flex-col items-center justify-center p-5"
+      style={{ background: "var(--bg)", color: "var(--text)" }}
+    >
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-sm rounded-2xl border p-6 shadow-2xl space-y-4"
+        style={{ borderColor: "var(--line)", background: "var(--panel)" }}
+      >
+        <div className="flex items-center gap-3">
+          <div
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border"
+            style={{
+              borderColor: "color-mix(in srgb, var(--accent) 40%, var(--line))",
+              background: "color-mix(in srgb, var(--accent) 14%, transparent)",
+              color: "var(--accent)",
+            }}
+          >
+            <Lock size={20} />
+          </div>
+          <div>
+            <h1 className="font-display text-[17px] font-bold tracking-tight">Vault Locked</h1>
+            <p className="text-[12px]" style={{ color: "var(--mut)" }}>
+              Enter your Master Password to decrypt LifeLog in memory.
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="vault-unlock-pw" className="sr-only">
+            Master Password
+          </label>
+          <div className="relative">
+            <input
+              id="vault-unlock-pw"
+              type={showPw ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Master password"
+              autoFocus
+              disabled={unlocking}
+              className="w-full rounded-xl border px-3.5 py-2.5 pr-10 text-[13.5px] font-medium outline-none"
+              style={{
+                borderColor: error ? "var(--danger)" : "var(--line)",
+                background: "var(--bg)",
+                color: "var(--text)",
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPw((v) => !v)}
+              aria-label={showPw ? "Hide password" : "Show password"}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--mut)] hover:text-[var(--text)] cursor-pointer"
+            >
+              {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+            </button>
+          </div>
+          {error && (
+            <p role="alert" className="text-[12px] font-semibold" style={{ color: "var(--danger)" }}>
+              {error}
+            </p>
+          )}
+        </div>
+
+        <button
+          type="submit"
+          disabled={unlocking}
+          className="w-full rounded-xl py-2.5 text-[13.5px] font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60 cursor-pointer"
+          style={{ background: "var(--accent)" }}
+        >
+          {unlocking ? "Deriving key & decrypting…" : "Unlock Vault"}
+        </button>
+      </form>
+    </div>
   );
 }
 
@@ -859,7 +1082,7 @@ function SwipeableToast({
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
       className={cn(
-        "pop pointer-events-auto flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-[13px] font-semibold shadow-2xl backdrop-blur-xl select-none cursor-grab active:cursor-grabbing",
+        "pop pointer-events-auto flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-[13px] font-semibold shadow-2xl backdrop-blur-md select-none cursor-grab active:cursor-grabbing",
         !swiping && "transition-all duration-200 ease-out"
       )}
       style={{

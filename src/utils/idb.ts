@@ -3,7 +3,8 @@
 /* Encrypted state is stored in a single key-value store.              */
 /* ------------------------------------------------------------------ */
 
-import { getDeviceKey, encryptEnvelope, decryptEnvelope } from "./crypto";
+import { encryptEnvelope, decryptEnvelope } from "./crypto";
+import { getActiveVaultKey } from "../security/masterKey";
 import type { State } from "../types";
 
 const DB_NAME = "LifeLogDB";
@@ -44,7 +45,7 @@ export async function loadStateFromIDB(): Promise<State | null> {
     try {
       const diskData = await window.electronAPI.loadVault();
       if (diskData) {
-        const key = await getDeviceKey();
+        const key = await getActiveVaultKey();
         const state = await decryptEnvelope<State>(key, diskData);
         if (state) return state;
       }
@@ -68,7 +69,7 @@ export async function loadStateFromIDB(): Promise<State | null> {
           return;
         }
         try {
-          const key = await getDeviceKey();
+          const key = await getActiveVaultKey();
           const state = await decryptEnvelope<State>(key, encrypted);
           resolve(state);
         } catch {
@@ -82,7 +83,7 @@ export async function loadStateFromIDB(): Promise<State | null> {
 }
 
 export async function saveStateToIDB(state: State): Promise<void> {
-  const key = await getDeviceKey();
+  const key = await getActiveVaultKey();
   const encrypted = await encryptEnvelope(key, state);
 
   // If running in Electron, mirror encrypted state directly into native local file
@@ -165,7 +166,7 @@ export async function migrateToIDB(): Promise<boolean> {
   const db = await openDB();
   if (!db) return false;
   try {
-    const key = await getDeviceKey();
+    const key = await getActiveVaultKey();
     const state = await decryptEnvelope<State>(key, raw);
     const encrypted = await encryptEnvelope(key, state);
     return new Promise((resolve) => {

@@ -52,6 +52,8 @@ npm run build
 npm run electron:dev
 ```
 
+> **Android Release Signing:** Generate a fresh release keystore locally (`keytool -genkey -v -keystore release.keystore -alias lifelog -keyalg RSA -keysize 2048 -validity 10000`) and store `LIFELOG_KEYSTORE_BASE64`, `LIFELOG_STORE_PASSWORD`, `LIFELOG_KEY_ALIAS`, and `LIFELOG_KEY_PASSWORD` in GitHub Repository Secrets. Never commit `.keystore` files to Git.
+
 ---
 
 ## 📦 Official Downloads (v1.1.4 Sovereign Edition)

@@ -55,7 +55,7 @@ export async function detectDistribution(): Promise<AppDistribution> {
 export async function sendDesktopNotification(title: string, body?: string): Promise<void> {
   if (typeof Notification !== "undefined" && Notification.permission === "granted") {
     try {
-      new Notification(title, { body, icon: "/icon-192.png" });
+      new Notification(title, { body, icon: `${import.meta.env.BASE_URL}icon-192.png` });
     } catch (err) {
       console.warn("Desktop notification error:", err);
     }
@@ -170,13 +170,9 @@ export function initHardwareBackButton(onBack: () => boolean): () => void {
 export async function initNativeSystemBars(): Promise<void> {
   if (!isNativeMobile) return;
   try {
-    // Prevent webview from drawing behind the Android status bar
     await StatusBar.setOverlaysWebView({ overlay: false });
-    // Default safe status bar height on modern notch/punch-hole Android devices is 40-44px
-    document.documentElement.style.setProperty("--status-bar-height", "44px");
-  } catch {
-    document.documentElement.style.setProperty("--status-bar-height", "44px");
-  }
+  } catch {}
+  document.documentElement.style.setProperty("--status-bar-height", "0px");
 }
 
 /**
@@ -428,7 +424,7 @@ export async function testNotificationAlert(): Promise<boolean> {
       if (typeof Notification !== "undefined" && Notification.permission === "granted") {
         new Notification("🔔 LifeLog Test Notification", {
           body: "Desktop notification and chime are working properly!",
-          icon: "/icon-192.png",
+          icon: `${import.meta.env.BASE_URL}icon-192.png`,
         });
         return true;
       }

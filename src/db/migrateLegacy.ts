@@ -8,7 +8,7 @@ import type { State } from "../types";
 import { getDeviceKey, decryptEnvelope } from "../utils/crypto";
 import { loadStateFromIDB } from "../utils/idb";
 import { initDb, saveFullStateToDb } from "./database";
-import { webQueryAll, webSaveRow } from "./webSqlite";
+import { webLoadAllData, webSaveRow } from "./webSqlite";
 
 const isElectron = typeof window !== "undefined" && !!window.electronAPI;
 const MIGRATION_LS_KEY = "lifelog.migrated_to_sqlite.v1";
@@ -21,17 +21,14 @@ export async function runOneTimeLegacyMigration(): Promise<State | null> {
 
   await initDb();
 
-  // Check database meta table
+  // Check database meta table via safe typed loader
   let metaRows: { key: string; value: string }[] = [];
   try {
     if (isElectron && window.electronAPI) {
-      metaRows = await window.electronAPI.dbQuery<{ key: string; value: string }>(
-        "SELECT * FROM meta WHERE key = 'migrated_to_sqlite'"
-      );
+      const raw = await window.electronAPI.dbLoadAll();
+      metaRows = raw?.meta ?? [];
     } else {
-      metaRows = webQueryAll<{ key: string; value: string }>(
-        "SELECT * FROM meta WHERE key = 'migrated_to_sqlite'"
-      );
+      metaRows = webLoadAllData().meta ?? [];
     }
   } catch {
     metaRows = [];

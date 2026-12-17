@@ -17,7 +17,7 @@ import { LIFE_LOG_PROJECT_ID } from "../types";
 import { useApp } from "../store";
 import { deleteFromDb } from "../db/database";
 import { triggerHaptic } from "../utils/native";
-import { normalizeHex, uid } from "../utils/core";
+import { normalizeHex, todayIso, uid } from "../utils/core";
 import { scrollToPageTop, useBodyScrollLock } from "../utils/scrollLock";
 import { Btn, ColorPicker, EmojiPicker, Labeled, Modal, TextInput, cn } from "./ui";
 
@@ -68,7 +68,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
     (t) => !t.done && (state.settings.showLifeLogProject !== false || t.projectId !== LIFE_LOG_PROJECT_ID)
   );
   const inboxCount = openTasks.filter((t) => !t.due).length;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   const todayCount = openTasks.filter(
     (t) => t.due && t.due <= today && (!t.snoozedUntil || t.snoozedUntil <= Date.now())
   ).length;

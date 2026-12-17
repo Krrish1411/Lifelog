@@ -17,7 +17,9 @@ import {
   Copy,
 } from "lucide-react";
 import { useApp } from "../store";
-import { decryptText, getDeviceKey } from "../utils/crypto";
+import { useMinuteTick } from "../context/TimerTickContext";
+import { decryptText } from "../utils/crypto";
+import { getActiveVaultKey } from "../security/masterKey";
 import { SessionTimelineBranch } from "../components/SessionTimelineBranch";
 import {
   WEEKDAYS_SHORT,
@@ -27,6 +29,7 @@ import {
   fmtDur,
   fmtNoteName,
   isoDate,
+  isHabitScheduledOnDay,
   listDates,
   parseIso,
   sessionMinutes,
@@ -37,13 +40,17 @@ import {
   fmtTimeStr,
   getTaskMinutesForDay,
   isSleepTask,
+  parseTimeMinutes,
 } from "../utils/core";
 import { requestDailyNote } from "../utils/nav";
 import { Btn, EmptyState, Modal, cn } from "../components/ui";
+import { playHabitChime, playTimerToggleSound } from "../utils/audio";
+import { triggerHaptic } from "../utils/native";
 import { LIFE_LOG_CATEGORIES, LIFE_LOG_PROJECT_ID, type LifeLogCategory, type Session } from "../types";
 
 export function DayLogView() {
-  const { state, set, setView, toast, liveTick } = useApp();
+  const { state, set, setView, toast } = useApp();
+  const minuteTick = useMinuteTick();
   const showLifeLog = state.settings.showLifeLogProject !== false;
   const today = todayIso();
   const [sel, setSel] = useState(today);
@@ -63,11 +70,11 @@ export function DayLogView() {
       map.set(key, (map.get(key) ?? 0) + sessionMinutes(s));
     }
     return map;
-  }, [state.sessions, liveTick]);
+  }, [state.sessions, minuteTick]);
 
   const daySessions = useMemo(() => {
     return state.sessions.filter((s) => isoDate(new Date(s.startedAt)) === sel);
-  }, [state.sessions, sel, liveTick]);
+  }, [state.sessions, sel, minuteTick]);
 
   const dayDone = useMemo(
     () =>
@@ -89,7 +96,7 @@ export function DayLogView() {
       m.set(pid, (m.get(pid) ?? 0) + sessionMinutes(s));
     }
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
-  }, [daySessions, state.tasks, state.settings.showLifeLogProject, liveTick]);
+  }, [daySessions, state.tasks, state.settings.showLifeLogProject, minuteTick]);
 
   const allCategories: LifeLogCategory[] = useMemo(() => {
     return [...LIFE_LOG_CATEGORIES, ...(state.settings.customLifeLogCategories ?? [])];
@@ -147,7 +154,7 @@ export function DayLogView() {
     setNotePreview(null);
     const note = state.notes.find((n) => n.daily && n.day === sel);
     if (!note) return;
-    getDeviceKey().then((k) => decryptText(k, note.blob)).then((text) => {
+    getActiveVaultKey().then((k) => decryptText(k, note.blob)).then((text) => {
       if (alive) setNotePreview(text.trim() || "");
     });
     return () => { alive = false; };
@@ -162,6 +169,105 @@ export function DayLogView() {
   const isToday = sel === today;
   const maxProj = byProject.length ? byProject[0][1] : 1;
   const timeFmt = state.settings.timeFormat || "12h";
+
+  const dayHabits = useMemo(
+    () =>
+      state.habits.filter(
+        (h) => !h.archived && (isHabitScheduledOnDay(h, sel) || h.completions.includes(sel))
+      ),
+    [state.habits, sel]
+  );
+
+  const toggleHabitOnDay = (habitId: string) => {
+    const h = state.habits.find((x) => x.id === habitId);
+    if (!h) return;
+    const isDone = h.completions.includes(sel);
+    triggerHaptic("light");
+    if (!isDone) playHabitChime();
+    else playTimerToggleSound(true);
+    set((s) => ({
+      ...s,
+      habits: s.habits.map((item) => {
+        if (item.id !== habitId) return item;
+        const nextComp = isDone
+          ? item.completions.filter((d) => d !== sel)
+          : [...item.completions, sel];
+        const nextCounts = { ...(item.dailyCounts ?? {}) };
+        if (isDone) delete nextCounts[sel];
+        else nextCounts[sel] = item.targetCount ?? 1;
+        return { ...item, completions: nextComp, dailyCounts: nextCounts };
+      }),
+    }));
+    toast(isDone ? `${h.name} unchecked for ${sel}` : `${h.name} completed`, isDone ? "warn" : "ok");
+  };
+
+  type TimelineEvent = {
+    id: string;
+    sortMin: number;
+    timeLabel: string;
+    kind: "session" | "task" | "habit";
+    title: string;
+    subtitle: string;
+    color: string;
+    noteQuote?: string;
+    habitId?: string;
+    habitDone?: boolean;
+  };
+
+  const unifiedTimeline = useMemo<TimelineEvent[]>(() => {
+    const events: TimelineEvent[] = [];
+    for (const s of daySessions) {
+      if (s.mode === "break") continue;
+      const d = new Date(s.startedAt);
+      const sortMin = d.getHours() * 60 + d.getMinutes();
+      const t = s.taskId ? state.tasks.find((x) => x.id === s.taskId) : null;
+      const p = t ? state.projects.find((x) => x.id === t.projectId) : null;
+      events.push({
+        id: `ses-${s.id}`,
+        sortMin,
+        timeLabel: fmtClock(s.startedAt, timeFmt),
+        kind: "session",
+        title: `${t?.emoji ? `${t.emoji} ` : ""}${t?.title ?? "Focus Session"}`,
+        subtitle: `${fmtDur(sessionMinutes(s))} · ${s.mode} · ${s.pauses.length} pause${s.pauses.length === 1 ? "" : "s"}`,
+        color: p?.color ?? "var(--accent)",
+        noteQuote: s.note,
+      });
+    }
+    for (const t of dayDone) {
+      const ts =
+        t.done && t.doneAt && isoDate(new Date(t.doneAt)) === sel
+          ? t.doneAt
+          : t.completions.find((c) => isoDate(new Date(c.at)) === sel)?.at ?? t.createdAt;
+      const d = new Date(ts);
+      const sortMin = d.getHours() * 60 + d.getMinutes();
+      const p = state.projects.find((x) => x.id === t.projectId);
+      events.push({
+        id: `tsk-${t.id}`,
+        sortMin,
+        timeLabel: fmtClock(ts, timeFmt),
+        kind: "task",
+        title: `${t.emoji ? `${t.emoji} ` : ""}${t.title}`,
+        subtitle: `Completed${p ? ` · #${p.name}` : ""}`,
+        color: "var(--ok)",
+      });
+    }
+    for (const h of dayHabits) {
+      const done = h.completions.includes(sel);
+      const sortMin = h.time ? parseTimeMinutes(h.time) : 8 * 60;
+      events.push({
+        id: `hab-${h.id}`,
+        sortMin,
+        timeLabel: h.time ? fmtTimeStr(h.time, timeFmt) : "Habit",
+        kind: "habit",
+        title: `${h.emoji} ${h.name}`,
+        subtitle: done ? "Habit kept" : "Scheduled habit — tap to toggle",
+        color: h.color,
+        habitId: h.id,
+        habitDone: done,
+      });
+    }
+    return events.sort((a, b) => a.sortMin - b.sortMin);
+  }, [daySessions, dayDone, dayHabits, state.tasks, state.projects, sel, timeFmt]);
 
   const generateStandupMarkdown = () => {
     const dateHeader = fmtDayShort(sel);
@@ -631,12 +737,75 @@ ${lifeHabitSection}
         )}
       </div>
 
+      {/* Unified Chronological Life Timeline */}
+      <div className="card engine-panel p-4 w-full min-w-0 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <div className="font-display text-[15px] font-bold tracking-tight flex items-center gap-2">
+              <Clock size={15} style={{ color: "var(--accent)" }} /> Chronological Life Timeline
+            </div>
+            <div className="text-[11.5px] font-semibold" style={{ color: "var(--mut)" }}>
+              Focus sprints, completed tasks, and scheduled habits in chronological order
+            </div>
+          </div>
+          <span className="chip !py-0.5 text-[11px] font-mono font-bold">
+            {unifiedTimeline.length} events
+          </span>
+        </div>
+        {unifiedTimeline.length === 0 ? (
+          <EmptyState icon={CalendarDays} title="Quiet day so far" body="Focus sessions, completed tasks, and habits will weave together chronologically here." />
+        ) : (
+          <div className="flex max-h-[340px] flex-col gap-2 overflow-y-auto pr-1">
+            {unifiedTimeline.map((ev) => (
+              <div
+                key={ev.id}
+                className="flex items-start gap-3 rounded-xl border px-3 py-2.5"
+                style={{ borderColor: "var(--line)", background: "var(--bg)" }}
+              >
+                <span className="w-[68px] shrink-0 font-mono text-[11px] font-bold tnum pt-0.5" style={{ color: "var(--mut)" }}>
+                  {ev.timeLabel}
+                </span>
+                <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ev.color }} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="truncate text-[13px] font-bold">{ev.title}</span>
+                    <span className="chip !py-0 !text-[9.5px] uppercase shrink-0">{ev.kind}</span>
+                  </div>
+                  <div className="text-[11px] font-semibold mt-0.5" style={{ color: "var(--mut)" }}>
+                    {ev.subtitle}
+                  </div>
+                  {ev.noteQuote && (
+                    <div className="mt-1 rounded-lg border-l-2 pl-2 text-[11.5px] italic" style={{ borderColor: ev.color, color: "var(--text)" }}>
+                      “{ev.noteQuote}”
+                    </div>
+                  )}
+                </div>
+                {ev.kind === "habit" && ev.habitId && (
+                  <button
+                    type="button"
+                    onClick={() => toggleHabitOnDay(ev.habitId!)}
+                    className="chip !py-1 !px-2.5 text-[11px] font-bold shrink-0 cursor-pointer"
+                    style={
+                      ev.habitDone
+                        ? { borderColor: "var(--ok)", background: "color-mix(in srgb, var(--ok) 14%, transparent)", color: "var(--ok)" }
+                        : { borderColor: "var(--line)", color: "var(--mut)" }
+                    }
+                  >
+                    {ev.habitDone ? "✓ Done" : "Mark done"}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Section 3: Daily Note & Standup Log */}
       <div className="card engine-panel p-4 w-full min-w-0 overflow-hidden">
         <div className="flex items-center justify-between">
           <div className="font-display text-[15px] font-bold tracking-tight">Daily Note & Review · {fmtNoteName(sel)}</div>
           <Btn size="sm" variant="soft" onClick={() => { requestDailyNote(sel); setView("notes"); }}>
-            <FileText size={12} /> Open Note
+            <FileText size={12} /> Open in Notes OS
           </Btn>
         </div>
         {notePreview === null ? (

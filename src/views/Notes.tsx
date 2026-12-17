@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Bold, CheckSquare, ChevronDown, ChevronRight, Film, Folder, FolderOpen, FolderPlus, Heading1, Heading2,
+  Bold, Check, CheckSquare, ChevronDown, ChevronRight, Code, Columns, Eye, Film, Folder, FolderOpen, FolderPlus, Heading1, Heading2,
   Highlighter, ImageIcon, Italic, Link2, List, ListOrdered, ListTodo,
   Lock, Maximize2, Mic, Minimize2, Minus, PanelLeft,
-  Paperclip, Pencil, Pin, PinOff, Plus, Quote, Square, Strikethrough,
-  Trash2, Underline, X, Loader2, BookOpen, Clock, FileText, Download, HelpCircle, FileDown
+  Paperclip, Pencil, Pin, PinOff, Plus, Quote, Sparkles, Square, Strikethrough,
+  Trash2, Underline, X, Loader2, BookOpen, Clock, FileText, Download, HelpCircle, FileDown, Calendar
 } from "lucide-react";
 import type { Attachment, Note } from "../types";
 import { useApp } from "../store";
 import { deleteFromDb } from "../db/database";
-import { decryptText, encryptText, getDeviceKey } from "../utils/crypto";
+import { decryptText, encryptText } from "../utils/crypto";
+import { getActiveVaultKey } from "../security/masterKey";
 import { fmtClock, fmtDayShort, fmtNoteName, todayIso, uid, extractWikiLinks, download } from "../utils/core";
 import { applyLinePrefix, applyWrap, renderMarkdown } from "../utils/markdown";
 import { consumeDailyNote } from "../utils/nav";
@@ -30,9 +31,20 @@ function fileToDataUrl(f: File): Promise<string> {
 }
 
 export function NotesView() {
-  const { state, set, toast, confirm, openTaskDialog } = useApp();
+  const {
+    state,
+    set,
+    toast,
+    confirm,
+    openTaskDialog,
+    setView,
+    setPendingProjectFilterId,
+    pendingNoteId,
+    setPendingNoteId,
+  } = useApp();
   const today = todayIso();
   const [folderSel, setFolderSel] = useState<string>("all");
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [selId, setSelId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft>({ title: "", text: "" });
@@ -60,11 +72,20 @@ export function NotesView() {
 
   useBodyScrollLock(drawerOpen);
   const [popped, setPopped] = useState(false);
-  const [preview, setPreview] = useState<"write" | "preview">("write");
+  const [preview, setPreview] = useState<"write" | "split" | "preview">("write");
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [lightbox, setLightbox] = useState<Attachment | null>(null);
   const [recSec, setRecSec] = useState<number | null>(null);
   const [showShortcutsCheatsheet, setShowShortcutsCheatsheet] = useState(false);
+  const [newTagInput, setNewTagInput] = useState("");
+  const [showIconPicker, setShowIconPicker] = useState(false);
+  const [selectionRange, setSelectionRange] = useState<{ start: number; end: number; text: string } | null>(null);
+  const [slashState, setSlashState] = useState<{ active: boolean; triggerIdx: number; filter: string; selectedIdx: number }>({
+    active: false,
+    triggerIdx: -1,
+    filter: "",
+    selectedIdx: 0,
+  });
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   const recRef = useRef<MediaRecorder | null>(null);
   const recTimer = useRef<number | null>(null);
@@ -76,6 +97,13 @@ export function NotesView() {
   const draftDailyId = `draft-daily-${today}`;
 
   useEffect(() => {
+    if (pendingNoteId) {
+      setFolderSel("all");
+      setTagFilter(null);
+      setSelId(pendingNoteId);
+      setPendingNoteId(null);
+      return;
+    }
     const requested = consumeDailyNote();
     const targetIso = requested ?? today;
     const existing = state.notes.find((n) => n.daily && n.day === targetIso);
@@ -83,28 +111,16 @@ export function NotesView() {
       setSelId(existing.id);
     } else if (requested) {
       setSelId(`draft-daily-${requested}`);
-    } else {
+    } else if (!selId) {
       setSelId(draftDailyId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [pendingNoteId]);
 
   useEffect(() => {
     const handler = () => setDrawerOpen(true);
     window.addEventListener("lifelog:open-notes-drawer", handler);
     return () => window.removeEventListener("lifelog:open-notes-drawer", handler);
-  }, []);
-
-  useEffect(() => {
-    const handler = (e: any) => {
-      const noteId = e.detail?.noteId;
-      if (noteId) {
-        setFolderSel("all");
-        setSelId(noteId);
-      }
-    };
-    window.addEventListener("lifelog:open-note", handler);
-    return () => window.removeEventListener("lifelog:open-note", handler);
   }, []);
 
   const draftRef = useRef(draft);
@@ -124,12 +140,19 @@ export function NotesView() {
     dirty.current = false;
     const saveTs = Date.now();
     try {
-      const key = await getDeviceKey();
+      const key = await getActiveVaultKey();
       const blob = await encryptText(key, curDraft.text);
       lastLoadedUpdatedAt.current = saveTs;
       lastSavedTs.current = saveTs;
 
       const effectiveTitle = curDraft.title.trim() || (curId.startsWith("draft-daily-") ? fmtNoteName(curId.replace("draft-daily-", "") || today) : fmtNoteName(today));
+      const outlinks = Array.from(
+        new Set(
+          extractWikiLinks(curDraft.text)
+            .filter((l) => l.type === "note")
+            .map((l) => l.target)
+        )
+      );
 
       if (curId.startsWith("draft-daily-")) {
         const dayIso = curId.replace("draft-daily-", "") || today;
@@ -143,6 +166,7 @@ export function NotesView() {
           blob,
           daily: true,
           day: dayIso,
+          outlinks,
         };
         set((s) => ({ ...s, notes: [newNote, ...s.notes] }));
         selIdRef.current = newId;
@@ -151,7 +175,7 @@ export function NotesView() {
       } else {
         set((s) => ({
           ...s,
-          notes: s.notes.map((n) => (n.id === curId ? { ...n, title: effectiveTitle || n.title, blob, updatedAt: saveTs } : n)),
+          notes: s.notes.map((n) => (n.id === curId ? { ...n, title: effectiveTitle || n.title, blob, outlinks, updatedAt: saveTs } : n)),
         }));
       }
 
@@ -208,7 +232,7 @@ export function NotesView() {
       lastLoadedUpdatedAt.current = note.updatedAt;
       dirty.current = false;
       setDraft({ title: note.title, text: "" });
-      getDeviceKey().then((k) => decryptText(k, note.blob)).then((text) => {
+      getActiveVaultKey().then((k) => decryptText(k, note.blob)).then((text) => {
         setDraft((d) => (loadedFor.current === selId ? { ...d, text } : d));
         if (loadedFor.current === selId && isSwitching) {
           const isEmpty = text.trim().length === 0;
@@ -244,10 +268,16 @@ export function NotesView() {
   const notes = useMemo(() => {
     let list = state.notes;
     if (folderSel !== "all") list = list.filter((n) => n.folderId === folderSel);
+    if (tagFilter) list = list.filter((n) => (n.tags ?? []).some((tg) => tg.toLowerCase() === tagFilter.toLowerCase()));
     const q = query.trim().toLowerCase();
-    if (q) list = list.filter((n) => n.title.toLowerCase().includes(q));
+    if (q)
+      list = list.filter(
+        (n) =>
+          n.title.toLowerCase().includes(q) ||
+          (n.tags ?? []).some((tg) => tg.toLowerCase().includes(q.replace(/^#/, "")))
+      );
     const sorted = [...list].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt);
-    if (selId?.startsWith("draft-daily-") && (folderSel === "all" || folderSel === "f-daily")) {
+    if (!tagFilter && selId?.startsWith("draft-daily-") && (folderSel === "all" || folderSel === "f-daily")) {
       const dayIso = selId.replace("draft-daily-", "") || today;
       const draftNote: Note = {
         id: selId,
@@ -262,7 +292,7 @@ export function NotesView() {
       return [draftNote, ...sorted];
     }
     return sorted;
-  }, [state.notes, folderSel, query, selId, draft.title, today]);
+  }, [state.notes, folderSel, tagFilter, query, selId, draft.title, today]);
 
   const selNote = useMemo(() => {
     if (!selId) return undefined;
@@ -282,12 +312,33 @@ export function NotesView() {
     return state.notes.find((n) => n.id === selId);
   }, [selId, draft.title, state.notes, today]);
   const selFolder = state.folders.find((f) => f.id === selNote?.folderId);
-  const currentFolderName = folderSel === "all" ? "All Notes" : (state.folders.find((f) => f.id === folderSel)?.name ?? "Folder");
+  const currentFolderName = tagFilter
+    ? `#${tagFilter}`
+    : folderSel === "all"
+    ? "All Notes"
+    : (state.folders.find((f) => f.id === folderSel)?.name ?? "Folder");
 
   const linkedTasks = useMemo(
     () => state.tasks.filter((t) => t.linkedNoteIds?.includes(selId ?? "")),
     [state.tasks, selId]
   );
+  const incomingNoteMentions = useMemo(() => {
+    if (!selNote || !selNote.title.trim()) return [];
+    const targetTitle = selNote.title.trim().toLowerCase();
+    return state.notes.filter(
+      (n) =>
+        n.id !== selNote.id &&
+        (n.outlinks?.some((o) => o.toLowerCase() === targetTitle) ||
+          (selNote.day && n.outlinks?.includes(selNote.day)))
+    );
+  }, [state.notes, selNote]);
+  const allNoteTags = useMemo(() => {
+    const s = new Set<string>();
+    for (const n of state.notes) {
+      for (const tg of n.tags ?? []) s.add(tg);
+    }
+    return Array.from(s).sort();
+  }, [state.notes]);
   const folders = useMemo(
     () => [...state.folders].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || a.name.localeCompare(b.name)),
     [state.folders],
@@ -478,7 +529,114 @@ export function NotesView() {
     toast(`Exported note as ${filename}`, "ok");
   };
 
+  const slashCommands = useMemo(
+    () => [
+      { id: "h1", label: "Heading 1", hint: "# Big section", insert: "# ", icon: Heading1 },
+      { id: "h2", label: "Heading 2", hint: "## Subsection", insert: "## ", icon: Heading2 },
+      { id: "todo", label: "Checklist", hint: "- [ ] Action item", insert: "- [ ] ", icon: CheckSquare },
+      { id: "callout", label: "Callout Box", hint: "> Note highlight", insert: "> ", icon: Quote },
+      { id: "code", label: "Code Block", hint: "``` code ```", insert: "```\n\n```", icon: Code },
+      { id: "hr", label: "Divider", hint: "---", insert: "---\n", icon: Minus },
+      { id: "date", label: "Today's Date", hint: fmtDayShort(today), insert: fmtDayShort(today) + " ", icon: Calendar },
+      { id: "wiki", label: "Wiki Link", hint: "[[Note Title]]", insert: "[[", icon: Link2 },
+    ],
+    [today]
+  );
+
+  const filteredSlashCommands = useMemo(() => {
+    if (!slashState.active) return [];
+    const f = slashState.filter.toLowerCase();
+    return slashCommands.filter((c) => c.label.toLowerCase().includes(f) || c.id.includes(f));
+  }, [slashCommands, slashState.active, slashState.filter]);
+
+  const applySlashCommand = (cmd: (typeof slashCommands)[number]) => {
+    const ta = taRef.current;
+    if (!ta || slashState.triggerIdx < 0) return;
+    const caret = ta.selectionStart ?? slashState.triggerIdx + 1 + slashState.filter.length;
+    const nextText =
+      draft.text.slice(0, slashState.triggerIdx) + cmd.insert + draft.text.slice(caret);
+    const nextCaret = slashState.triggerIdx + cmd.insert.length;
+    setDraft((d) => ({ ...d, text: nextText }));
+    dirty.current = true;
+    setSlashState({ active: false, triggerIdx: -1, filter: "", selectedIdx: 0 });
+    requestAnimationFrame(() => {
+      if (taRef.current) {
+        taRef.current.focus();
+        taRef.current.setSelectionRange(nextCaret, nextCaret);
+      }
+    });
+  };
+
+  const createTaskFromSelection = () => {
+    if (!selectionRange || !selectionRange.text.trim() || !selNote) return;
+    const taskTitle = selectionRange.text.trim().replace(/\s+/g, " ").slice(0, 120);
+    const targetProj = state.projects.find((p) => p.id !== "lifelog")?.id ?? state.projects[0]?.id ?? "work";
+    const linkedNoteId = selNote.id.startsWith("draft-daily-") ? undefined : selNote.id;
+    const newTaskId = uid();
+    set((s) => ({
+      ...s,
+      tasks: [
+        {
+          id: newTaskId,
+          projectId: targetProj,
+          title: taskTitle,
+          notes: `Created from note: ${selNote.title}`,
+          emoji: null,
+          priority: "medium",
+          tags: [],
+          estimateMin: 30,
+          due: today,
+          dueTime: null,
+          durationMin: 0,
+          snoozedUntil: null,
+          done: false,
+          doneAt: null,
+          createdAt: Date.now(),
+          subtasks: [],
+          recurrence: null,
+          completions: [],
+          privateNote: null,
+          linkedNoteIds: linkedNoteId ? [linkedNoteId] : [],
+        },
+        ...s.tasks,
+      ],
+    }));
+    const insertAt = selectionRange.end;
+    const linkSnippet = ` [[@${taskTitle}]]`;
+    const nextText = draft.text.slice(0, insertAt) + linkSnippet + draft.text.slice(insertAt);
+    setDraft((d) => ({ ...d, text: nextText }));
+    dirty.current = true;
+    setSelectionRange(null);
+    toast(`Created linked task "${taskTitle}"`, "ok");
+  };
+
   const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (slashState.active && filteredSlashCommands.length > 0) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setSlashState((s) => ({ ...s, selectedIdx: (s.selectedIdx + 1) % filteredSlashCommands.length }));
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setSlashState((s) => ({
+          ...s,
+          selectedIdx: (s.selectedIdx - 1 + filteredSlashCommands.length) % filteredSlashCommands.length,
+        }));
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        applySlashCommand(filteredSlashCommands[slashState.selectedIdx] ?? filteredSlashCommands[0]);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setSlashState({ active: false, triggerIdx: -1, filter: "", selectedIdx: 0 });
+        return;
+      }
+    }
+
     const isMod = e.ctrlKey || e.metaKey;
     if (!isMod) return;
 
@@ -507,8 +665,8 @@ export function NotesView() {
       wrap("++", "++");
       return;
     }
-    // Ctrl+K -> Markdown Link
-    if (e.key === "k" && !e.shiftKey) {
+    // Ctrl+Shift+L -> Markdown Link (frees Ctrl+K for Command Palette)
+    if ((e.key === "l" || e.key === "L") && e.shiftKey) {
       e.preventDefault();
       wrap("[", "](https://)");
       return;
@@ -815,14 +973,42 @@ export function NotesView() {
 
       {/* Tree scroll area */}
       <div className="flex-1 overflow-y-auto pr-0.5 space-y-1">
-        {/* If user searched query, show flat search matches */}
-        {query.trim() ? (
+        {allNoteTags.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1 px-1.5 pb-1.5">
+            {allNoteTags.map((tg) => (
+              <button
+                key={tg}
+                type="button"
+                onClick={() => setTagFilter((cur) => (cur === tg ? null : tg))}
+                className={cn(
+                  "chip !py-0 !px-2 text-[10px] font-bold cursor-pointer transition-colors",
+                  tagFilter === tg && "!border-[var(--accent)] !bg-[var(--accent-soft)] !text-[var(--accent)]"
+                )}
+              >
+                #{tg}
+              </button>
+            ))}
+          </div>
+        )}
+        {/* If user searched query or tag filter, show flat matches */}
+        {query.trim() || tagFilter ? (
           <div>
-            <div className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--mut)] px-2 py-1">
-              Search Results ({notes.length})
+            <div className="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider text-[var(--mut)] px-2 py-1">
+              <span>{tagFilter ? `#${tagFilter} (${notes.length})` : `Search Results (${notes.length})`}</span>
+              {tagFilter && (
+                <button
+                  type="button"
+                  onClick={() => setTagFilter(null)}
+                  className="text-[10px] font-bold text-[var(--accent)] hover:underline cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
             </div>
             {notes.length === 0 ? (
-              <div className="p-4 text-center text-xs text-[var(--mut)]">No notes matching “{query}”</div>
+              <div className="p-4 text-center text-xs text-[var(--mut)]">
+                No notes matching {tagFilter ? `#${tagFilter}` : `“${query}”`}
+              </div>
             ) : (
               notes.map((n) => renderNoteItem(n, false))
             )}
@@ -1060,40 +1246,16 @@ export function NotesView() {
                   size="sm"
                   options={[
                     { value: "write", label: "Write" },
-                    { value: "preview", label: "Preview" },
+                    { value: "split", label: "Split" },
+                    { value: "preview", label: "Read" },
                   ]}
                   value={preview}
                   onChange={(next) => {
                     setPreview(next);
-                    if (next === "write") {
+                    if (next === "write" || next === "split") {
                       requestAnimationFrame(() => {
                         if (taRef.current) {
                           taRef.current.focus();
-                          const val = taRef.current.value;
-                          if (!val || val.trim().length === 0) {
-                            taRef.current.selectionStart = 0;
-                            taRef.current.selectionEnd = 0;
-                            taRef.current.scrollTop = 0;
-                          } else {
-                            const needsNewline = !val.endsWith("\n");
-                            if (needsNewline) {
-                              setDraft((d) => ({ ...d, text: d.text + "\n" }));
-                              dirty.current = true;
-                              setTimeout(() => {
-                                if (taRef.current) {
-                                  const len = taRef.current.value.length;
-                                  taRef.current.selectionStart = len;
-                                  taRef.current.selectionEnd = len;
-                                  taRef.current.scrollTop = taRef.current.scrollHeight;
-                                }
-                              }, 15);
-                            } else {
-                              const len = val.length;
-                              taRef.current.selectionStart = len;
-                              taRef.current.selectionEnd = len;
-                              taRef.current.scrollTop = taRef.current.scrollHeight;
-                            }
-                          }
                         }
                       });
                     }
@@ -1134,10 +1296,40 @@ export function NotesView() {
             {/* Document Canvas (Obsidian / Notion Page) */}
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
               <div className="w-full max-w-none flex flex-col min-h-full px-3 sm:px-6 md:px-8 lg:px-12 pt-4 pb-8">
-                {/* Notion-style Page Icon */}
-                <div className="text-3xl mb-1 select-none flex items-center gap-2">
-                  <span>{isDaily ? "📅" : "📝"}</span>
+                {/* Notion-style Page Icon Picker */}
+                <div className="relative text-3xl mb-1 select-none flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => !selNote.id.startsWith("draft-daily-") && setShowIconPicker((v) => !v)}
+                    className="rounded-xl px-1.5 py-0.5 hover:bg-[var(--panel2)] transition-colors cursor-pointer"
+                    title="Change page icon"
+                  >
+                    <span>{selNote.icon || (isDaily ? "📅" : "📝")}</span>
+                  </button>
                   {selNote.pinned && <span className="text-xs chip text-[var(--accent)] font-bold">Pinned</span>}
+                  {showIconPicker && (
+                    <div
+                      className="absolute left-0 top-full z-20 mt-1 flex flex-wrap gap-1 rounded-xl border p-2 shadow-lg bg-[var(--panel)]"
+                      style={{ borderColor: "var(--line)" }}
+                    >
+                      {["📝", "💡", "📚", "🧠", "🚀", "🎯", "📅", "🌿", "⚙️", "🔒"].map((ic) => (
+                        <button
+                          key={ic}
+                          type="button"
+                          onClick={() => {
+                            set((s) => ({
+                              ...s,
+                              notes: s.notes.map((n) => (n.id === selNote.id ? { ...n, icon: ic } : n)),
+                            }));
+                            setShowIconPicker(false);
+                          }}
+                          className="text-lg p-1 rounded-lg hover:bg-[var(--panel2)] cursor-pointer"
+                        >
+                          {ic}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Borderless Title */}
@@ -1150,7 +1342,7 @@ export function NotesView() {
                   {...({ writingsuggestions: "true" } as any)}
                   value={draft.title}
                   onChange={(e) => {
-                    setDraft((d) => ({ ...d, title: e.target.value }));
+                    setDraft((d) => ({ ...d, text: d.text, title: e.target.value }));
                     dirty.current = true;
                   }}
                   placeholder="Note title"
@@ -1160,7 +1352,7 @@ export function NotesView() {
                   )}
                 />
 
-                {/* Obsidian-style Metadata Properties Bar */}
+                {/* Obsidian-style Metadata Properties Bar + Inline Tags */}
                 <div className="mt-3 flex items-center gap-2 text-[11px] font-medium text-[var(--mut)] flex-wrap pb-3 border-b border-[var(--line)]">
                   <Select
                     size="sm"
@@ -1182,7 +1374,7 @@ export function NotesView() {
                   <span className="chip !py-0.5 text-[10.5px]">
                     📅 {noteDate}
                   </span>
-                  <span className="chip !py-0.5 text-[10.5px]">
+                  <span className="chip !py-0.5 text-[10.5px] tabular-nums">
                     <BookOpen size={11} className="inline mr-1 opacity-70" />
                     {wordCount} words · {readingMin}m read
                   </span>
@@ -1192,11 +1384,70 @@ export function NotesView() {
                     className="chip !py-0.5 text-[10.5px] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer transition-colors"
                     title="Markdown Keyboard Shortcuts"
                   >
-                    <HelpCircle size={10} className="inline mr-1" /> Shortcuts (Ctrl+B/I/K/T)
+                    <HelpCircle size={10} className="inline mr-1" /> Shortcuts (Ctrl+B/I/Shift+L)
                   </button>
                   <span className="chip !py-0.5 text-[10.5px] text-[var(--accent)] font-semibold">
                     <Lock size={10} className="inline mr-1" /> AES-256
                   </span>
+                  {!selNote.id.startsWith("draft-daily-") && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {(selNote.tags ?? []).map((tg) => (
+                        <span
+                          key={tg}
+                          className="chip !py-0 !px-2 text-[10px] font-bold flex items-center gap-1"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setTagFilter((cur) => (cur === tg ? null : tg))}
+                            className="hover:text-[var(--accent)] cursor-pointer"
+                          >
+                            #{tg}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              set((s) => ({
+                                ...s,
+                                notes: s.notes.map((n) =>
+                                  n.id === selNote.id
+                                    ? { ...n, tags: (n.tags ?? []).filter((x) => x !== tg) }
+                                    : n
+                                ),
+                              }))
+                            }
+                            className="opacity-60 hover:opacity-100 cursor-pointer"
+                            aria-label={`Remove tag ${tg}`}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                      <input
+                        type="text"
+                        value={newTagInput}
+                        onChange={(e) => setNewTagInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && newTagInput.trim()) {
+                            e.preventDefault();
+                            const clean = newTagInput.trim().replace(/^#/, "");
+                            if (!clean) return;
+                            set((s) => ({
+                              ...s,
+                              notes: s.notes.map((n) =>
+                                n.id === selNote.id
+                                  ? { ...n, tags: Array.from(new Set([...(n.tags ?? []), clean])) }
+                                  : n
+                              ),
+                            }));
+                            setNewTagInput("");
+                          }
+                        }}
+                        placeholder="+ #tag"
+                        aria-label="Add note tag"
+                        className="w-[68px] bg-transparent border border-dashed border-[var(--line)] rounded-full px-2 py-0.5 text-[10px] font-semibold text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      />
+                    </div>
+                  )}
                   {saveState === "saving" && (
                     <span className="sm:hidden text-[var(--warn)] font-semibold flex items-center gap-1">
                       <Loader2 size={10} className="animate-spin" /> Saving
@@ -1227,153 +1478,277 @@ export function NotesView() {
                   </div>
                 )}
 
-                {/* Note Body Textarea or Markdown View */}
-                {preview === "write" ? (
-                  <>
-                    <textarea
-                      ref={taRef}
-                      onKeyDown={handleEditorKeyDown}
-                      className="note-page flex-1 min-h-[320px] w-full resize-none border-0 !bg-transparent text-[15px] sm:text-[15.5px] leading-[1.75] text-[var(--text)] placeholder:text-[var(--mut)]/30 focus:outline-none focus:ring-0 !p-0 mt-4 pb-28"
-                      autoCapitalize="sentences"
-                      autoComplete="on"
-                      autoCorrect="on"
-                      spellCheck={true}
-                      {...({ writingsuggestions: "true" } as any)}
-                      value={draft.text}
-                      onChange={(e) => {
-                        setDraft((d) => ({ ...d, text: e.target.value }));
-                        dirty.current = true;
-                      }}
-                      placeholder={
-                        selNote.daily
-                          ? "# Intentions\n- [ ] Finish hero wireframe\n\n# Log\n==Highlight== what mattered today…"
-                          : "# Start writing freely\n**Bold** (Ctrl+B), *italic* (Ctrl+I), checklists (Ctrl+Shift+T)…"
-                      }
-                    />
-                    <MentionAutocomplete
-                      textareaRef={taRef}
-                      value={draft.text}
-                      onChange={(newText) => {
-                        setDraft((d) => ({ ...d, text: newText }));
-                        dirty.current = true;
-                      }}
-                      tasks={state.tasks}
-                      projects={state.projects}
-                      notes={state.notes}
-                    />
-                  </>
-                ) : (
-                  <div
-                    className="note-page flex-1 min-h-[320px] w-full rounded-2xl border border-[var(--line)] bg-[var(--bg)]/40 p-5 mt-4 leading-relaxed pb-28"
-                    onClick={(e) => {
-                      const target = e.target as HTMLElement;
-                      const chip = target.closest<HTMLElement>("[data-wiki-type]");
-                      if (!chip) return;
-                      const wikiType = chip.getAttribute("data-wiki-type");
-                      const wikiTarget = chip.getAttribute("data-wiki-target");
-                      if (!wikiTarget) return;
+                {/* Floating Selection -> Task Action Bar */}
+                {(preview === "write" || preview === "split") && selectionRange && (
+                  <div className="mt-2 flex items-center gap-2 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 py-1.5 text-xs">
+                    <Sparkles size={13} className="text-[var(--accent)] shrink-0" />
+                    <span className="truncate flex-1 font-semibold text-[var(--text)]">
+                      “{selectionRange.text.trim().slice(0, 48)}”
+                    </span>
+                    <Btn size="sm" variant="primary" onClick={createTaskFromSelection}>
+                      <CheckSquare size={12} /> Selection → Task
+                    </Btn>
+                  </div>
+                )}
 
-                      if (wikiType === "note") {
-                        const match = state.notes.find(
-                          (n) => n.title.toLowerCase() === wikiTarget.toLowerCase() || n.day === wikiTarget
-                        );
-                        if (match) {
-                          setFolderSel("all");
-                          setSelId(match.id);
-                          toast(`Opened note: ${match.title}`, "ok");
-                        } else {
-                          const newId = uid();
-                          set((s) => ({
-                            ...s,
-                            notes: [
-                              ...s.notes,
-                              {
-                                id: newId,
-                                title: wikiTarget,
-                                folderId: "f-inbox",
-                                createdAt: Date.now(),
-                                updatedAt: Date.now(),
-                                blob: { ciphertext: "", iv: "", salt: "" },
-                                daily: false,
-                                day: null,
-                              },
-                            ],
-                          }));
-                          setFolderSel("all");
-                          setSelId(newId);
-                          toast(`Created new note: ${wikiTarget}`, "ok");
+                {/* Note Body: Write | Split | Read */}
+                <div
+                  className={cn(
+                    "flex-1 min-h-[320px] mt-4 relative",
+                    preview === "split" ? "grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch" : "flex flex-col"
+                  )}
+                >
+                  {(preview === "write" || preview === "split") && (
+                    <div className="relative flex flex-col flex-1 min-h-[320px]">
+                      <textarea
+                        ref={taRef}
+                        onKeyDown={handleEditorKeyDown}
+                        onSelect={() => {
+                          const ta = taRef.current;
+                          if (!ta) return;
+                          const s = ta.selectionStart ?? 0;
+                          const e = ta.selectionEnd ?? 0;
+                          const txt = draft.text.slice(s, e);
+                          setSelectionRange(e > s && txt.trim() ? { start: s, end: e, text: txt } : null);
+                        }}
+                        className="note-page flex-1 min-h-[320px] w-full resize-none border-0 !bg-transparent text-[15px] sm:text-[15.5px] leading-[1.75] text-[var(--text)] placeholder:text-[var(--mut)]/30 focus:outline-none focus:ring-0 !p-0 pb-20"
+                        autoCapitalize="sentences"
+                        autoComplete="on"
+                        autoCorrect="on"
+                        spellCheck={true}
+                        {...({ writingsuggestions: "true" } as any)}
+                        value={draft.text}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const caret = e.target.selectionStart ?? val.length;
+                          setDraft((d) => ({ ...d, text: val }));
+                          dirty.current = true;
+                          const beforeCaret = val.slice(0, caret);
+                          const slashMatch = beforeCaret.match(/(?:^|[\s\n])\/([a-zA-Z0-9]*)$/);
+                          if (slashMatch) {
+                            const trigIdx = beforeCaret.lastIndexOf("/");
+                            setSlashState({
+                              active: true,
+                              triggerIdx: trigIdx,
+                              filter: slashMatch[1] ?? "",
+                              selectedIdx: 0,
+                            });
+                          } else if (slashState.active) {
+                            setSlashState({ active: false, triggerIdx: -1, filter: "", selectedIdx: 0 });
+                          }
+                        }}
+                        placeholder={
+                          selNote.daily
+                            ? "# Intentions\n- [ ] Finish sprint milestone\n\nType / for commands or [[ for wiki links…"
+                            : "# Start writing freely\nType / for slash commands, [[ for wiki links…"
                         }
-                      } else if (wikiType === "task") {
-                        const task = state.tasks.find(
-                          (t) => t.title.toLowerCase().includes(wikiTarget.toLowerCase()) || t.id === wikiTarget
-                        );
-                        if (task) {
-                          openTaskDialog({ taskId: task.id });
-                        } else {
-                          openTaskDialog({ initialTitle: wikiTarget });
-                        }
-                      } else if (wikiType === "project") {
-                        const proj = state.projects.find(
-                          (p) => p.name.toLowerCase() === wikiTarget.toLowerCase() || p.id === wikiTarget
-                        );
-                        if (proj) {
-                          window.location.hash = "tasks";
-                          window.dispatchEvent(new CustomEvent("lifelog:filter-project", { detail: { projectId: proj.id } }));
-                          toast(`Switched to Project #${proj.name}`, "ok");
-                        } else {
-                          toast(`Project #${wikiTarget} not found`, "warn");
-                        }
-                      }
-                    }}
-                  >
-                    {draft.text.trim() ? (
-                      <>
-                        {renderMarkdown(draft.text)}
-                        {/* Bi-Directional Wiki Backlinks & References Tray */}
-                        {(() => {
-                          const links = extractWikiLinks(draft.text);
-                          if (links.length === 0) return null;
-                          return (
-                            <div className="mt-8 pt-4 border-t border-[var(--line)] space-y-2 select-none">
-                              <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--mut)] uppercase tracking-wider">
-                                <Link2 size={13} className="text-[var(--accent)]" />
-                                <span>Wiki References ({links.length})</span>
-                              </div>
-                              <div className="flex flex-wrap gap-1.5">
-                                {links.map((lnk, idx) => (
-                                  <button
-                                    key={idx}
-                                    type="button"
-                                    data-wiki-type={lnk.type}
-                                    data-wiki-target={lnk.target}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-all hover:scale-105 cursor-pointer"
-                                    style={{
-                                      background:
-                                        lnk.type === "note"
-                                          ? "var(--accent-soft)"
-                                          : lnk.type === "task"
-                                          ? "rgba(59, 130, 246, 0.12)"
-                                          : "rgba(16, 185, 129, 0.12)",
-                                      color:
-                                        lnk.type === "note"
-                                          ? "var(--accent)"
-                                          : lnk.type === "task"
-                                          ? "#3b82f6"
-                                          : "#10b981",
-                                      borderColor: "var(--line)",
-                                    }}
-                                  >
-                                    {lnk.type === "note" ? "📄" : lnk.type === "task" ? "☑️" : "📁"} {lnk.raw}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
+                      />
+
+                      {slashState.active && filteredSlashCommands.length > 0 && (
+                        <div
+                          className="absolute left-0 top-10 z-30 w-64 rounded-2xl border p-1.5 shadow-xl bg-[var(--panel)]"
+                          style={{ borderColor: "var(--line)" }}
+                        >
+                          <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--mut)]">
+                            Slash Commands
+                          </div>
+                          {filteredSlashCommands.map((cmd, idx) => {
+                            const Icon = cmd.icon;
+                            return (
+                              <button
+                                key={cmd.id}
+                                type="button"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  applySlashCommand(cmd);
+                                }}
+                                className={cn(
+                                  "w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs cursor-pointer transition-colors",
+                                  idx === slashState.selectedIdx
+                                    ? "bg-[var(--accent-soft)] text-[var(--accent)] font-bold"
+                                    : "hover:bg-[var(--panel2)] text-[var(--text)]"
+                                )}
+                              >
+                                <span className="flex items-center gap-2">
+                                  <Icon size={13} />
+                                  <span>{cmd.label}</span>
+                                </span>
+                                <span className="text-[10px] font-mono text-[var(--mut)]">{cmd.hint}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <MentionAutocomplete
+                        textareaRef={taRef}
+                        value={draft.text}
+                        onChange={(newText) => {
+                          setDraft((d) => ({ ...d, text: newText }));
+                          dirty.current = true;
+                        }}
+                        tasks={state.tasks}
+                        projects={state.projects}
+                        notes={state.notes}
+                      />
+                    </div>
+                  )}
+
+                  {(preview === "preview" || preview === "split") && (
+                    <div
+                      className="note-page flex-1 min-h-[320px] w-full rounded-2xl border border-[var(--line)] bg-[var(--bg)]/40 p-5 leading-relaxed pb-20 overflow-y-auto"
+                      onClick={(e) => {
+                        const target = e.target as HTMLElement;
+                        const chip = target.closest<HTMLElement>("[data-wiki-type]");
+                        if (!chip) return;
+                        const wikiType = chip.getAttribute("data-wiki-type");
+                        const wikiTarget = chip.getAttribute("data-wiki-target");
+                        if (!wikiTarget) return;
+
+                        if (wikiType === "note") {
+                          const match = state.notes.find(
+                            (n) => n.title.toLowerCase() === wikiTarget.toLowerCase() || n.day === wikiTarget
                           );
-                        })()}
-                      </>
-                    ) : (
-                      <div style={{ color: "var(--mut)" }}>Nothing to preview yet — switch to Write and start typing.</div>
-                    )}
+                          if (match) {
+                            setFolderSel("all");
+                            setSelId(match.id);
+                            toast(`Opened note: ${match.title}`, "ok");
+                          } else {
+                            const newId = uid();
+                            const validFolder =
+                              state.folders.find((f) => f.id !== "f-daily")?.id ??
+                              state.folders[0]?.id ??
+                              "f-daily";
+                            set((s) => ({
+                              ...s,
+                              notes: [
+                                ...s.notes,
+                                {
+                                  id: newId,
+                                  title: wikiTarget,
+                                  folderId: validFolder,
+                                  createdAt: Date.now(),
+                                  updatedAt: Date.now(),
+                                  blob: { plain: "" },
+                                  daily: false,
+                                  day: null,
+                                },
+                              ],
+                            }));
+                            loadedFor.current = null;
+                            setFolderSel("all");
+                            setPreview("write");
+                            setSelId(newId);
+                            toast(`Created new note: ${wikiTarget}`, "ok");
+                          }
+                        } else if (wikiType === "task") {
+                          const task = state.tasks.find(
+                            (t) => t.title.toLowerCase().includes(wikiTarget.toLowerCase()) || t.id === wikiTarget
+                          );
+                          if (task) {
+                            openTaskDialog({ taskId: task.id });
+                          } else {
+                            openTaskDialog({ initialTitle: wikiTarget });
+                          }
+                        } else if (wikiType === "project") {
+                          const proj = state.projects.find(
+                            (p) => p.name.toLowerCase() === wikiTarget.toLowerCase() || p.id === wikiTarget
+                          );
+                          if (proj) {
+                            setPendingProjectFilterId(proj.id);
+                            setView("tasks");
+                            toast(`Switched to Project #${proj.name}`, "ok");
+                          } else {
+                            toast(`Project #${wikiTarget} not found`, "warn");
+                          }
+                        }
+                      }}
+                    >
+                      {draft.text.trim() ? (
+                        <>
+                          {renderMarkdown(draft.text)}
+                          {(() => {
+                            const links = extractWikiLinks(draft.text);
+                            if (links.length === 0) return null;
+                            return (
+                              <div className="mt-8 pt-4 border-t border-[var(--line)] space-y-2 select-none">
+                                <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--mut)] uppercase tracking-wider">
+                                  <Link2 size={13} className="text-[var(--accent)]" />
+                                  <span>Wiki References ({links.length})</span>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {links.map((lnk, idx) => (
+                                    <button
+                                      key={idx}
+                                      type="button"
+                                      data-wiki-type={lnk.type}
+                                      data-wiki-target={lnk.target}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-all hover:scale-105 cursor-pointer"
+                                      style={{
+                                        background:
+                                          lnk.type === "note"
+                                            ? "var(--accent-soft)"
+                                            : lnk.type === "task"
+                                            ? "rgba(59, 130, 246, 0.12)"
+                                            : "rgba(16, 185, 129, 0.12)",
+                                        color:
+                                          lnk.type === "note"
+                                            ? "var(--accent)"
+                                            : lnk.type === "task"
+                                            ? "#3b82f6"
+                                            : "#10b981",
+                                        borderColor: "var(--line)",
+                                      }}
+                                    >
+                                      {lnk.type === "note" ? "📄" : lnk.type === "task" ? "☑️" : "📁"} {lnk.raw}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </>
+                      ) : (
+                        <div style={{ color: "var(--mut)" }}>Nothing to preview yet — start typing in Write mode.</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Two-Way Backlinks Panel (Linked Tasks + Incoming Note Mentions) */}
+                {(linkedTasks.length > 0 || incomingNoteMentions.length > 0) && (
+                  <div className="mt-6 pt-4 border-t border-[var(--line)] space-y-2.5">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--mut)]">
+                      <Link2 size={12} className="text-[var(--accent)]" />
+                      <span>Two-Way Backlinks ({linkedTasks.length + incomingNoteMentions.length})</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {linkedTasks.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => openTaskDialog({ taskId: t.id })}
+                          className="chip text-[11px] !py-1 hover:border-[var(--accent)] cursor-pointer flex items-center gap-1"
+                        >
+                          <CheckSquare size={11} className="text-blue-500" />
+                          <span className={cn("font-semibold", t.done && "line-through opacity-60")}>{t.title}</span>
+                        </button>
+                      ))}
+                      {incomingNoteMentions.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => {
+                            loadedFor.current = null;
+                            setSelId(n.id);
+                          }}
+                          className="chip text-[11px] !py-1 hover:border-[var(--accent)] cursor-pointer flex items-center gap-1 text-[var(--accent)]"
+                        >
+                          <FileText size={11} />
+                          <span className="font-semibold">Mentioned in: {n.title}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
 
@@ -1398,7 +1773,7 @@ export function NotesView() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-140px)] sm:h-[calc(100vh-115px)] flex-col w-full max-w-full overflow-hidden">
+    <div className="flex h-[calc(100dvh-140px)] sm:h-[calc(100dvh-115px)] flex-col w-full max-w-full overflow-hidden">
       {/* Slide-over Drawer for Folders & Notes */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex overscroll-contain" role="dialog" aria-modal="true" aria-label="Folders and notes drawer">
@@ -1524,13 +1899,13 @@ export function NotesView() {
 
       {/* Pop-out fullscreen editor */}
       <Modal open={popped} onClose={() => setPopped(false)} title={selNote?.title ?? "Note"} width={1080}>
-        <div className="h-[76vh] flex flex-col">{editor(true)}</div>
+        <div className="h-[76dvh] flex flex-col">{editor(true)}</div>
       </Modal>
 
       {/* Media lightbox viewer */}
       <Modal open={!!lightbox} onClose={() => setLightbox(null)} title={lightbox?.name ?? ""} width={lightbox?.kind === "image" ? 900 : 620}>
-        {lightbox?.kind === "image" && <img src={lightbox.dataUrl} alt={lightbox.name} className="mx-auto max-h-[72vh] rounded-xl" />}
-        {lightbox?.kind === "video" && <video src={lightbox.dataUrl} controls className="mx-auto max-h-[72vh] w-full rounded-xl" />}
+        {lightbox?.kind === "image" && <img src={lightbox.dataUrl} alt={lightbox.name} className="mx-auto max-h-[72dvh] rounded-xl" />}
+        {lightbox?.kind === "video" && <video src={lightbox.dataUrl} controls className="mx-auto max-h-[72dvh] w-full rounded-xl" />}
         {lightbox?.kind === "audio" && (
           <div className="flex flex-col items-center gap-4 py-8">
             <Mic size={40} style={{ color: "var(--accent)" }} />
@@ -1611,7 +1986,7 @@ export function NotesView() {
             <div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--panel2)] flex items-center justify-between">
               <span className="font-semibold text-[var(--text)]">Link</span>
               <div className="flex items-center gap-1.5">
-                <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg)] border border-[var(--line)] font-mono text-[10px] text-[var(--text)]">Ctrl+K</kbd>
+                <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg)] border border-[var(--line)] font-mono text-[10px] text-[var(--text)]">Ctrl+Shift+L</kbd>
                 <span className="font-mono text-[10px] text-[var(--mut)]">[text](url)</span>
               </div>
             </div>

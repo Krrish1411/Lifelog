@@ -4,10 +4,14 @@
 /* and portable .lifelog backup/restore operations.                   */
 /* ------------------------------------------------------------------ */
 
+import { Capacitor } from "@capacitor/core";
 import type { State, Task, Note, Attachment, Habit, Project, Folder, Session, DayLog, Settings, Meta, SqliteAllData } from "../types";
 import { DEFAULT_SETTINGS, STATE_VERSION } from "../types";
+import { todayIso } from "../utils/core";
+import { decryptText, encryptText, getDeviceKey } from "../utils/crypto";
 import {
   getActiveVaultKey,
+  isMasterPasswordEnabled,
   encryptData,
   decryptData,
   deriveMasterKey,
@@ -18,7 +22,7 @@ import {
   verifyMasterKey,
   cacheMasterKeyOnDevice,
   getCachedMasterKey,
-  clearCachedMasterKey,
+  clearVaultLockFlag,
 } from "../security/masterKey";
 import {
   initWebDatabase,
@@ -30,7 +34,6 @@ import {
   webLoadAllData,
   webExportDatabase,
   webImportDatabase,
-  webQueryAll,
 } from "./webSqlite";
 
 const isElectron = typeof window !== "undefined" && !!window.electronAPI;
@@ -77,6 +80,7 @@ export async function deleteFromDb(table: string, id: string): Promise<void> {
 }
 
 export async function wipeAllDatabaseData(): Promise<void> {
+  clearVaultLockFlag();
   if (isElectron && window.electronAPI) {
     await window.electronAPI.dbWipeAll();
   } else {
@@ -106,13 +110,16 @@ export async function loadFullStateFromDb(): Promise<State | null> {
     raw.notes.length > 0 ||
     raw.habits.length > 0 ||
     raw.projects.length > 0 ||
+    raw.folders.length > 0 ||
+    raw.sessions.length > 0 ||
+    raw.dayLogs.length > 0 ||
     raw.appSettings.length > 0;
 
   if (!hasRecords) {
     return null;
   }
 
-  const key = await getActiveVaultKey();
+  const key = await getActiveVaultKey(raw.meta);
 
   // Decrypt tasks
   const tasks: Task[] = [];
@@ -141,13 +148,18 @@ export async function loadFullStateFromDb(): Promise<State | null> {
     }
   }
 
-  // Decrypt notes & attach binary attachments
+  // Decrypt notes & rehydrate binary attachments from attachments table (falling back to inline dataUrl for legacy rows)
   const notes: Note[] = [];
   for (const n of raw.notes) {
     try {
       const decrypted = await decryptData<Note>(key, n.encrypted_payload);
-      const noteAtts = attachmentsByNoteId[n.id] || decrypted.attachments || [];
-      notes.push({ ...decrypted, id: n.id, attachments: noteAtts });
+      const tableAtts = attachmentsByNoteId[n.id] || [];
+      const tableAttMap = new Map(tableAtts.map((a) => [a.id, a]));
+      const mergedAtts: Attachment[] =
+        decrypted.attachments && decrypted.attachments.length > 0
+          ? decrypted.attachments.map((meta) => tableAttMap.get(meta.id) ?? meta)
+          : tableAtts;
+      notes.push({ ...decrypted, id: n.id, attachments: mergedAtts });
     } catch (e) {
       console.warn(`Failed decrypting note ${n.id}:`, e);
     }
@@ -228,6 +240,20 @@ export async function loadFullStateFromDb(): Promise<State | null> {
     }
   }
 
+  // Safety guard: abort load if existing encrypted tables failed all decryptions
+  if (
+    (raw.tasks.length > 0 && tasks.length === 0) ||
+    (raw.notes.length > 0 && notes.length === 0) ||
+    (raw.habits.length > 0 && habits.length === 0) ||
+    (raw.projects.length > 0 && projects.length === 0) ||
+    (raw.folders.length > 0 && folders.length === 0) ||
+    (raw.sessions.length > 0 && sessions.length === 0) ||
+    (raw.dayLogs.length > 0 && Object.keys(dayLogs).length === 0) ||
+    (raw.appSettings.length > 0 && !settings && !metaObj)
+  ) {
+    throw new Error("Decryption failed for existing vault rows — aborting load to prevent wipe");
+  }
+
   return {
     version: STATE_VERSION,
     projects,
@@ -244,162 +270,233 @@ export async function loadFullStateFromDb(): Promise<State | null> {
 }
 
 /**
- * Persist the entire application state into SQLite with row-level encryption.
+ * Persist changed tables into SQLite with row-level encryption.
+ * When `prevState` is provided, only dirty entity tables (whose reference changed) are encrypted and written.
  */
-export async function saveFullStateToDb(state: State): Promise<void> {
+export async function saveFullStateToDb(state: State, prevState?: State | null): Promise<void> {
   await initDb();
   const key = await getActiveVaultKey();
 
-  // 1. Prepare tasks
-  const taskRows: Record<string, unknown>[] = [];
-  for (const task of state.tasks) {
-    const enc = await encryptData(key, task);
-    taskRows.push({
-      id: task.id,
-      project_id: task.projectId || null,
-      updated_at: task.createdAt || Date.now(),
-      is_deleted: 0,
-      encrypted_payload: enc,
-    });
-  }
-  if (taskRows.length > 0) {
-    await batchSave("tasks", taskRows);
-  }
-  await reconcileDbTable("tasks", state.tasks.map((t) => t.id));
+  const dirtyTasks = !prevState || state.tasks !== prevState.tasks;
+  const dirtyNotes = !prevState || state.notes !== prevState.notes;
+  const dirtyHabits = !prevState || state.habits !== prevState.habits;
+  const dirtyProjects = !prevState || state.projects !== prevState.projects;
+  const dirtyFolders = !prevState || state.folders !== prevState.folders;
+  const dirtySessions = !prevState || state.sessions !== prevState.sessions;
+  const dirtyDayLogs = !prevState || state.dayLogs !== prevState.dayLogs;
+  const dirtySettings = !prevState || state.settings !== prevState.settings;
+  const dirtyMeta = !prevState || state.meta !== prevState.meta;
+  const dirtyTagColors = !prevState || state.tagColors !== prevState.tagColors;
 
-  // 2. Prepare notes & attachments
-  const noteRows: Record<string, unknown>[] = [];
-  const attachmentRows: Record<string, unknown>[] = [];
-  for (const note of state.notes) {
-    const enc = await encryptData(key, note);
-    noteRows.push({
-      id: note.id,
-      folder_id: note.folderId || null,
-      updated_at: note.updatedAt || Date.now(),
-      is_deleted: 0,
-      encrypted_payload: enc,
-    });
-    if (note.attachments && note.attachments.length > 0) {
-      for (const att of note.attachments) {
-        const encBlob = await encryptData(key, att);
-        attachmentRows.push({
-          id: att.id,
-          note_id: note.id,
-          mime_type: att.kind,
-          byte_size: att.size,
-          created_at: att.createdAt,
-          encrypted_blob: encBlob,
-        });
+  // 1. Prepare tasks
+  if (dirtyTasks) {
+    const taskRows: Record<string, unknown>[] = [];
+    for (const task of state.tasks) {
+      const enc = await encryptData(key, task);
+      taskRows.push({
+        id: task.id,
+        project_id: task.projectId || null,
+        updated_at: task.createdAt || Date.now(),
+        is_deleted: 0,
+        encrypted_payload: enc,
+      });
+    }
+    if (taskRows.length > 0) {
+      await batchSave("tasks", taskRows);
+    }
+    await reconcileDbTable("tasks", state.tasks.map((t) => t.id));
+  }
+
+  // 2. Prepare notes & attachments (strip binary dataUrl from notes table so binaries live once in attachments table)
+  if (dirtyNotes) {
+    const noteRows: Record<string, unknown>[] = [];
+    const attachmentRows: Record<string, unknown>[] = [];
+    for (const note of state.notes) {
+      const noteForRow: Note =
+        note.attachments && note.attachments.length > 0
+          ? {
+              ...note,
+              attachments: note.attachments.map((att) => ({ ...att, dataUrl: "" })),
+            }
+          : note;
+      const enc = await encryptData(key, noteForRow);
+      noteRows.push({
+        id: note.id,
+        folder_id: note.folderId || null,
+        updated_at: note.updatedAt || Date.now(),
+        is_deleted: 0,
+        encrypted_payload: enc,
+      });
+      if (note.attachments && note.attachments.length > 0) {
+        for (const att of note.attachments) {
+          const encBlob = await encryptData(key, att);
+          attachmentRows.push({
+            id: att.id,
+            note_id: note.id,
+            mime_type: att.kind,
+            byte_size: att.size,
+            created_at: att.createdAt,
+            encrypted_blob: encBlob,
+          });
+        }
       }
     }
-  }
-  if (noteRows.length > 0) {
-    await batchSave("notes", noteRows);
-  }
-  await reconcileDbTable("notes", state.notes.map((n) => n.id));
+    if (noteRows.length > 0) {
+      await batchSave("notes", noteRows);
+    }
+    await reconcileDbTable("notes", state.notes.map((n) => n.id));
 
-  if (attachmentRows.length > 0) {
-    await batchSave("attachments", attachmentRows);
+    if (attachmentRows.length > 0) {
+      await batchSave("attachments", attachmentRows);
+    }
+    await reconcileDbTable("attachments", attachmentRows.map((a) => a.id as string));
   }
-  await reconcileDbTable("attachments", attachmentRows.map((a) => a.id as string));
 
   // 3. Prepare habits
-  const habitRows: Record<string, unknown>[] = [];
-  for (const habit of state.habits) {
-    const enc = await encryptData(key, habit);
-    habitRows.push({
-      id: habit.id,
-      updated_at: habit.createdAt || Date.now(),
-      is_deleted: 0,
-      encrypted_payload: enc,
-    });
+  if (dirtyHabits) {
+    const habitRows: Record<string, unknown>[] = [];
+    for (const habit of state.habits) {
+      const enc = await encryptData(key, habit);
+      habitRows.push({
+        id: habit.id,
+        updated_at: habit.createdAt || Date.now(),
+        is_deleted: 0,
+        encrypted_payload: enc,
+      });
+    }
+    if (habitRows.length > 0) {
+      await batchSave("habits", habitRows);
+    }
+    await reconcileDbTable("habits", state.habits.map((h) => h.id));
   }
-  if (habitRows.length > 0) {
-    await batchSave("habits", habitRows);
-  }
-  await reconcileDbTable("habits", state.habits.map((h) => h.id));
 
   // 4. Prepare projects
-  const projectRows: Record<string, unknown>[] = [];
-  for (const project of state.projects) {
-    const enc = await encryptData(key, project);
-    projectRows.push({
-      id: project.id,
-      updated_at: project.createdAt || Date.now(),
-      is_deleted: 0,
-      encrypted_payload: enc,
-    });
+  if (dirtyProjects) {
+    const projectRows: Record<string, unknown>[] = [];
+    for (const project of state.projects) {
+      const enc = await encryptData(key, project);
+      projectRows.push({
+        id: project.id,
+        updated_at: project.createdAt || Date.now(),
+        is_deleted: 0,
+        encrypted_payload: enc,
+      });
+    }
+    if (projectRows.length > 0) {
+      await batchSave("projects", projectRows);
+    }
+    await reconcileDbTable("projects", state.projects.map((p) => p.id));
   }
-  if (projectRows.length > 0) {
-    await batchSave("projects", projectRows);
-  }
-  await reconcileDbTable("projects", state.projects.map((p) => p.id));
 
   // 5. Prepare folders
-  const folderRows: Record<string, unknown>[] = [];
-  for (const folder of state.folders) {
-    const enc = await encryptData(key, folder);
-    folderRows.push({
-      id: folder.id,
-      updated_at: Date.now(),
-      encrypted_payload: enc,
-    });
+  if (dirtyFolders) {
+    const folderRows: Record<string, unknown>[] = [];
+    for (const folder of state.folders) {
+      const enc = await encryptData(key, folder);
+      folderRows.push({
+        id: folder.id,
+        updated_at: Date.now(),
+        encrypted_payload: enc,
+      });
+    }
+    if (folderRows.length > 0) {
+      await batchSave("folders", folderRows);
+    }
+    await reconcileDbTable("folders", state.folders.map((f) => f.id));
   }
-  if (folderRows.length > 0) {
-    await batchSave("folders", folderRows);
-  }
-  await reconcileDbTable("folders", state.folders.map((f) => f.id));
 
   // 6. Prepare sessions
-  const sessionRows: Record<string, unknown>[] = [];
-  for (const session of state.sessions) {
-    const enc = await encryptData(key, session);
-    sessionRows.push({
-      id: session.id,
-      started_at: session.startedAt,
-      updated_at: session.endedAt || session.startedAt || Date.now(),
-      encrypted_payload: enc,
-    });
+  if (dirtySessions) {
+    const sessionRows: Record<string, unknown>[] = [];
+    for (const session of state.sessions) {
+      const enc = await encryptData(key, session);
+      sessionRows.push({
+        id: session.id,
+        started_at: session.startedAt,
+        updated_at: session.endedAt || session.startedAt || Date.now(),
+        encrypted_payload: enc,
+      });
+    }
+    if (sessionRows.length > 0) {
+      await batchSave("sessions", sessionRows);
+    }
+    await reconcileDbTable("sessions", state.sessions.map((s) => s.id));
   }
-  if (sessionRows.length > 0) {
-    await batchSave("sessions", sessionRows);
-  }
-  await reconcileDbTable("sessions", state.sessions.map((s) => s.id));
 
   // 7. Prepare day logs
-  const dayLogRows: Record<string, unknown>[] = [];
-  const activeDayIsos: string[] = [];
-  for (const [dayIso, dayLog] of Object.entries(state.dayLogs || {})) {
-    activeDayIsos.push(dayIso);
-    const enc = await encryptData(key, dayLog);
-    dayLogRows.push({
-      day_iso: dayIso,
-      updated_at: dayLog.updatedAt || Date.now(),
-      encrypted_payload: enc,
-    });
+  if (dirtyDayLogs) {
+    const dayLogRows: Record<string, unknown>[] = [];
+    const activeDayIsos: string[] = [];
+    for (const [dayIso, dayLog] of Object.entries(state.dayLogs || {})) {
+      activeDayIsos.push(dayIso);
+      const enc = await encryptData(key, dayLog);
+      dayLogRows.push({
+        day_iso: dayIso,
+        updated_at: dayLog.updatedAt || Date.now(),
+        encrypted_payload: enc,
+      });
+    }
+    if (dayLogRows.length > 0) {
+      await batchSave("day_logs", dayLogRows);
+    }
+    await reconcileDbTable("day_logs", activeDayIsos, "day_iso");
   }
-  if (dayLogRows.length > 0) {
-    await batchSave("day_logs", dayLogRows);
-  }
-  await reconcileDbTable("day_logs", activeDayIsos, "day_iso");
 
   // 8. Prepare app settings & meta
-  const settingsEnc = await encryptData(key, state.settings);
-  const metaEnc = await encryptData(key, state.meta);
-  const tagColorsEnc = await encryptData(key, state.tagColors);
+  const appSettingRows: Record<string, unknown>[] = [];
+  if (dirtySettings) {
+    appSettingRows.push({ id: "settings", encrypted_payload: await encryptData(key, state.settings) });
+  }
+  if (dirtyMeta) {
+    appSettingRows.push({ id: "meta", encrypted_payload: await encryptData(key, state.meta) });
+  }
+  if (dirtyTagColors) {
+    appSettingRows.push({ id: "tagColors", encrypted_payload: await encryptData(key, state.tagColors) });
+  }
+  if (appSettingRows.length > 0) {
+    await batchSave("app_settings", appSettingRows);
+  }
+}
 
-  await batchSave("app_settings", [
-    { id: "settings", encrypted_payload: settingsEnc },
-    { id: "meta", encrypted_payload: metaEnc },
-    { id: "tagColors", encrypted_payload: tagColorsEnc },
-  ]);
+async function reencryptStateBlobs(
+  state: State,
+  oldKey: CryptoKey | null,
+  newKey: CryptoKey
+): Promise<State> {
+  const notes = await Promise.all(
+    state.notes.map(async (n) => {
+      if (!n.blob || (n.blob.plain === undefined && (!n.blob.iv || !n.blob.d))) return n;
+      const plain = await decryptText(oldKey, n.blob);
+      if (plain === "(decryption failed)") return n;
+      const blob = await encryptText(newKey, plain);
+      return { ...n, blob };
+    })
+  );
+  const tasks = await Promise.all(
+    state.tasks.map(async (t) => {
+      if (!t.privateNote) return t;
+      const plain = await decryptText(oldKey, t.privateNote);
+      if (plain === "(decryption failed)") return t;
+      const privateNote = await encryptText(newKey, plain);
+      return { ...t, privateNote };
+    })
+  );
+  return { ...state, notes, tasks };
 }
 
 /**
  * Configure or change Master Password for the vault.
- * Re-encrypts the vault with the new derived Master Key.
+ * Re-encrypts the vault and note/task blobs with the new derived Master Key.
  */
-export async function setVaultMasterPassword(password: string, currentState?: State): Promise<void> {
+export async function setVaultMasterPassword(password: string, currentState?: State): Promise<State | undefined> {
+  await initDb();
+  let oldKey: CryptoKey | null = null;
+  try {
+    oldKey = await getActiveVaultKey();
+  } catch {
+    oldKey = await getDeviceKey();
+  }
+
   const salt = generateSalt();
   const newKey = await deriveMasterKey(password, salt);
   const verificationPayload = await createVerificationPayload(newKey);
@@ -410,13 +507,38 @@ export async function setVaultMasterPassword(password: string, currentState?: St
   await saveRow("meta", { key: "key_verification", value: verificationPayload });
   await saveRow("meta", { key: "has_master_password", value: "true" });
 
-  // Cache on this trusted device
+  // Hold key strictly in RAM & set lock flag
   await cacheMasterKeyOnDevice(newKey);
 
   // Re-encrypt and persist current state with the new key if state is provided
   if (currentState) {
-    await saveFullStateToDb(currentState);
+    const nextState = await reencryptStateBlobs(currentState, oldKey, newKey);
+    await saveFullStateToDb(nextState);
+    return nextState;
   }
+  return undefined;
+}
+
+/**
+ * Remove Master Password protection and return vault to device-key encryption.
+ */
+export async function disableVaultMasterPassword(currentState?: State): Promise<State | undefined> {
+  await initDb();
+  const oldKey = await getActiveVaultKey();
+  const deviceKey = await getDeviceKey();
+  if (!deviceKey) {
+    throw new Error("Device key unavailable");
+  }
+
+  await saveRow("meta", { key: "has_master_password", value: "false" });
+  clearVaultLockFlag();
+
+  if (currentState) {
+    const nextState = await reencryptStateBlobs(currentState, oldKey, deviceKey);
+    await saveFullStateToDb(nextState);
+    return nextState;
+  }
+  return undefined;
 }
 
 /**
@@ -427,14 +549,9 @@ export async function getVaultAuthInfo(): Promise<{
   isUnlocked: boolean;
 }> {
   await initDb();
-  let metaRows: { key: string; value: string }[] = [];
-  if (isElectron && window.electronAPI) {
-    metaRows = await window.electronAPI.dbQuery<{ key: string; value: string }>("SELECT * FROM meta");
-  } else {
-    metaRows = webQueryAll<{ key: string; value: string }>("SELECT * FROM meta");
-  }
-
-  const hasMasterPw = metaRows.some((r) => r.key === "has_master_password" && r.value === "true");
+  const raw = await loadRawData();
+  const metaRows = raw?.meta ?? [];
+  const hasMasterPw = await isMasterPasswordEnabled(metaRows);
   const cachedKey = await getCachedMasterKey();
 
   return {
@@ -444,16 +561,12 @@ export async function getVaultAuthInfo(): Promise<{
 }
 
 /**
- * Unlock database using Master Password on an unauthenticated device.
+ * Unlock database using Master Password on a locked vault.
  */
 export async function unlockVaultWithPassword(password: string): Promise<{ success: boolean; error?: string }> {
   await initDb();
-  let metaRows: { key: string; value: string }[] = [];
-  if (isElectron && window.electronAPI) {
-    metaRows = await window.electronAPI.dbQuery<{ key: string; value: string }>("SELECT * FROM meta");
-  } else {
-    metaRows = webQueryAll<{ key: string; value: string }>("SELECT * FROM meta");
-  }
+  const raw = await loadRawData();
+  const metaRows = raw?.meta ?? [];
 
   const saltRow = metaRows.find((r) => r.key === "kdf_salt");
   const verifyRow = metaRows.find((r) => r.key === "key_verification");
@@ -488,22 +601,49 @@ export async function exportVaultBackup(): Promise<{ success: boolean; path?: st
     return { success: !!res.success, path: res.path, canceled: res.canceled };
   }
 
-  // Web / Mobile: Export SQLite WASM binary buffer as downloadable .lifelog file
+  // Web & Native Android/iOS: Export SQLite WASM binary buffer as .lifelog file
   try {
     await initDb();
     const bytes = await webExportDatabase();
+    const now = todayIso();
+    const fileName = `lifelog_backup_${now}.lifelog`;
+
+    if (Capacitor.isNativePlatform()) {
+      const [{ Filesystem, Directory }, { Share }] = await Promise.all([
+        import("@capacitor/filesystem"),
+        import("@capacitor/share"),
+      ]);
+      let binary = "";
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+      }
+      const base64 = btoa(binary);
+      const written = await Filesystem.writeFile({
+        path: fileName,
+        data: base64,
+        directory: Directory.Cache,
+      });
+      await Share.share({
+        title: "LifeLog Vault Backup",
+        text: "Encrypted LifeLog (.lifelog) vault backup",
+        url: written.uri,
+        dialogTitle: "Save or Share Vault Backup",
+      });
+      return { success: true, path: fileName };
+    }
+
     const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
     const blob = new Blob([arrayBuffer], { type: "application/octet-stream" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    const now = new Date().toISOString().slice(0, 10);
     a.href = url;
-    a.download = `lifelog_backup_${now}.lifelog`;
+    a.download = fileName;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1500);
-    return { success: true, path: a.download };
+    return { success: true, path: fileName };
   } catch (err) {
     console.error("Export backup error:", err);
     return { success: false };

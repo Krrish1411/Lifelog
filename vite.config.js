@@ -75,9 +75,21 @@ export default defineConfig({
         chunkFileNames: "assets/ll-[hash].js",
         entryFileNames: "assets/ll-[hash].js",
         assetFileNames: "assets/ll-[hash][extname]",
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (id.includes("framer-motion")) return "vendor-motion";
+          if (id.includes("lucide-react")) return "vendor-icons";
+          if (id.includes("recharts") || id.includes("d3-")) return "vendor-charts";
+          if (id.includes("qrcode")) return "vendor-qrcode";
+          if (id.includes("sql.js")) return "vendor-sqlite";
+          if (id.includes("react-dom") || id.includes("react-router") || id.includes("/react/")) {
+            return "vendor-react";
+          }
+          return undefined;
+        },
       },
     },
-    chunkSizeWarningLimit: 1200,
+    chunkSizeWarningLimit: 500,
   },
   server: {
     host: "0.0.0.0",

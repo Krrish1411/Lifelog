@@ -3,7 +3,6 @@ name: Build LifeLog Android APK
 on:
   push:
     tags: [ "v*" ]
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -20,7 +19,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: 'npm'
 
       - name: Install Node Dependencies
         run: npm install
@@ -41,41 +39,59 @@ jobs:
       - name: Make Gradle Wrapper Executable
         run: chmod +x android/gradlew
 
-      - name: Build Android APKs
+      - name: Prepare Android Release Keystore
+        if: ${{ secrets.LIFELOG_KEYSTORE_BASE64 != '' }}
+        shell: bash
+        run: |
+          echo "${{ secrets.LIFELOG_KEYSTORE_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          echo "LIFELOG_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+
+      - name: Verify App Version
+        run: |
+          APP_VERSION=$(node -p "require('./package.json').version")
+          if [ -z "$APP_VERSION" ] || [ "$APP_VERSION" = "undefined" ]; then
+            echo "Error: Missing version in package.json"
+            exit 1
+          fi
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+
+      - name: Build Android APK
+        env:
+          LIFELOG_STORE_PASSWORD: ${{ secrets.LIFELOG_STORE_PASSWORD }}
+          LIFELOG_KEY_ALIAS: ${{ secrets.LIFELOG_KEY_ALIAS }}
+          LIFELOG_KEY_PASSWORD: ${{ secrets.LIFELOG_KEY_PASSWORD }}
         run: |
           cd android
           ./gradlew assembleRelease --stacktrace
           cd ..
           cp android/app/build/outputs/apk/release/*-release.apk android/app/build/outputs/apk/release/LifeLog-Android.apk 2>/dev/null || cp android/app/build/outputs/apk/release/*.apk android/app/build/outputs/apk/release/LifeLog-Android.apk
+          (cd android/app/build/outputs/apk/release && sha256sum LifeLog-Android.apk > SHA256SUMS.txt && cp SHA256SUMS.txt SHA256SUMS-android.txt)
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: LifeLog-Release-APK
-          path: android/app/build/outputs/apk/release/LifeLog-Android.apk
+          path: |
+            android/app/build/outputs/apk/release/LifeLog-Android.apk
+            android/app/build/outputs/apk/release/SHA256SUMS.txt
           if-no-files-found: warn
-          retention-days: 1
+          retention-days: 30
 
       - name: Extract Changelog for Release
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: |
           TAG="${GITHUB_REF_NAME}"
-          if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then
-            TAG="v1.1.4"
-          fi
-          sed -n "/^## 🌟 ${TAG}/,/^---/p" RELEASE.md > RELEASE_BODY.md
+          sed -n "/^## 🌟 ${TAG}/,/^---/p" RELEASE.md > RELEASE_BODY.md || true
           if [ ! -s RELEASE_BODY.md ]; then
-            head -n 50 RELEASE.md > RELEASE_BODY.md
+            head -n 50 RELEASE.md > RELEASE_BODY.md || echo "Release ${TAG} (v${APP_VERSION})" > RELEASE_BODY.md
           fi
 
-      - name: Attach APK to Lifelog-Releases
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+      - name: Attach APK to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          repository: Krrish1411/Lifelog-Releases
-          token: ${{ secrets.RELEASES_TOKEN || secrets.GITHUB_TOKEN }}
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.1.4' }}
-          name: LifeLog ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.1.4' }} — Sovereign Release
+          token: ${{ secrets.GITHUB_TOKEN }}
+          tag_name: ${{ github.ref_name }}
+          name: LifeLog ${{ github.ref_name }} — Sovereign Release
           body_path: RELEASE_BODY.md
           files: |
             android/app/build/outputs/apk/release/LifeLog-Android.apk
+            android/app/build/outputs/apk/release/SHA256SUMS-android.txt

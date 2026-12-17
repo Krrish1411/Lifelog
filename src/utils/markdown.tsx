@@ -8,10 +8,12 @@ import type { ReactNode } from "react";
 /* - [ ] / - [x] checklists, --- rules, [links](url).                  */
 /* ------------------------------------------------------------------ */
 
+const SAFE_LINK_RE = /^(https?:\/\/|mailto:)/i;
+
 function inline(text: string, keyBase: string): ReactNode[] {
   const out: ReactNode[] = [];
   // token regex, ordered: code, bold, underline(++), highlight, italic, strike, link, wiki [[note]], @task, #project
-  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\+\+[^+]+\+\+)|(==[^=]+==)|(\*[^*]+\*)|(~~[^~]+~~)|(\[[^\]]+\]\((?:https?:\/\/)[^)\s]+\))|(\[\[[^\]]+\]\])|(@[a-zA-Z0-9_\-]+)|(#[a-zA-Z0-9_\-]+)/g;
+  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\+\+[^+]+\+\+)|(==[^=]+==)|(\*[^*]+\*)|(~~[^~]+~~)|(\[[^\]]+\]\([^)\s]+\))|(\[\[[^\]]+\]\])|(@[a-zA-Z0-9_\-]+)|(#[a-zA-Z0-9_\-]+)/g;
   let last = 0;
   let m: RegExpExecArray | null;
   let k = 0;
@@ -84,8 +86,14 @@ function inline(text: string, keyBase: string): ReactNode[] {
       );
     } else {
       const mm = /\[([^\]]+)\]\(([^)]+)\)/.exec(tok);
-      if (mm) out.push(<a key={key} href={mm[2]} target="_blank" rel="noreferrer" className="md-link">{mm[1]}</a>);
-      else out.push(tok);
+      if (mm) {
+        const href = mm[2].trim();
+        if (SAFE_LINK_RE.test(href)) {
+          out.push(<a key={key} href={href} target="_blank" rel="noopener noreferrer" className="md-link">{mm[1]}</a>);
+        } else {
+          out.push(<span key={key}>{mm[1]}</span>);
+        }
+      } else out.push(tok);
     }
     last = m.index + tok.length;
   }

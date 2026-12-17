@@ -44,6 +44,7 @@ export interface TaskTimeBlock {
   time: string | null; // HH:mm start (null if unscheduled)
   durationMin: number;
   label?: string; // e.g. "Part 1", "Drafting"
+  subtaskId?: string | null;
   done?: boolean;
   doneAt?: number | null;
 }
@@ -53,6 +54,9 @@ export interface Subtask {
   title: string;
   done: boolean;
   doneAt: number | null;
+  estimateMin?: number;
+  due?: string | null;
+  dueTime?: string | null;
 }
 
 export interface Task {
@@ -98,6 +102,13 @@ export interface Habit {
   completions: string[]; // ISO dates
   time?: string; // scheduled time-block on calendar (HH:mm)
   order?: number; // ordering index
+  frequency?: "daily" | "weekdays" | "custom";
+  daysOfWeek?: number[]; // 0 = Monday .. 6 = Sunday
+  durationMin?: number;
+  targetCount?: number;
+  dailyCounts?: Record<string, number>;
+  linkedProjectId?: string | null;
+  archived?: boolean;
 }
 
 export interface Folder {
@@ -127,6 +138,10 @@ export interface Note {
   day: string | null; // ISO date for daily notes
   pinned?: boolean;
   attachments?: Attachment[];
+  tags?: string[];
+  icon?: string;
+  parentNoteId?: string | null;
+  outlinks?: string[];
 }
 
 export interface Pause {
@@ -145,6 +160,8 @@ export interface Session {
   pauses: Pause[];
   status: "running" | "done" | "stopped";
   updatedAt?: number;
+  note?: string;
+  timeBlockId?: string | null;
 }
 
 export interface DayLog {
@@ -202,6 +219,8 @@ export interface Settings {
   /* Gentle Milestone Support Coffee Prompt */
   lastSupportPromptShownAt?: number;
   muteSupportPrompt?: boolean;
+  /* Zero-Cloud opt-in update check (off by default) */
+  autoCheckUpdates?: boolean;
 }
 
 /** Standard project ID dedicated to general life tracking / vibe coding / entertainment / learning */
@@ -367,6 +386,7 @@ export const DEFAULT_SETTINGS: Settings = {
   customLifeLogCategories: [],
   muteSupportPrompt: false,
   lastSupportPromptShownAt: 0,
+  autoCheckUpdates: false,
 };
 
 declare const __APP_VERSION__: string | undefined;
@@ -409,15 +429,15 @@ export const QUOTES: string[] = [
   "A day reviewed is a day twice lived.",
 ];
 
-/** Google-Font interface pairs (loaded in index.html, applied via CSS vars). */
+/** Local bundled & crisp native OS font stacks (zero external CDN requests). */
 export const FONT_PAIRS: Record<FontPair, { label: string; family: string }> = {
-  inter: { label: "Inter (default)", family: "Inter" },
-  manrope: { label: "Manrope", family: "Manrope" },
-  sora: { label: "Sora", family: "Sora" },
-  outfit: { label: "Outfit", family: "Outfit" },
-  plex: { label: "IBM Plex Sans", family: "IBM Plex Sans" },
-  jakarta: { label: "Plus Jakarta Sans", family: "Plus Jakarta Sans" },
-  nunito: { label: "Nunito Sans", family: "Nunito Sans" },
+  inter: { label: "Inter (default)", family: "'Inter', system-ui, sans-serif" },
+  manrope: { label: "Geometric Sans", family: "'Inter', 'Avenir Next', 'Segoe UI', system-ui, sans-serif" },
+  sora: { label: "Modern Display", family: "'Inter', 'SF Pro Display', system-ui, sans-serif" },
+  outfit: { label: "Rounded UI", family: "ui-rounded, 'SF Pro Rounded', 'Inter', system-ui, sans-serif" },
+  plex: { label: "Editorial Sans", family: "'Inter', 'Helvetica Neue', Arial, sans-serif" },
+  jakarta: { label: "Humanist Sans", family: "'Inter', 'Segoe UI', Ubuntu, system-ui, sans-serif" },
+  nunito: { label: "Soft Sans", family: "ui-rounded, 'Inter', system-ui, sans-serif" },
   system: { label: "System Default (Native OS)", family: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, Cantarell, sans-serif" },
 };
 
@@ -456,10 +476,8 @@ export interface ElectronAPI {
   dbBatchSave: (table: string, rows: Record<string, unknown>[]) => Promise<{ success: boolean; error?: string }>;
   dbReconcile: (table: string, activeIds: string[], idCol?: string) => Promise<{ success: boolean; error?: string }>;
   dbWipeAll: () => Promise<{ success: boolean; error?: string }>;
-  dbExec: (sql: string) => Promise<{ success: boolean; error?: string }>;
-  dbQuery: <T = unknown>(sql: string, params?: unknown[]) => Promise<T[]>;
-  dbExportBackup: (customPath?: string) => Promise<{ success?: boolean; path?: string; canceled?: boolean; error?: string }>;
-  dbImportBackup: (customPath?: string) => Promise<{ success?: boolean; canceled?: boolean; error?: string }>;
+  dbExportBackup: () => Promise<{ success?: boolean; path?: string; canceled?: boolean; error?: string }>;
+  dbImportBackup: () => Promise<{ success?: boolean; canceled?: boolean; error?: string }>;
 }
 
 declare global {

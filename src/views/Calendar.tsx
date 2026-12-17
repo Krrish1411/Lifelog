@@ -1,6 +1,15 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Clock3, Inbox, Layers, Plus, Sparkles } from "lucide-react";
-import { LIFE_LOG_PROJECT_ID, type Task, type TaskTimeBlock, type Session } from "../types";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  Inbox,
+  Layers,
+  Plus,
+} from "lucide-react";
+import { LIFE_LOG_PROJECT_ID, type Subtask, type Task, type Session } from "../types";
 import { useApp } from "../store";
 import {
   WEEKDAYS_SHORT,
@@ -8,37 +17,42 @@ import {
   fmtDateLong,
   fmtDayShort,
   fmtDur,
+  isHabitScheduledOnDay,
   isoDate,
   listDates,
   parseIso,
   todayIso,
   trackedByDay,
+  uid,
   weekStartIso,
 } from "../utils/core";
+import {
+  columnFromClientX,
+  computeOvernightSplit,
+  minToTime,
+  resolveBlockSliceMutation,
+  timeToMin,
+  yToSnappedMinutes,
+  type CalendarColumnRect,
+} from "../utils/calendarGeometry";
 import { Btn, Seg, cn } from "../components/ui";
 import { EditSessionModal } from "../components/EditSessionModal";
 import { QuickBlockSchedulerModal } from "../components/QuickBlockSchedulerModal";
 
 type CalView = "schedule" | "day" | "3day" | "week" | "month";
-const H0 = 0; // grid starts 00:00 for full 24h coverage
-const H1 = 24; // grid ends 24:00
+const H0 = 0;
+const H1 = 24;
 const HOUR_H = 44;
 const GRID_H = (H1 - H0) * HOUR_H;
-
-function timeToMin(hm: string): number {
-  const [h, m] = hm.split(":").map(Number);
-  return h * 60 + m;
-}
-function minToTime(min: number): string {
-  const h = Math.floor(min / 60) % 24;
-  const m = min % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
+const AUTO_SCROLL_EDGE_PX = 56;
+const AUTO_SCROLL_MAX_PX = 14;
+const DRAG_THRESHOLD_PX = 6;
 
 export interface CalendarItem {
-  id: string; // unique item id
+  id: string;
   taskId: string;
   blockId?: string;
+  subtaskId?: string | null;
   sessionId?: string;
   title: string;
   label?: string;
@@ -52,6 +66,10 @@ export interface CalendarItem {
   isHabit?: boolean;
   isFocusSession?: boolean;
   pauses?: { at: number; resumeAt: number | null }[];
+  isContinuation?: boolean;
+  originalDate?: string;
+  originalStartMin?: number;
+  originalDurationMin?: number;
 }
 
 export interface PositionedCalendarItem extends CalendarItem {
@@ -61,7 +79,6 @@ export interface PositionedCalendarItem extends CalendarItem {
 
 /**
  * Google Calendar-style overlapping column splitting algorithm.
- * Partitions overlapping time blocks into parallel columns (| Task 1 | Task 2 |).
  */
 export function layoutOverlappingBlocks(items: CalendarItem[]): PositionedCalendarItem[] {
   if (items.length === 0) return [];
@@ -146,6 +163,53 @@ export interface UnscheduledItem {
   emoji?: string | null;
   projectId: string;
   date?: string | null;
+  subtasks?: Subtask[];
+}
+
+interface DragSession {
+  mode: "move" | "resize-top" | "resize-bottom" | "create";
+  source: "block" | "all-day" | "tray-task" | "tray-subtask" | "grid";
+  targetItemId?: string;
+  taskId: string;
+  blockId?: string;
+  subtaskId?: string;
+  label?: string;
+  title: string;
+  emoji?: string | null;
+  projectId: string;
+  isHabit: boolean;
+  isContinuation: boolean;
+  originalDate: string;
+  originalStartMin: number;
+  originalDurationMin: number;
+  sliceStartMin: number;
+  sliceDurMin: number;
+  pointerStartX: number;
+  pointerStartY: number;
+  grabOffsetY: number;
+  lastClientX: number;
+  lastClientY: number;
+  currentDate: string | null;
+  currentStartMin: number;
+  currentDur: number;
+  currentZone: "grid" | "all-day" | "tray" | "month-cell" | null;
+  hasMoved: boolean;
+}
+
+interface DragPreviewState {
+  mode: DragSession["mode"];
+  source: DragSession["source"];
+  targetItemId?: string;
+  title: string;
+  emoji?: string | null;
+  projectId: string;
+  isHabit: boolean;
+  currentDate: string | null;
+  currentStartMin: number;
+  currentDur: number;
+  currentZone: DragSession["currentZone"];
+  clientX: number;
+  clientY: number;
 }
 
 export function CalendarView() {
@@ -154,40 +218,13 @@ export function CalendarView() {
   const [view, setView] = useState<CalView>("schedule");
   const [anchor, setAnchor] = useState(todayIso());
   const [selectedDay, setSelectedDay] = useState(todayIso());
-  const [hover, setHover] = useState<{ iso: string; min: number; durationMin: number } | null>(null);
-  const [dragDuration, setDragDuration] = useState<number>(60);
-  const [resizing, setResizing] = useState<{
-    targetItemId: string;
-    taskId: string;
-    blockId?: string;
-    isHabit?: boolean;
-    edge: "top" | "bottom";
-    startY: number;
-    initialStartMin: number;
-    initialDur: number;
-    currentStartMin: number;
-    currentDur: number;
-  } | null>(null);
 
-  const mouseResizeActiveRef = useRef(false);
-  const mouseResizeClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [editingSession, setEditingSession] = useState<Session | null>(null);
+  const dragRef = useRef<DragSession | null>(null);
+  const [activeDragPreview, setActiveDragPreview] = useState<DragPreviewState | null>(null);
+  const autoScrollRafRef = useRef<number | null>(null);
   const justInteractedRef = useRef(false);
 
-  // Drag-to-create time block state
-  const [dragCreate, setDragCreate] = useState<{
-    iso: string;
-    startMin: number;
-    currentMin: number;
-  } | null>(null);
-
-  const potentialCreateRef = useRef<{
-    iso: string;
-    slotMin: number;
-    startY: number;
-    startX: number;
-  } | null>(null);
-
+  const [editingSession, setEditingSession] = useState<Session | null>(null);
   const [quickBlockModal, setQuickBlockModal] = useState<{
     open: boolean;
     date: string;
@@ -208,186 +245,466 @@ export function CalendarView() {
     return () => clearInterval(t);
   }, []);
 
-  // Auto-scroll timeline to current morning/active hour on mount
   useEffect(() => {
     if (timelineScrollerRef.current) {
       const targetHour = Math.max(0, Math.min(20, Math.floor(nowMin / 60) - 1));
       timelineScrollerRef.current.scrollTop = targetHour * HOUR_H;
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
 
-  // Dual-edge duration resizing handler
-  const handleResizeStart = (
-    e: React.MouseEvent | React.TouchEvent,
-    b: CalendarItem,
-    edge: "top" | "bottom"
-  ) => {
-    e.stopPropagation();
-    e.preventDefault();
-    mouseResizeActiveRef.current = true;
-    if (mouseResizeClearTimerRef.current) clearTimeout(mouseResizeClearTimerRef.current);
+  const stopAutoScroll = useCallback(() => {
+    if (autoScrollRafRef.current !== null) {
+      cancelAnimationFrame(autoScrollRafRef.current);
+      autoScrollRafRef.current = null;
+    }
+  }, []);
 
-    const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
-    const startMin = timeToMin(b.time || "09:00");
-    const dur = b.durationMin || 60;
+  const hitTestAndUpdateDrag = useCallback((session: DragSession, clientX: number, clientY: number) => {
+    session.lastClientX = clientX;
+    session.lastClientY = clientY;
 
-    setResizing({
-      targetItemId: b.id,
-      taskId: b.taskId,
-      blockId: b.blockId,
-      isHabit: !!b.isHabit,
-      edge,
-      startY: clientY,
-      initialStartMin: startMin,
-      initialDur: dur,
-      currentStartMin: startMin,
-      currentDur: dur,
-    });
-  };
+    const dx = clientX - session.pointerStartX;
+    const dy = clientY - session.pointerStartY;
+    if (!session.hasMoved && Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) {
+      session.hasMoved = true;
+    }
+    if (!session.hasMoved) return;
 
-  useEffect(() => {
-    if (!resizing) return;
+    if (session.mode === "create") {
+      const colEl = document.querySelector<HTMLElement>(`[data-day-iso="${session.originalDate}"]`);
+      if (colEl) {
+        const rect = colEl.getBoundingClientRect();
+        const curMin = yToSnappedMinutes(clientY, rect.top, 0, HOUR_H, H0, 15);
+        const start = Math.min(session.originalStartMin, curMin);
+        const end = Math.max(session.originalStartMin + 15, curMin + 15);
+        session.currentDate = session.originalDate;
+        session.currentStartMin = start;
+        session.currentDur = Math.max(15, end - start);
+        session.currentZone = "grid";
+      }
+      setActiveDragPreview({
+        mode: session.mode,
+        source: session.source,
+        targetItemId: session.targetItemId,
+        title: session.title,
+        emoji: session.emoji,
+        projectId: session.projectId,
+        isHabit: session.isHabit,
+        currentDate: session.currentDate,
+        currentStartMin: session.currentStartMin,
+        currentDur: session.currentDur,
+        currentZone: session.currentZone,
+        clientX,
+        clientY,
+      });
+      return;
+    }
 
-    const handleMouseMove = (e: MouseEvent | TouchEvent) => {
-      const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
-      const deltaY = clientY - resizing.startY;
+    if (session.mode === "resize-bottom" || session.mode === "resize-top") {
+      const deltaY = clientY - session.pointerStartY;
       const deltaMin = Math.round(((deltaY / HOUR_H) * 60) / 15) * 15;
-
-      if (resizing.edge === "bottom") {
-        const newDur = Math.max(15, resizing.initialDur + deltaMin);
-        setResizing((r) => (r ? { ...r, currentDur: newDur } : null));
-      } else {
-        const initialEndMin = resizing.initialStartMin + resizing.initialDur;
-        const newStartMin = Math.max(0, Math.min(initialEndMin - 15, resizing.initialStartMin + deltaMin));
-        const newDur = initialEndMin - newStartMin;
-        setResizing((r) => (r ? { ...r, currentStartMin: newStartMin, currentDur: newDur } : null));
+      if (session.mode === "resize-bottom") {
+        session.currentDur = Math.min(1440, Math.max(15, session.sliceDurMin + deltaMin));
+      } else if (!session.isContinuation) {
+        const endMin = session.sliceStartMin + session.sliceDurMin;
+        const nextStart = Math.max(0, Math.min(endMin - 15, session.sliceStartMin + deltaMin));
+        session.currentStartMin = nextStart;
+        session.currentDur = Math.max(15, endMin - nextStart);
       }
-    };
+      session.currentZone = "grid";
+      setActiveDragPreview({
+        mode: session.mode,
+        source: session.source,
+        targetItemId: session.targetItemId,
+        title: session.title,
+        emoji: session.emoji,
+        projectId: session.projectId,
+        isHabit: session.isHabit,
+        currentDate: session.currentDate,
+        currentStartMin: session.currentStartMin,
+        currentDur: session.currentDur,
+        currentZone: "grid",
+        clientX,
+        clientY,
+      });
+      return;
+    }
 
-    const handleMouseUp = () => {
-      justInteractedRef.current = true;
-      mouseResizeClearTimerRef.current = setTimeout(() => {
-        mouseResizeActiveRef.current = false;
-        justInteractedRef.current = false;
-      }, 100);
+    // Move mode: hit-test Tray, All-Day row, Grid columns, or Month cells
+    let matchedZone: DragSession["currentZone"] = null;
+    let matchedIso: string | null = session.currentDate;
+    let matchedStartMin = session.currentStartMin;
 
-      const hasChanged =
-        resizing.currentDur !== resizing.initialDur ||
-        resizing.currentStartMin !== resizing.initialStartMin;
-
-      if (hasChanged) {
-        const finalDur = resizing.currentDur;
-        const finalTime = minToTime(resizing.currentStartMin);
-
-        set((s) => ({
-          ...s,
-          tasks: s.tasks.map((t) => {
-            if (t.id !== resizing.taskId) return t;
-            if (resizing.blockId && t.timeBlocks) {
-              return {
-                ...t,
-                timeBlocks: t.timeBlocks.map((b) =>
-                  b.id === resizing.blockId
-                    ? { ...b, time: finalTime, durationMin: finalDur }
-                    : b
-                ),
-              };
-            }
-            return {
-              ...t,
-              dueTime: finalTime,
-              durationMin: finalDur,
-            };
-          }),
-        }));
-        toast(`Updated duration to ${fmtDur(finalDur)} (${finalTime})`, "ok");
+    // 1. Check Tray
+    const trayEl = document.querySelector<HTMLElement>("[data-calendar-tray]");
+    if (trayEl && session.source !== "tray-task" && session.source !== "tray-subtask") {
+      const tr = trayEl.getBoundingClientRect();
+      if (clientX >= tr.left && clientX <= tr.right && clientY >= tr.top && clientY <= tr.bottom) {
+        matchedZone = "tray";
       }
-      setResizing(null);
-    };
+    }
 
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
-    window.addEventListener("touchmove", handleMouseMove);
-    window.addEventListener("touchend", handleMouseUp);
+    // 2. Check All-Day cells
+    if (!matchedZone) {
+      const allDayEls = Array.from(document.querySelectorAll<HTMLElement>("[data-allday-iso]"));
+      for (const el of allDayEls) {
+        const r = el.getBoundingClientRect();
+        if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+          matchedZone = "all-day";
+          matchedIso = el.dataset.alldayIso || matchedIso;
+          break;
+        }
+      }
+    }
 
-    return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
-      window.removeEventListener("touchmove", handleMouseMove);
-      window.removeEventListener("touchend", handleMouseUp);
-    };
-  }, [resizing, set, toast]);
-
-  // Window listeners for drag-to-create time blocking & cleaning hover preview
-  useEffect(() => {
-    const handleWindowMouseMove = (e: MouseEvent) => {
-      if (!potentialCreateRef.current) return;
-      const { iso, slotMin, startY, startX } = potentialCreateRef.current;
-      const dy = e.clientY - startY;
-      const dx = e.clientX - startX;
-      const dist = Math.hypot(dx, dy);
-
-      if (dist >= 6 && !dragCreate) {
-        setDragCreate({
-          iso,
-          startMin: slotMin,
-          currentMin: slotMin + 15,
+    // 3. Check Grid Day columns
+    if (!matchedZone) {
+      const colEls = Array.from(document.querySelectorAll<HTMLElement>("[data-day-iso]"));
+      if (colEls.length > 0) {
+        const rects: CalendarColumnRect[] = colEls.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { iso: el.dataset.dayIso || "", left: r.left, right: r.right };
         });
-      } else if (dragCreate) {
-        const deltaMin = Math.round(((dy / HOUR_H) * 60) / 15) * 15;
-        const curMin = Math.max(0, Math.min(1440, slotMin + deltaMin));
-        setDragCreate((prev) => (prev ? { ...prev, currentMin: curMin } : null));
+        const colIso = columnFromClientX(clientX, rects);
+        const gridBoundsTop = colEls[0].getBoundingClientRect().top;
+        const gridBoundsBottom = colEls[0].getBoundingClientRect().bottom;
+        const scrollerRect = timelineScrollerRef.current?.getBoundingClientRect();
+        const inVerticalGrid = scrollerRect
+          ? clientY >= scrollerRect.top && clientY <= scrollerRect.bottom
+          : clientY >= gridBoundsTop && clientY <= gridBoundsBottom;
+
+        if (colIso && inVerticalGrid) {
+          const targetCol = colEls.find((el) => el.dataset.dayIso === colIso);
+          if (targetCol) {
+            const colRect = targetCol.getBoundingClientRect();
+            const adjustedY = clientY - session.grabOffsetY;
+            matchedStartMin = yToSnappedMinutes(adjustedY, colRect.top, 0, HOUR_H, H0, 15);
+            matchedIso = colIso;
+            matchedZone = "grid";
+          }
+        }
       }
-    };
+    }
 
-    const handleWindowMouseUp = (e: MouseEvent) => {
-      if (!potentialCreateRef.current) return;
-      const pot = potentialCreateRef.current;
-      potentialCreateRef.current = null;
+    // 4. Check Month cells
+    if (!matchedZone) {
+      const monthEls = Array.from(document.querySelectorAll<HTMLElement>("[data-month-iso]"));
+      for (const el of monthEls) {
+        const r = el.getBoundingClientRect();
+        if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+          matchedZone = "month-cell";
+          matchedIso = el.dataset.monthIso || matchedIso;
+          break;
+        }
+      }
+    }
 
-      if (dragCreate) {
-        const start = Math.min(dragCreate.startMin, dragCreate.currentMin);
-        const end = Math.max(dragCreate.startMin, dragCreate.currentMin);
-        const dur = Math.max(15, end - start);
-        setQuickBlockModal({
-          open: true,
-          date: dragCreate.iso,
-          time: minToTime(start),
-          durationMin: dur,
-        });
-        setDragCreate(null);
-        justInteractedRef.current = true;
-        setTimeout(() => {
-          justInteractedRef.current = false;
-        }, 100);
-      } else {
-        const dy = Math.abs(e.clientY - pot.startY);
-        const dx = Math.abs(e.clientX - pot.startX);
-        if (dy < 6 && dx < 6) {
+    session.currentZone = matchedZone;
+    session.currentDate = matchedIso;
+    session.currentStartMin = matchedStartMin;
+
+    setActiveDragPreview({
+      mode: session.mode,
+      source: session.source,
+      targetItemId: session.targetItemId,
+      title: session.title,
+      emoji: session.emoji,
+      projectId: session.projectId,
+      isHabit: session.isHabit,
+      currentDate: session.currentDate,
+      currentStartMin: session.currentStartMin,
+      currentDur: session.currentDur,
+      currentZone: session.currentZone,
+      clientX,
+      clientY,
+    });
+  }, []);
+
+  const commitDragSession = useCallback(
+    (session: DragSession) => {
+      if (!session.hasMoved) {
+        if (session.mode === "create" && session.source === "grid") {
           setQuickBlockModal({
             open: true,
-            date: pot.iso,
-            time: minToTime(pot.slotMin),
+            date: session.originalDate,
+            time: minToTime(session.originalStartMin),
             durationMin: 60,
           });
         }
+        return;
       }
-    };
 
-    const handleWindowDragEnd = () => {
-      setHover(null);
-      setDragDuration(60);
-    };
+      justInteractedRef.current = true;
+      setTimeout(() => {
+        justInteractedRef.current = false;
+      }, 140);
 
-    window.addEventListener("mousemove", handleWindowMouseMove);
-    window.addEventListener("mouseup", handleWindowMouseUp);
-    window.addEventListener("dragend", handleWindowDragEnd);
-    return () => {
-      window.removeEventListener("mousemove", handleWindowMouseMove);
-      window.removeEventListener("mouseup", handleWindowMouseUp);
-      window.removeEventListener("dragend", handleWindowDragEnd);
-    };
-  }, [dragCreate]);
+      if (session.mode === "create") {
+        setQuickBlockModal({
+          open: true,
+          date: session.currentDate || session.originalDate,
+          time: minToTime(session.currentStartMin),
+          durationMin: Math.max(15, session.currentDur),
+        });
+        return;
+      }
+
+      // Drop back to Unscheduled Tray
+      if (session.currentZone === "tray") {
+        if (session.isHabit) {
+          set((s) => ({
+            ...s,
+            habits: s.habits.map((h) => (h.id === session.taskId ? { ...h, time: undefined } : h)),
+          }));
+          toast(`Removed scheduled time from habit “${session.title}”`, "ok");
+          return;
+        }
+        set((s) => ({
+          ...s,
+          tasks: s.tasks.map((t) => {
+            if (t.id !== session.taskId) return t;
+            if (session.blockId && t.timeBlocks) {
+              return {
+                ...t,
+                timeBlocks: t.timeBlocks.map((b) =>
+                  b.id === session.blockId ? { ...b, date: null, time: null } : b
+                ),
+              };
+            }
+            return { ...t, dueTime: null };
+          }),
+        }));
+        toast(`Unscheduled “${session.title}” · returned to tray`, "ok");
+        return;
+      }
+
+      if (!session.currentZone || !session.currentDate) return;
+
+      // Dragging a Subtask from Tray onto Grid/All-Day/Month
+      if (session.source === "tray-subtask" && session.subtaskId) {
+        const dropTime = session.currentZone === "grid" ? minToTime(session.currentStartMin) : null;
+        const dropDur = session.originalDurationMin || 30;
+        const targetDate = session.currentDate;
+        set((s) => ({
+          ...s,
+          tasks: s.tasks.map((t) => {
+            if (t.id !== session.taskId) return t;
+            const nextBlock = {
+              id: uid(),
+              date: targetDate,
+              time: dropTime,
+              durationMin: dropDur,
+              label: session.label || session.title,
+              subtaskId: session.subtaskId,
+              done: false,
+              doneAt: null,
+            };
+            return {
+              ...t,
+              timeBlocks: [...(t.timeBlocks ?? []), nextBlock],
+            };
+          }),
+        }));
+        toast(
+          `Scheduled subtask “${session.label || session.title}” · ${fmtDayShort(targetDate)}${
+            dropTime ? ` at ${dropTime}` : " (All Day)"
+          }`,
+          "ok"
+        );
+        return;
+      }
+
+      // Drop onto All-Day or Month cell
+      if (session.currentZone === "all-day" || session.currentZone === "month-cell") {
+        const targetDate = session.currentDate;
+        if (session.isHabit) {
+          set((s) => ({
+            ...s,
+            habits: s.habits.map((h) => (h.id === session.taskId ? { ...h, time: undefined } : h)),
+          }));
+          toast(`Moved habit “${session.title}” to All-Day`, "ok");
+          return;
+        }
+        set((s) => ({
+          ...s,
+          tasks: s.tasks.map((t) => {
+            if (t.id !== session.taskId) return t;
+            if (session.blockId && t.timeBlocks) {
+              return {
+                ...t,
+                timeBlocks: t.timeBlocks.map((b) =>
+                  b.id === session.blockId ? { ...b, date: targetDate, time: null } : b
+                ),
+              };
+            }
+            return { ...t, due: targetDate, dueTime: null };
+          }),
+        }));
+        toast(`Moved “${session.title}” · ${fmtDayShort(targetDate)} (All Day)`, "ok");
+        return;
+      }
+
+      // Grid move / resize (respects overnight continuation slices cleanly!)
+      const mutation = resolveBlockSliceMutation({
+        mode: session.mode,
+        isContinuation: session.isContinuation,
+        originalDate: session.originalDate,
+        originalStartMin: session.originalStartMin,
+        originalDurationMin: session.originalDurationMin,
+        targetDate: session.currentDate,
+        targetStartMin: session.currentStartMin,
+        targetSliceDur: session.currentDur,
+      });
+
+      if (session.isHabit) {
+        set((s) => ({
+          ...s,
+          habits: s.habits.map((h) =>
+            h.id === session.taskId
+              ? {
+                  ...h,
+                  time: mutation.time,
+                  durationMin:
+                    session.mode === "move"
+                      ? h.durationMin ?? 30
+                      : Math.max(15, Math.min(240, mutation.durationMin)),
+                }
+              : h
+          ),
+        }));
+        toast(
+          session.mode === "move"
+            ? `Scheduled habit “${session.title}” at ${mutation.time}`
+            : `Updated habit duration to ${fmtDur(mutation.durationMin)}`,
+          "ok"
+        );
+        return;
+      }
+
+      set((s) => ({
+        ...s,
+        tasks: s.tasks.map((t) => {
+          if (t.id !== session.taskId) return t;
+          if (session.blockId && t.timeBlocks) {
+            return {
+              ...t,
+              timeBlocks: t.timeBlocks.map((b) =>
+                b.id === session.blockId
+                  ? {
+                      ...b,
+                      date: mutation.date,
+                      time: mutation.time,
+                      durationMin: mutation.durationMin,
+                    }
+                  : b
+              ),
+            };
+          }
+          return {
+            ...t,
+            due: mutation.date,
+            dueTime: mutation.time,
+            durationMin: mutation.durationMin,
+          };
+        }),
+      }));
+
+      toast(
+        session.mode === "move"
+          ? `Scheduled “${session.title}” · ${fmtDayShort(mutation.date)} at ${mutation.time}`
+          : `Updated duration to ${fmtDur(mutation.durationMin)} (${mutation.time})`,
+        "ok"
+      );
+    },
+    [set, toast]
+  );
+
+  const startPointerSession = useCallback(
+    (e: React.PointerEvent, session: DragSession) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      e.stopPropagation();
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+      } catch {}
+
+      dragRef.current = session;
+
+      const tickAutoScroll = () => {
+        const cur = dragRef.current;
+        const scroller = timelineScrollerRef.current;
+        if (!cur || !scroller || !cur.hasMoved) {
+          autoScrollRafRef.current = null;
+          return;
+        }
+        const rect = scroller.getBoundingClientRect();
+        let scrollDelta = 0;
+        if (cur.lastClientY < rect.top + AUTO_SCROLL_EDGE_PX) {
+          const ratio = Math.max(0, (rect.top + AUTO_SCROLL_EDGE_PX - cur.lastClientY) / AUTO_SCROLL_EDGE_PX);
+          scrollDelta = -Math.ceil(ratio * AUTO_SCROLL_MAX_PX);
+        } else if (cur.lastClientY > rect.bottom - AUTO_SCROLL_EDGE_PX) {
+          const ratio = Math.max(0, (cur.lastClientY - (rect.bottom - AUTO_SCROLL_EDGE_PX)) / AUTO_SCROLL_EDGE_PX);
+          scrollDelta = Math.ceil(ratio * AUTO_SCROLL_MAX_PX);
+        }
+        if (scrollDelta !== 0) {
+          scroller.scrollTop += scrollDelta;
+          hitTestAndUpdateDrag(cur, cur.lastClientX, cur.lastClientY);
+        }
+        autoScrollRafRef.current = requestAnimationFrame(tickAutoScroll);
+      };
+
+      const onMove = (ev: PointerEvent) => {
+        const cur = dragRef.current;
+        if (!cur) return;
+        hitTestAndUpdateDrag(cur, ev.clientX, ev.clientY);
+        if (cur.hasMoved && autoScrollRafRef.current === null && timelineScrollerRef.current) {
+          autoScrollRafRef.current = requestAnimationFrame(tickAutoScroll);
+        }
+      };
+
+      const cleanup = () => {
+        stopAutoScroll();
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onCancel);
+        window.removeEventListener("keydown", onKeyDown);
+        dragRef.current = null;
+        setActiveDragPreview(null);
+      };
+
+      const onUp = (ev: PointerEvent) => {
+        const cur = dragRef.current;
+        if (cur) {
+          if (cur.hasMoved) {
+            hitTestAndUpdateDrag(cur, ev.clientX, ev.clientY);
+          }
+          commitDragSession(cur);
+        }
+        cleanup();
+      };
+
+      const onCancel = () => {
+        cleanup();
+      };
+
+      const onKeyDown = (ev: KeyboardEvent) => {
+        if (ev.key === "Escape") {
+          ev.preventDefault();
+          justInteractedRef.current = true;
+          setTimeout(() => {
+            justInteractedRef.current = false;
+          }, 120);
+          cleanup();
+        }
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
+      window.addEventListener("keydown", onKeyDown);
+    },
+    [commitDragSession, hitTestAndUpdateDrag, stopAutoScroll]
+  );
 
   // Quick Block Scheduler handlers
   const handleAssignBacklogTask = (task: Task) => {
@@ -478,7 +795,7 @@ export function CalendarView() {
     toast(`Started focus session for “${title}”! ⚡`, "ok");
   };
 
-  // Compute view date arrays first so blocksByDay can populate all visible days
+  // Compute view date arrays first
   const days: string[] = useMemo(() => {
     if (view === "day") return [anchor];
     if (view === "3day") return listDates(anchor, addDaysIso(anchor, 2));
@@ -501,57 +818,37 @@ export function CalendarView() {
   }, [view, anchor]);
 
   const allVisibleDates = useMemo(() => {
-    const set = new Set<string>([todayIso(), anchor]);
-    for (const d of days) set.add(d);
-    for (const d of scheduleDays) set.add(d);
-    for (const d of monthCells) set.add(d);
-    return Array.from(set);
+    const dateSet = new Set<string>([todayIso(), anchor]);
+    for (const d of days) dateSet.add(d);
+    for (const d of scheduleDays) dateSet.add(d);
+    for (const d of monthCells) dateSet.add(d);
+    return Array.from(dateSet);
   }, [days, scheduleDays, monthCells, anchor]);
 
   const tracked = useMemo(() => trackedByDay(state.sessions), [state.sessions]);
 
-  // Flatten tasks, multi-blocks, habits, and focus sessions into timed items vs all-day items
+  // Flatten tasks, multi-blocks, habits (T-21!), and focus sessions into timed items vs all-day items
   const { blocksByDay, allDayByDay } = useMemo(() => {
     const timedMap = new Map<string, CalendarItem[]>();
     const allDayMap = new Map<string, CalendarItem[]>();
 
-    // Split blocks running past midnight (00:00) so they don't overflow the grid
     const addBlockWithOvernightSplit = (item: CalendarItem) => {
-      const startMin = timeToMin(item.time ?? "09:00");
-      const dur = item.durationMin || 60;
-      const endMin = startMin + dur;
-
-      if (endMin <= 1440) {
-        const arr = timedMap.get(item.date) ?? [];
-        arr.push(item);
-        timedMap.set(item.date, arr);
-      } else {
-        // Clamps at 24:00 today
-        const dur1 = Math.max(15, 1440 - startMin);
-        const part1: CalendarItem = {
+      const slices = computeOvernightSplit(item);
+      for (const slice of slices) {
+        const arr = timedMap.get(slice.date) ?? [];
+        arr.push({
           ...item,
-          durationMin: dur1,
-        };
-        const arr1 = timedMap.get(item.date) ?? [];
-        arr1.push(part1);
-        timedMap.set(item.date, arr1);
-
-        // Starts at 00:00 on the following day with remaining duration
-        const nextDate = addDaysIso(item.date, 1);
-        const dur2 = endMin - 1440;
-        if (dur2 > 0) {
-          const part2: CalendarItem = {
-            ...item,
-            id: `${item.id}-cont`,
-            date: nextDate,
-            time: "00:00",
-            durationMin: dur2,
-            label: item.label ? `${item.label} (cont.)` : "(cont.)",
-          };
-          const arr2 = timedMap.get(nextDate) ?? [];
-          arr2.push(part2);
-          timedMap.set(nextDate, arr2);
-        }
+          id: slice.id,
+          date: slice.date,
+          time: minToTime(slice.startMin),
+          durationMin: slice.durationMin,
+          label: slice.label,
+          isContinuation: slice.isContinuation,
+          originalDate: slice.originalDate,
+          originalStartMin: slice.originalStartMin,
+          originalDurationMin: slice.originalDurationMin,
+        });
+        timedMap.set(slice.date, arr);
       }
     };
 
@@ -559,15 +856,15 @@ export function CalendarView() {
     for (const t of state.tasks) {
       if (state.settings.showLifeLogProject === false && t.projectId === LIFE_LOG_PROJECT_ID) continue;
       if (t.timeBlocks && t.timeBlocks.length > 0) {
-        // Multi-block task
         for (const b of t.timeBlocks) {
           if (!b.date) continue;
           const isDone = !!b.done || !!t.done;
           if (b.time) {
-            const item: CalendarItem = {
+            addBlockWithOvernightSplit({
               id: `b-${b.id}`,
               taskId: t.id,
               blockId: b.id,
+              subtaskId: b.subtaskId ?? null,
               title: t.title,
               label: b.label || "Block",
               emoji: t.emoji,
@@ -577,14 +874,14 @@ export function CalendarView() {
               durationMin: b.durationMin || 60,
               snoozed: !!t.snoozedUntil && t.snoozedUntil > Date.now(),
               done: isDone,
-            };
-            addBlockWithOvernightSplit(item);
+            });
           } else {
-            // All-day multi-block
-            const item: CalendarItem = {
+            const arr = allDayMap.get(b.date) ?? [];
+            arr.push({
               id: `b-${b.id}`,
               taskId: t.id,
               blockId: b.id,
+              subtaskId: b.subtaskId ?? null,
               title: t.title,
               label: b.label || "All Day",
               emoji: t.emoji,
@@ -593,17 +890,14 @@ export function CalendarView() {
               time: "",
               durationMin: 0,
               done: isDone,
-            };
-            const arr = allDayMap.get(b.date) ?? [];
-            arr.push(item);
+            });
             allDayMap.set(b.date, arr);
           }
         }
       } else {
-        // Single block task
         if (!t.due) continue;
         if (t.dueTime) {
-          const item: CalendarItem = {
+          addBlockWithOvernightSplit({
             id: `t-${t.id}`,
             taskId: t.id,
             title: t.title,
@@ -614,11 +908,10 @@ export function CalendarView() {
             durationMin: t.durationMin || 60,
             snoozed: !!t.snoozedUntil && t.snoozedUntil > Date.now(),
             done: !!t.done,
-          };
-          addBlockWithOvernightSplit(item);
+          });
         } else {
-          // All-day task
-          const item: CalendarItem = {
+          const arr = allDayMap.get(t.due) ?? [];
+          arr.push({
             id: `t-${t.id}`,
             taskId: t.id,
             title: t.title,
@@ -628,35 +921,53 @@ export function CalendarView() {
             time: "",
             durationMin: 0,
             done: !!t.done,
-          };
-          const arr = allDayMap.get(t.due) ?? [];
-          arr.push(item);
+          });
           allDayMap.set(t.due, arr);
         }
       }
     }
 
-    // 2. Habits: reliably populate for ALL visible dates in active calendar view
-    const sortedHabits = [...state.habits].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    // 2. Habits: only on scheduled days, placed on timeline if `h.time` is set with `h.durationMin ?? 30`
+    const sortedHabits = [...state.habits]
+      .filter((h) => !h.archived)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
     sortedHabits.forEach((h) => {
+      const hDur = Math.max(15, h.durationMin ?? 30);
       for (const d of allVisibleDates) {
+        if (!isHabitScheduledOnDay(h, d)) continue;
         const isDone = h.completions.includes(d);
-        const item: CalendarItem = {
-          id: `h-${h.id}-${d}`,
-          taskId: h.id,
-          title: h.name,
-          label: "Habit",
-          emoji: h.emoji,
-          projectId: "habits-stream",
-          date: d,
-          time: "",
-          durationMin: 0,
-          done: isDone,
-          isHabit: true,
-        };
-        const arr = allDayMap.get(d) ?? [];
-        arr.push(item);
-        allDayMap.set(d, arr);
+        if (h.time) {
+          addBlockWithOvernightSplit({
+            id: `h-${h.id}-${d}`,
+            taskId: h.id,
+            title: h.name,
+            label: "Habit",
+            emoji: h.emoji,
+            projectId: h.linkedProjectId || "habits-stream",
+            date: d,
+            time: h.time,
+            durationMin: hDur,
+            done: isDone,
+            isHabit: true,
+          });
+        } else {
+          const arr = allDayMap.get(d) ?? [];
+          arr.push({
+            id: `h-${h.id}-${d}`,
+            taskId: h.id,
+            title: h.name,
+            label: "Habit",
+            emoji: h.emoji,
+            projectId: h.linkedProjectId || "habits-stream",
+            date: d,
+            time: "",
+            durationMin: hDur,
+            done: isDone,
+            isHabit: true,
+          });
+          allDayMap.set(d, arr);
+        }
       }
     });
 
@@ -688,7 +999,6 @@ export function CalendarView() {
 
       const arr = timedMap.get(sDate) ?? [];
       const sEndMin = sStartMin + sDurationMin;
-      // Deduplicate with pre-scheduled task on that day
       const matchIdx = arr.findIndex(
         (existing) =>
           !existing.isFocusSession &&
@@ -792,13 +1102,14 @@ export function CalendarView() {
     return anchor;
   }, [view, anchor]);
 
-  // Unscheduled items for the Tray
   const unscheduled = useMemo<UnscheduledItem[]>(() => {
     const list: UnscheduledItem[] = [];
 
     for (const t of state.tasks) {
       if (state.settings.showLifeLogProject === false && t.projectId === LIFE_LOG_PROJECT_ID) continue;
       if (t.done || (t.snoozedUntil && t.snoozedUntil > Date.now())) continue;
+
+      const openSubtasks = t.subtasks.filter((st) => !st.done);
 
       if (t.timeBlocks && t.timeBlocks.length > 0) {
         for (const b of t.timeBlocks) {
@@ -812,6 +1123,7 @@ export function CalendarView() {
               emoji: t.emoji,
               projectId: t.projectId,
               date: b.date,
+              subtasks: openSubtasks,
             });
           }
         }
@@ -824,6 +1136,7 @@ export function CalendarView() {
             emoji: t.emoji,
             projectId: t.projectId,
             date: t.due,
+            subtasks: openSubtasks,
           });
         }
       }
@@ -831,103 +1144,27 @@ export function CalendarView() {
     return list;
   }, [state.tasks, state.settings.showLifeLogProject]);
 
-  // Drag and drop handler
-  const dropOn = (iso: string, min: number | null) => (e: React.DragEvent) => {
-    e.preventDefault();
-    justInteractedRef.current = true;
-    setTimeout(() => {
-      justInteractedRef.current = false;
-    }, 250);
-
-    const rawData = e.dataTransfer.getData("lifelog/drag");
-    const taskIdFallback = e.dataTransfer.getData("lifelog/task");
-
-    let taskId = taskIdFallback;
-    let blockId: string | undefined = undefined;
-    let isHabit = false;
-
-    let durationMinFallback: number | undefined = undefined;
-
-    if (rawData) {
-      try {
-        const parsed = JSON.parse(rawData);
-        taskId = parsed.taskId;
-        blockId = parsed.blockId;
-        isHabit = Boolean(parsed.isHabit);
-        durationMinFallback = parsed.durationMin;
-      } catch {
-        // ignore
-      }
-    }
-
-    if (!taskId) return;
-
-    // Check if it's a habit
-    const habit = state.habits.find((h) => h.id === taskId);
-    if (isHabit || habit) {
-      const newTime = min !== null ? minToTime(min) : undefined;
-      set((s) => ({
-        ...s,
-        habits: s.habits.map((h) => {
-          if (h.id !== taskId) return h;
-          return {
-            ...h,
-            time: newTime,
-          };
-        }),
-      }));
-      toast(
-        newTime
-          ? `Rescheduled habit “${habit?.name ?? "habit"}” to ${newTime}`
-          : `Moved habit “${habit?.name ?? "habit"}” to All-Day`,
-        "ok"
-      );
-      setHover(null);
-      setDragDuration(60);
-      return;
-    }
-
+  const toggleHabitCompletion = (habitId: string, dateIso: string) => {
+    const habit = state.habits.find((h) => h.id === habitId);
+    if (!habit) return;
+    const has = habit.completions.includes(dateIso);
     set((s) => ({
       ...s,
-      tasks: s.tasks.map((t) => {
-        if (t.id !== taskId) return t;
-
-        const effectiveDur = t.durationMin || durationMinFallback || dragDuration || 60;
-
-        if (blockId && t.timeBlocks) {
-          return {
-            ...t,
-            timeBlocks: t.timeBlocks.map((b) =>
-              b.id === blockId
-                ? {
-                    ...b,
-                    date: iso,
-                    time: min !== null ? minToTime(min) : null,
-                    durationMin: b.durationMin || effectiveDur,
-                  }
-                : b
-            ),
-          };
-        }
-
-        return {
-          ...t,
-          due: iso,
-          dueTime: min !== null ? minToTime(min) : null,
-          durationMin: effectiveDur,
-        };
-      }),
+      habits: s.habits.map((h) =>
+        h.id === habit.id
+          ? {
+              ...h,
+              completions: has
+                ? h.completions.filter((d) => d !== dateIso)
+                : [...h.completions, dateIso],
+            }
+          : h
+      ),
     }));
-
-    const task = state.tasks.find((x) => x.id === taskId);
     toast(
-      `Scheduled “${task?.title ?? "task"}” · ${fmtDayShort(iso)}${
-        min !== null ? ` at ${minToTime(min)}` : " (All Day)"
-      }`,
+      has ? `Unchecked habit “${habit.name}”` : `Completed habit “${habit.name}”!`,
       "ok"
     );
-    setHover(null);
-    setDragDuration(60);
   };
 
   const busyNow = (() => {
@@ -938,7 +1175,79 @@ export function CalendarView() {
     );
   })();
 
-  /* ---------------- schedule view (Google Calendar chronological feed) ---------------- */
+  const handleTrayPointerDown = (
+    e: React.PointerEvent,
+    opts: {
+      source: "tray-task" | "tray-subtask";
+      taskId: string;
+      blockId?: string;
+      subtaskId?: string;
+      title: string;
+      label?: string;
+      emoji?: string | null;
+      projectId: string;
+      durationMin: number;
+    }
+  ) => {
+    startPointerSession(e, {
+      mode: "move",
+      source: opts.source,
+      taskId: opts.taskId,
+      blockId: opts.blockId,
+      subtaskId: opts.subtaskId,
+      label: opts.label,
+      title: opts.title,
+      emoji: opts.emoji,
+      projectId: opts.projectId,
+      isHabit: false,
+      isContinuation: false,
+      originalDate: today,
+      originalStartMin: 540,
+      originalDurationMin: opts.durationMin,
+      sliceStartMin: 540,
+      sliceDurMin: opts.durationMin,
+      pointerStartX: e.clientX,
+      pointerStartY: e.clientY,
+      grabOffsetY: 16,
+      lastClientX: e.clientX,
+      lastClientY: e.clientY,
+      currentDate: null,
+      currentStartMin: 540,
+      currentDur: opts.durationMin,
+      currentZone: null,
+      hasMoved: false,
+    });
+  };
+
+  const renderFloatingDragBadge = () => {
+    if (!activeDragPreview) return null;
+    if (activeDragPreview.mode === "create") return null;
+    if (activeDragPreview.currentZone === "grid" && activeDragPreview.source === "block") return null;
+    if (activeDragPreview.mode === "resize-top" || activeDragPreview.mode === "resize-bottom") return null;
+
+    return (
+      <div
+        className="pointer-events-none fixed z-[130] flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-bold shadow-2xl"
+        style={{
+          left: activeDragPreview.clientX + 12,
+          top: activeDragPreview.clientY + 12,
+          willChange: "transform",
+          borderColor: "var(--accent)",
+          background: "var(--panel2)",
+          color: "var(--text)",
+        }}
+      >
+        <span>{activeDragPreview.emoji ? `${activeDragPreview.emoji} ` : ""}{activeDragPreview.title}</span>
+        {activeDragPreview.currentZone === "grid" && (
+          <span className="tabular-nums text-[10px] font-bold" style={{ color: "var(--accent)" }}>
+            {minToTime(activeDragPreview.currentStartMin)}
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  /* ---------------- schedule view ---------------- */
   if (view === "schedule") {
     return (
       <div className="flex flex-col gap-3 w-full max-w-full overflow-x-hidden">
@@ -954,7 +1263,12 @@ export function CalendarView() {
           isTodayActive={isTodayActive}
           busyNow={busyNow?.title ?? null}
         />
-        <Tray unscheduled={unscheduled} onDragItem={setDragDuration} />
+        <Tray
+          unscheduled={unscheduled}
+          isHot={activeDragPreview?.currentZone === "tray"}
+          onPointerStart={handleTrayPointerDown}
+          justInteractedRef={justInteractedRef}
+        />
         <div className="flex flex-col gap-3 w-full min-w-0">
           {scheduleDays.map((iso) => {
             const blocks = blocksByDay.get(iso) ?? [];
@@ -982,7 +1296,7 @@ export function CalendarView() {
                   <div className="flex items-center gap-2">
                     <span
                       className={cn(
-                        "w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-bold",
+                        "w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-bold tabular-nums",
                         isToday
                           ? "bg-[var(--accent)] text-[var(--on-accent)]"
                           : "bg-[var(--panel2)] text-[var(--text)]"
@@ -1022,7 +1336,6 @@ export function CalendarView() {
                   </div>
                 ) : (
                   <div className="flex flex-col gap-1.5 w-full min-w-0">
-                    {/* All-day items */}
                     {allDayItems.map((item) => {
                       const p = state.projects.find((x) => x.id === item.projectId);
                       const projColor = p?.color ?? (item.isHabit ? "var(--ok)" : "var(--accent)");
@@ -1032,29 +1345,7 @@ export function CalendarView() {
                           onClick={() => {
                             if (justInteractedRef.current) return;
                             if (item.isHabit) {
-                              const habit = state.habits.find((h) => h.id === item.taskId);
-                              if (habit) {
-                                const has = habit.completions.includes(item.date);
-                                set((s) => ({
-                                  ...s,
-                                  habits: s.habits.map((h) =>
-                                    h.id === habit.id
-                                      ? {
-                                          ...h,
-                                          completions: has
-                                            ? h.completions.filter((d) => d !== item.date)
-                                            : [...h.completions, item.date],
-                                        }
-                                      : h
-                                  ),
-                                }));
-                                toast(
-                                  has
-                                    ? `Unchecked habit “${habit.name}”`
-                                    : `Completed habit “${habit.name}”! 🎉`,
-                                  "ok"
-                                );
-                              }
+                              toggleHabitCompletion(item.taskId, item.date);
                               return;
                             }
                             openTaskDialog({ taskId: item.taskId });
@@ -1067,7 +1358,6 @@ export function CalendarView() {
                             borderColor: `color-mix(in srgb, ${projColor} 30%, transparent)`,
                           }}
                         >
-                          {/* 3.5px accent bar */}
                           <div
                             className="absolute left-1.5 top-1.5 bottom-1.5 w-[3.5px] rounded-full pointer-events-none"
                             style={{ backgroundColor: projColor }}
@@ -1095,24 +1385,11 @@ export function CalendarView() {
                                 </span>
                               )}
                             </div>
-                            {p && (
-                              <div
-                                className="text-[10.5px] flex items-center gap-1 mt-0.5"
-                                style={{ color: p.color }}
-                              >
-                                <span
-                                  className="w-1.5 h-1.5 rounded-full shrink-0"
-                                  style={{ background: p.color }}
-                                />
-                                <span className="truncate">{p.name}</span>
-                              </div>
-                            )}
                           </div>
                         </div>
                       );
                     })}
 
-                    {/* Timed blocks */}
                     {blocks.map((b) => {
                       const p = state.projects.find((x) => x.id === b.projectId);
                       const task = state.tasks.find((x) => x.id === b.taskId);
@@ -1126,6 +1403,10 @@ export function CalendarView() {
                           key={b.id}
                           onClick={() => {
                             if (justInteractedRef.current) return;
+                            if (b.isHabit) {
+                              toggleHabitCompletion(b.taskId, b.date);
+                              return;
+                            }
                             if (b.isFocusSession && b.sessionId) {
                               const sess = state.sessions.find((s) => s.id === b.sessionId);
                               if (sess) setEditingSession(sess);
@@ -1141,14 +1422,13 @@ export function CalendarView() {
                             borderColor: `color-mix(in srgb, ${projColor} 30%, transparent)`,
                           }}
                         >
-                          {/* 3.5px accent bar */}
                           <div
                             className="absolute left-1.5 top-1.5 bottom-1.5 w-[3.5px] rounded-full pointer-events-none"
                             style={{ backgroundColor: projColor }}
                           />
                           <div className="flex flex-col shrink-0 min-w-[50px] pl-2">
-                            <span className="text-[11.5px] font-bold tnum">{b.time}</span>
-                            <span className="text-[10px]" style={{ color: "var(--mut)" }}>
+                            <span className="text-[11.5px] font-bold tabular-nums">{b.time}</span>
+                            <span className="text-[10px] tabular-nums" style={{ color: "var(--mut)" }}>
                               {b.durationMin}m
                             </span>
                           </div>
@@ -1170,32 +1450,15 @@ export function CalendarView() {
                                 </span>
                               )}
                             </div>
-                            {p && (
-                              <div
-                                className="text-[10.5px] flex items-center gap-1 mt-0.5"
-                                style={{ color: p.color }}
-                              >
-                                <span
-                                  className="w-1.5 h-1.5 rounded-full shrink-0"
-                                  style={{ background: p.color }}
-                                />
-                                <span className="truncate">{p.name}</span>
-                              </div>
-                            )}
                           </div>
                           {task && (
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                set((s) => ({
-                                  ...s,
-                                  tasks: s.tasks.map((t) =>
-                                    t.id === task.id ? { ...t, done: !t.done } : t
-                                  ),
-                                }));
+                                app.toggleDone(task.id);
                               }}
-                              className="p-1 rounded hover:bg-[var(--panel)] shrink-0 text-mut hover:text-accent"
+                              className="p-1 rounded hover:bg-[var(--panel)] shrink-0 text-mut hover:text-accent cursor-pointer"
                               title={task.done ? "Mark incomplete" : "Mark done"}
                             >
                               <Check
@@ -1213,11 +1476,12 @@ export function CalendarView() {
             );
           })}
         </div>
+        {renderFloatingDragBadge()}
       </div>
     );
   }
 
-  /* ---------------- month view (Google Calendar mobile style: dots + agenda) ---------------- */
+  /* ---------------- month view ---------------- */
   if (view === "month") {
     const selectedDayBlocks = blocksByDay.get(selectedDay) ?? [];
     const selectedDayAllDay = allDayByDay.get(selectedDay) ?? [];
@@ -1238,9 +1502,13 @@ export function CalendarView() {
           isTodayActive={isTodayActive}
           busyNow={busyNow?.title ?? null}
         />
-        <Tray unscheduled={unscheduled} onDragItem={setDragDuration} />
+        <Tray
+          unscheduled={unscheduled}
+          isHot={activeDragPreview?.currentZone === "tray"}
+          onPointerStart={handleTrayPointerDown}
+          justInteractedRef={justInteractedRef}
+        />
 
-        {/* Compact 7-day Google Calendar dot grid */}
         <div className="card overflow-hidden w-full min-w-0 p-2">
           <div
             className="grid grid-cols-7 border-b pb-1 mb-1"
@@ -1264,34 +1532,28 @@ export function CalendarView() {
               const combined = [...allDay, ...blocks];
               const isToday = iso === today;
               const isSelected = iso === selectedDay;
+              const isHot =
+                activeDragPreview?.currentZone === "month-cell" && activeDragPreview.currentDate === iso;
               const cellDate = parseIso(iso).getDate();
 
               return (
                 <div
                   key={iso}
+                  data-month-iso={iso}
                   onClick={() => setSelectedDay(iso)}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    e.currentTarget.classList.add("drop-hot");
-                  }}
-                  onDragLeave={(e) => e.currentTarget.classList.remove("drop-hot")}
-                  onDrop={(e) => {
-                    e.currentTarget.classList.remove("drop-hot");
-                    dropOn(iso, null)(e);
-                  }}
                   className={cn(
                     "flex flex-col items-center justify-start py-1.5 px-0.5 rounded-lg cursor-pointer transition-colors min-h-[50px] relative",
-                    isSelected
+                    isHot
+                      ? "bg-[var(--accent-soft)] ring-2 ring-[var(--accent)]"
+                      : isSelected
                       ? "bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]"
                       : "hover:bg-[var(--panel2)]"
                   )}
-                  style={{
-                    opacity: inMonth ? 1 : 0.35,
-                  }}
+                  style={{ opacity: inMonth ? 1 : 0.35 }}
                 >
                   <span
                     className={cn(
-                      "w-6 h-6 flex items-center justify-center rounded-full text-[12px] font-bold tnum",
+                      "w-6 h-6 flex items-center justify-center rounded-full text-[12px] font-bold tabular-nums",
                       isToday
                         ? "bg-[var(--accent)] text-[var(--on-accent)] shadow-sm"
                         : isSelected
@@ -1302,7 +1564,6 @@ export function CalendarView() {
                     {cellDate}
                   </span>
 
-                  {/* Dot indicators for tasks/blocks */}
                   <div className="flex items-center justify-center gap-0.5 mt-1 max-w-full flex-wrap px-0.5">
                     {combined.slice(0, 3).map((b, i) => {
                       const p = state.projects.find((x) => x.id === b.projectId);
@@ -1327,7 +1588,6 @@ export function CalendarView() {
           </div>
         </div>
 
-        {/* Selected Day Agenda panel below Month grid */}
         <div className="card p-3 flex flex-col gap-2.5 w-full min-w-0">
           <div
             className="flex items-center justify-between pb-2 border-b"
@@ -1345,8 +1605,7 @@ export function CalendarView() {
                 )}
               </div>
               <p className="text-[11px] font-medium mt-0.5" style={{ color: "var(--mut)" }}>
-                {totalSelected}{" "}
-                {totalSelected === 1 ? "item" : "items"}
+                {totalSelected} {totalSelected === 1 ? "item" : "items"}
                 {selectedDayTracked > 0 && ` · ${fmtDur(selectedDayTracked)} tracked`}
               </p>
             </div>
@@ -1377,7 +1636,6 @@ export function CalendarView() {
             </div>
           ) : (
             <div className="flex flex-col gap-1.5 w-full min-w-0">
-              {/* All-day items for selected day */}
               {selectedDayAllDay.map((item) => {
                 const p = state.projects.find((x) => x.id === item.projectId);
                 const projColor = p?.color ?? (item.isHabit ? "var(--ok)" : "var(--accent)");
@@ -1387,29 +1645,7 @@ export function CalendarView() {
                     onClick={() => {
                       if (justInteractedRef.current) return;
                       if (item.isHabit) {
-                        const habit = state.habits.find((h) => h.id === item.taskId);
-                        if (habit) {
-                          const has = habit.completions.includes(item.date);
-                          set((s) => ({
-                            ...s,
-                            habits: s.habits.map((h) =>
-                              h.id === habit.id
-                                ? {
-                                    ...h,
-                                    completions: has
-                                      ? h.completions.filter((d) => d !== item.date)
-                                      : [...h.completions, item.date],
-                                  }
-                                : h
-                            ),
-                          }));
-                          toast(
-                            has
-                              ? `Unchecked habit “${habit.name}”`
-                              : `Completed habit “${habit.name}”! 🎉`,
-                            "ok"
-                          );
-                        }
+                        toggleHabitCompletion(item.taskId, item.date);
                         return;
                       }
                       openTaskDialog({ taskId: item.taskId });
@@ -1422,7 +1658,6 @@ export function CalendarView() {
                       borderColor: `color-mix(in srgb, ${projColor} 30%, transparent)`,
                     }}
                   >
-                    {/* 3.5px accent bar */}
                     <div
                       className="absolute left-1.5 top-1.5 bottom-1.5 w-[3.5px] rounded-full pointer-events-none"
                       style={{ backgroundColor: projColor }}
@@ -1444,30 +1679,12 @@ export function CalendarView() {
                         <span className={cn("text-[12.5px] font-semibold truncate", item.done && "line-through opacity-75")}>
                           {item.title}
                         </span>
-                        {item.label && (
-                          <span className="chip !text-[9.5px] !py-0 !px-1 shrink-0">
-                            {item.label}
-                          </span>
-                        )}
                       </div>
-                      {p && (
-                        <div
-                          className="text-[10.5px] flex items-center gap-1 mt-0.5"
-                          style={{ color: p.color }}
-                        >
-                          <span
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                            style={{ background: p.color }}
-                          />
-                          <span className="truncate">{p.name}</span>
-                        </div>
-                      )}
                     </div>
                   </div>
                 );
               })}
 
-              {/* Timed blocks for selected day */}
               {selectedDayBlocks.map((b) => {
                 const p = state.projects.find((x) => x.id === b.projectId);
                 const task = state.tasks.find((x) => x.id === b.taskId);
@@ -1481,6 +1698,10 @@ export function CalendarView() {
                     key={b.id}
                     onClick={() => {
                       if (justInteractedRef.current) return;
+                      if (b.isHabit) {
+                        toggleHabitCompletion(b.taskId, b.date);
+                        return;
+                      }
                       if (b.isFocusSession && b.sessionId) {
                         const sess = state.sessions.find((s) => s.id === b.sessionId);
                         if (sess) setEditingSession(sess);
@@ -1496,14 +1717,13 @@ export function CalendarView() {
                       borderColor: `color-mix(in srgb, ${projColor} 30%, transparent)`,
                     }}
                   >
-                    {/* 3.5px accent bar */}
                     <div
                       className="absolute left-1.5 top-1.5 bottom-1.5 w-[3.5px] rounded-full pointer-events-none"
                       style={{ backgroundColor: projColor }}
                     />
                     <div className="flex flex-col shrink-0 min-w-[50px] pl-2">
-                      <span className="text-[12px] font-bold tnum">{b.time}</span>
-                      <span className="text-[10px]" style={{ color: "var(--mut)" }}>
+                      <span className="text-[12px] font-bold tabular-nums">{b.time}</span>
+                      <span className="text-[10px] tabular-nums" style={{ color: "var(--mut)" }}>
                         {b.durationMin}m
                       </span>
                     </div>
@@ -1519,84 +1739,28 @@ export function CalendarView() {
                         <span className={cn("text-[12.5px] font-semibold truncate", b.done && "line-through opacity-75")}>
                           {b.title}
                         </span>
-                        {b.label && (
-                          <span className="chip !text-[9.5px] !py-0 !px-1 shrink-0">
-                            {b.label}
-                          </span>
-                        )}
                       </div>
-                      {p && (
-                        <div
-                          className="text-[10.5px] flex items-center gap-1 mt-0.5"
-                          style={{ color: p.color }}
-                        >
-                          <span
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                            style={{ background: p.color }}
-                          />
-                          <span className="truncate">{p.name}</span>
-                        </div>
-                      )}
                     </div>
-                    {task ? (
+                    {task && (
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          set((s) => ({
-                            ...s,
-                            tasks: s.tasks.map((t) =>
-                              t.id === task.id ? { ...t, done: !t.done } : t
-                            ),
-                          }));
+                          app.toggleDone(task.id);
                         }}
-                        className="p-1 rounded hover:bg-[var(--panel)] shrink-0 text-mut hover:text-accent"
+                        className="p-1 rounded hover:bg-[var(--panel)] shrink-0 text-mut hover:text-accent cursor-pointer"
                         title={task.done ? "Mark incomplete" : "Mark done"}
                       >
-                        <Check
-                          size={14}
-                          className={task.done ? "text-accent" : "opacity-40"}
-                        />
+                        <Check size={14} className={task.done ? "text-accent" : "opacity-40"} />
                       </button>
-                    ) : b.isHabit ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const habit = state.habits.find((h) => h.id === b.taskId);
-                          if (habit) {
-                            const has = habit.completions.includes(b.date);
-                            set((s) => ({
-                              ...s,
-                              habits: s.habits.map((h) =>
-                                h.id === habit.id
-                                  ? {
-                                      ...h,
-                                      completions: has
-                                        ? h.completions.filter((d) => d !== b.date)
-                                        : [...h.completions, b.date],
-                                    }
-                                  : h
-                              ),
-                            }));
-                            toast(has ? `Unchecked habit “${habit.name}”` : `Completed habit “${habit.name}”! 🎉`, "ok");
-                          }
-                        }}
-                        className="p-1 rounded hover:bg-[var(--panel)] shrink-0 text-mut hover:text-accent"
-                        title={b.done ? "Mark incomplete" : "Mark done"}
-                      >
-                        <Check
-                          size={14}
-                          className={b.done ? "text-accent" : "opacity-40"}
-                        />
-                      </button>
-                    ) : null}
+                    )}
                   </div>
                 );
               })}
             </div>
           )}
         </div>
+        {renderFloatingDragBadge()}
       </div>
     );
   }
@@ -1616,18 +1780,35 @@ export function CalendarView() {
         isTodayActive={isTodayActive}
         busyNow={busyNow?.title ?? null}
       />
-      <Tray unscheduled={unscheduled} onDragItem={setDragDuration} />
+      <Tray
+        unscheduled={unscheduled}
+        isHot={activeDragPreview?.currentZone === "tray"}
+        onPointerStart={handleTrayPointerDown}
+        justInteractedRef={justInteractedRef}
+      />
+
       <div
         ref={timelineScrollerRef}
         className={cn(
-          "card w-full max-w-full max-h-[calc(100vh-220px)] sm:max-h-[calc(100vh-200px)] overflow-y-auto scrollbar-none",
+          "card w-full max-w-full max-h-[calc(100dvh-220px)] sm:max-h-[calc(100dvh-200px)] overflow-y-auto scrollbar-none",
           view === "day" ? "overflow-x-hidden" : "overflow-x-auto"
         )}
       >
-        <div className={cn("flex flex-col w-full", view === "day" ? "min-w-0" : view === "3day" ? "min-w-[480px]" : "min-w-[640px]")}>
+        <div
+          className={cn(
+            "flex flex-col w-full",
+            view === "day" ? "min-w-0" : view === "3day" ? "min-w-[480px]" : "min-w-[640px]"
+          )}
+        >
           {/* 1. Day headers row */}
-          <div className="sticky top-0 z-30 flex border-b bg-[var(--panel)] shadow-sm" style={{ borderColor: "var(--line)" }}>
-            <div className="w-[50px] shrink-0 border-r h-[34px] bg-[var(--panel)]" style={{ borderColor: "var(--line)" }} />
+          <div
+            className="sticky top-0 z-30 flex border-b bg-[var(--panel)] shadow-sm"
+            style={{ borderColor: "var(--line)" }}
+          >
+            <div
+              className="w-[50px] shrink-0 border-r h-[34px] bg-[var(--panel)]"
+              style={{ borderColor: "var(--line)" }}
+            />
             {days.map((iso) => {
               const rawBlocks = blocksByDay.get(iso) ?? [];
               const busyMin = rawBlocks.reduce((a, b) => a + b.durationMin, 0);
@@ -1648,18 +1829,16 @@ export function CalendarView() {
                   <span className="text-[11.5px] font-bold">
                     <span style={{ color: "var(--mut)" }}>{WEEKDAYS_SHORT[wk]}</span>{" "}
                     <span
-                      className={cn("tnum rounded px-1")}
+                      className="tabular-nums rounded px-1"
                       style={
-                        isToday
-                          ? { background: "var(--accent)", color: "var(--on-accent)" }
-                          : {}
+                        isToday ? { background: "var(--accent)", color: "var(--on-accent)" } : {}
                       }
                     >
                       {parseIso(iso).getDate()}
                     </span>
                   </span>
                   <span
-                    className="text-[9.5px] font-bold uppercase tracking-wide"
+                    className="text-[9.5px] font-bold uppercase tracking-wide tabular-nums"
                     style={{ color: busyMin > 0 ? "var(--accent)" : "var(--mut)" }}
                   >
                     {busyMin > 0 ? `busy ${fmtDur(busyMin)}` : "free"}
@@ -1670,7 +1849,10 @@ export function CalendarView() {
           </div>
 
           {/* 2. All-Day Row */}
-          <div className="sticky top-[34px] z-20 flex border-b bg-[var(--panel2)]/95 backdrop-blur-sm" style={{ borderColor: "var(--line)" }}>
+          <div
+            className="sticky top-[34px] z-20 flex border-b bg-[var(--panel2)]/95 backdrop-blur-sm"
+            style={{ borderColor: "var(--line)" }}
+          >
             <div
               className="w-[50px] shrink-0 border-r flex items-center justify-center text-[9px] font-bold uppercase tracking-wider select-none"
               style={{ borderColor: "var(--line)", color: "var(--mut)" }}
@@ -1679,30 +1861,24 @@ export function CalendarView() {
             </div>
             {days.map((iso) => {
               const allDayItems = allDayByDay.get(iso) ?? [];
+              const isAllDayHot =
+                activeDragPreview?.currentZone === "all-day" &&
+                activeDragPreview.currentDate === iso;
               return (
                 <div
                   key={iso}
+                  data-allday-iso={iso}
                   className={cn(
                     "flex-1 border-r last:border-r-0 p-1 flex flex-col gap-1 min-h-[34px] justify-center transition-colors",
-                    view === "day" ? "min-w-0" : "min-w-[150px]"
+                    view === "day" ? "min-w-0" : "min-w-[150px]",
+                    isAllDayHot && "bg-[var(--accent-soft)] ring-1 ring-inset ring-[var(--accent)]"
                   )}
                   style={{ borderColor: "var(--line)" }}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    e.currentTarget.classList.add("bg-[var(--accent-soft)]");
-                  }}
-                  onDragLeave={(e) => {
-                    e.currentTarget.classList.remove("bg-[var(--accent-soft)]");
-                  }}
-                  onDrop={(e) => {
-                    e.currentTarget.classList.remove("bg-[var(--accent-soft)]");
-                    dropOn(iso, null)(e);
-                  }}
                   onClick={() => {
                     if (justInteractedRef.current) return;
                     openTaskDialog({ presetDate: iso });
                   }}
-                  title="Click to add all-day task · drop tasks here"
+                  title="Click to add all-day task · drag tasks or habits here"
                 >
                   {allDayItems.length === 0 && (
                     <div className="h-full w-full flex items-center justify-center opacity-0 hover:opacity-100 text-[10px] font-semibold text-mut pointer-events-none select-none">
@@ -1715,57 +1891,42 @@ export function CalendarView() {
                     return (
                       <div
                         key={item.id}
-                        draggable={!item.done}
-                        onDragStart={(e) => {
+                        onPointerDown={(e) => {
                           if (item.done) return;
-                          setDragDuration(60);
-                          e.dataTransfer.setData(
-                            "lifelog/drag",
-                            JSON.stringify({
-                              taskId: item.taskId,
-                              blockId: item.blockId,
-                              isHabit: !!item.isHabit,
-                              durationMin: 60,
-                            })
-                          );
-                          e.dataTransfer.setData("lifelog/task", item.taskId);
-                          e.stopPropagation();
-                        }}
-                        onDragEnd={() => {
-                          setHover(null);
-                          setDragDuration(60);
-                          justInteractedRef.current = true;
-                          setTimeout(() => {
-                            justInteractedRef.current = false;
-                          }, 250);
+                          startPointerSession(e, {
+                            mode: "move",
+                            source: "all-day",
+                            targetItemId: item.id,
+                            taskId: item.taskId,
+                            blockId: item.blockId,
+                            title: item.title,
+                            label: item.label,
+                            emoji: item.emoji,
+                            projectId: item.projectId,
+                            isHabit: !!item.isHabit,
+                            isContinuation: false,
+                            originalDate: item.date,
+                            originalStartMin: 540,
+                            originalDurationMin: item.durationMin || (item.isHabit ? 30 : 60),
+                            sliceStartMin: 540,
+                            sliceDurMin: item.durationMin || (item.isHabit ? 30 : 60),
+                            pointerStartX: e.clientX,
+                            pointerStartY: e.clientY,
+                            grabOffsetY: 16,
+                            lastClientX: e.clientX,
+                            lastClientY: e.clientY,
+                            currentDate: item.date,
+                            currentStartMin: 540,
+                            currentDur: item.durationMin || (item.isHabit ? 30 : 60),
+                            currentZone: "all-day",
+                            hasMoved: false,
+                          });
                         }}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (justInteractedRef.current) return;
                           if (item.isHabit) {
-                            const habit = state.habits.find((h) => h.id === item.taskId);
-                            if (habit) {
-                              const has = habit.completions.includes(item.date);
-                              set((s) => ({
-                                ...s,
-                                habits: s.habits.map((h) =>
-                                  h.id === habit.id
-                                    ? {
-                                        ...h,
-                                        completions: has
-                                          ? h.completions.filter((d) => d !== item.date)
-                                          : [...h.completions, item.date],
-                                      }
-                                    : h
-                                ),
-                              }));
-                              toast(
-                                has
-                                  ? `Unchecked habit “${habit.name}”`
-                                  : `Completed habit “${habit.name}”! 🎉`,
-                                "ok"
-                              );
-                            }
+                            toggleHabitCompletion(item.taskId, item.date);
                             return;
                           }
                           openTaskDialog({ taskId: item.taskId });
@@ -1775,6 +1936,7 @@ export function CalendarView() {
                           item.done ? "opacity-60 bg-[var(--panel)]" : "hover:scale-[1.01]"
                         )}
                         style={{
+                          touchAction: "none",
                           backgroundColor: item.done
                             ? "var(--panel2)"
                             : `color-mix(in srgb, ${projColor} 16%, var(--panel2))`,
@@ -1812,7 +1974,6 @@ export function CalendarView() {
 
           {/* 3. Hourly Grid */}
           <div className="flex w-full">
-            {/* gutter */}
             <div
               className="relative w-[50px] shrink-0 border-r"
               style={{ borderColor: "var(--line)", height: GRID_H }}
@@ -1820,16 +1981,15 @@ export function CalendarView() {
               {Array.from({ length: H1 - H0 }, (_, i) => (
                 <div
                   key={i}
-                  className="absolute right-1.5 text-[10px] font-bold tnum"
+                  className="absolute right-1.5 text-[10px] font-bold tabular-nums"
                   style={{ top: i * HOUR_H - 6, color: "var(--mut)" }}
                 >
                   {String(H0 + i).padStart(2, "0")}:00
                 </div>
               ))}
-              {/* Live time gutter indicator */}
               {nowMin >= H0 * 60 && nowMin <= H1 * 60 && (
                 <div
-                  className="absolute right-1 z-30 px-1 py-0.5 rounded text-[9px] font-bold text-white bg-red-500 shadow-sm font-mono leading-none"
+                  className="absolute right-1 z-30 px-1 py-0.5 rounded text-[9px] font-bold text-white bg-red-500 shadow-sm font-mono tabular-nums leading-none"
                   style={{ top: ((nowMin - H0 * 60) / 60) * HOUR_H - 7 }}
                 >
                   {minToTime(nowMin)}
@@ -1837,11 +1997,22 @@ export function CalendarView() {
               )}
             </div>
 
-            {/* Day columns */}
             {days.map((iso) => {
               const rawBlocks = blocksByDay.get(iso) ?? [];
               const blocks = layoutOverlappingBlocks(rawBlocks);
               const isToday = iso === today;
+
+              const showMoveGhost =
+                activeDragPreview &&
+                activeDragPreview.mode === "move" &&
+                activeDragPreview.currentZone === "grid" &&
+                activeDragPreview.currentDate === iso;
+
+              const showCreateGhost =
+                activeDragPreview &&
+                activeDragPreview.mode === "create" &&
+                activeDragPreview.currentDate === iso;
+
               return (
                 <div
                   key={iso}
@@ -1851,45 +2022,39 @@ export function CalendarView() {
                   )}
                   style={{ borderColor: "var(--line)" }}
                 >
-                  {/* grid */}
                   <div
+                    data-day-iso={iso}
                     className="relative"
-                    style={{ height: GRID_H }}
-                    onMouseDown={(e) => {
-                      if (e.button !== 0) return;
+                    style={{ height: GRID_H, touchAction: "pan-y" }}
+                    onPointerDown={(e) => {
+                      if (e.button !== 0 && e.pointerType === "mouse") return;
                       const rect = e.currentTarget.getBoundingClientRect();
-                      const y = e.clientY - rect.top;
-                      const rawMin = H0 * 60 + (y / HOUR_H) * 60;
-                      const snapped = Math.max(
-                        H0 * 60,
-                        Math.min(H1 * 60 - 15, Math.floor(rawMin / 15) * 15)
-                      );
-                      potentialCreateRef.current = {
-                        iso,
-                        slotMin: snapped,
-                        startY: e.clientY,
-                        startX: e.clientX,
-                      };
+                      const snapped = yToSnappedMinutes(e.clientY, rect.top, 0, HOUR_H, H0, 15);
+                      startPointerSession(e, {
+                        mode: "create",
+                        source: "grid",
+                        taskId: "",
+                        title: "New Time Block",
+                        projectId: "work",
+                        isHabit: false,
+                        isContinuation: false,
+                        originalDate: iso,
+                        originalStartMin: snapped,
+                        originalDurationMin: 60,
+                        sliceStartMin: snapped,
+                        sliceDurMin: 15,
+                        pointerStartX: e.clientX,
+                        pointerStartY: e.clientY,
+                        grabOffsetY: 0,
+                        lastClientX: e.clientX,
+                        lastClientY: e.clientY,
+                        currentDate: iso,
+                        currentStartMin: snapped,
+                        currentDur: 15,
+                        currentZone: "grid",
+                        hasMoved: false,
+                      });
                     }}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      const raw = ((e.clientY - rect.top) / HOUR_H) * 60 + H0 * 60;
-                      const dur = dragDuration || 60;
-                      const snapped = Math.max(
-                        H0 * 60,
-                        Math.min(H1 * 60 - dur, Math.floor(raw / 15) * 15)
-                      );
-                      if (!hover || hover.iso !== iso || hover.min !== snapped || hover.durationMin !== dur) {
-                        setHover({ iso, min: snapped, durationMin: dur });
-                      }
-                    }}
-                    onDragLeave={(e) => {
-                      if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-                        setHover((curr) => (curr?.iso === iso ? null : curr));
-                      }
-                    }}
-                    onDrop={dropOn(iso, hover?.iso === iso ? hover.min : H0 * 60)}
                   >
                     {Array.from({ length: (H1 - H0) * 2 }, (_, i) => (
                       <div
@@ -1905,72 +2070,82 @@ export function CalendarView() {
                       />
                     ))}
 
-                    {/* Live current time red indicator line */}
                     {isToday && nowMin >= H0 * 60 && nowMin <= H1 * 60 && (
                       <div
                         className="pointer-events-none absolute left-0 right-0 z-30 flex items-center"
-                        style={{
-                          top: ((nowMin - H0 * 60) / 60) * HOUR_H,
-                        }}
+                        style={{ top: ((nowMin - H0 * 60) / 60) * HOUR_H }}
                       >
                         <div className="h-2.5 w-2.5 rounded-full bg-red-500 shadow-md -ml-1.5 ring-2 ring-red-400/40 shrink-0" />
                         <div className="h-[2px] flex-1 bg-red-500 shadow-sm" />
                       </div>
                     )}
 
-                    {/* Drag-and-drop hover preview (only when not resizing and not drag-creating) */}
-                    {hover?.iso === iso && !resizing && !dragCreate && (
+                    {/* Floating Pointer Move Ghost */}
+                    {showMoveGhost && activeDragPreview && (
                       <div
-                        className="pointer-events-none absolute left-1 right-1 z-20 flex flex-col items-center justify-center rounded-xl border-2 border-dashed text-[11px] font-bold shadow-md transition-all"
+                        className="pointer-events-none absolute left-1 right-1 z-30 flex flex-col justify-between rounded-xl border-2 border-dashed p-2 text-[11px] font-bold shadow-xl"
                         style={{
-                          top: ((hover.min - H0 * 60) / 60) * HOUR_H,
-                          height: Math.max(26, ((hover.durationMin || 60) / 60) * HOUR_H),
+                          top: ((activeDragPreview.currentStartMin - H0 * 60) / 60) * HOUR_H,
+                          height: Math.max(26, ((activeDragPreview.currentDur || 60) / 60) * HOUR_H),
                           borderColor: "var(--accent)",
                           background: "var(--accent-soft)",
                           color: "var(--accent)",
+                          willChange: "transform",
                         }}
                       >
-                        <span>{minToTime(hover.min)} – {minToTime(hover.min + (hover.durationMin || 60))}</span>
-                        <span className="text-[9.5px] font-normal opacity-85">
-                          {fmtDur(hover.durationMin || 60)}
+                        <span className="truncate">
+                          {activeDragPreview.emoji ? `${activeDragPreview.emoji} ` : ""}
+                          {activeDragPreview.title}
+                        </span>
+                        <span className="tabular-nums text-[9.5px] font-semibold opacity-90">
+                          {minToTime(activeDragPreview.currentStartMin)} –{" "}
+                          {minToTime(activeDragPreview.currentStartMin + (activeDragPreview.currentDur || 60))} ·{" "}
+                          {fmtDur(activeDragPreview.currentDur || 60)}
                         </span>
                       </div>
                     )}
 
-                    {/* Direct Drag-to-Create live translucent block preview */}
-                    {dragCreate && dragCreate.iso === iso && (() => {
-                      const createStart = Math.min(dragCreate.startMin, dragCreate.currentMin);
-                      const createEnd = Math.max(dragCreate.startMin, dragCreate.currentMin);
-                      const createDur = Math.max(15, createEnd - createStart);
-                      const createTop = ((createStart - H0 * 60) / 60) * HOUR_H;
-                      const createH = Math.max(26, (createDur / 60) * HOUR_H);
-
-                      return (
-                        <div
-                          className="pointer-events-none absolute left-1 right-1 z-30 flex flex-col justify-between rounded-xl border-2 border-[var(--accent)] bg-[var(--accent-soft)] p-2 text-[11px] font-bold shadow-xl transition-none"
-                          style={{
-                            top: createTop,
-                            height: createH,
-                            color: "var(--accent)",
-                          }}
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs">⚡</span>
-                            <span className="font-bold truncate">New Time Block</span>
-                          </div>
-                          <div className="text-[10px] font-semibold tnum opacity-90 mt-auto">
-                            {minToTime(createStart)} – {minToTime(createStart + createDur)} · {fmtDur(createDur)}
-                          </div>
+                    {/* Direct Drag-to-Create Ghost */}
+                    {showCreateGhost && activeDragPreview && (
+                      <div
+                        className="pointer-events-none absolute left-1 right-1 z-30 flex flex-col justify-between rounded-xl border-2 border-[var(--accent)] bg-[var(--accent-soft)] p-2 text-[11px] font-bold shadow-xl"
+                        style={{
+                          top: ((activeDragPreview.currentStartMin - H0 * 60) / 60) * HOUR_H,
+                          height: Math.max(26, (activeDragPreview.currentDur / 60) * HOUR_H),
+                          color: "var(--accent)",
+                          willChange: "transform",
+                        }}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs">⚡</span>
+                          <span className="font-bold truncate">New Time Block</span>
                         </div>
-                      );
-                    })()}
+                        <div className="text-[10px] font-semibold tabular-nums opacity-90 mt-auto">
+                          {minToTime(activeDragPreview.currentStartMin)} –{" "}
+                          {minToTime(activeDragPreview.currentStartMin + activeDragPreview.currentDur)} ·{" "}
+                          {fmtDur(activeDragPreview.currentDur)}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Scheduled and Focus blocks */}
                     {blocks.map((b) => {
                       const start = timeToMin(b.time ?? "09:00");
-                      const isResizingThis = resizing && resizing.targetItemId === b.id;
-                      const displayStartMin = isResizingThis ? resizing.currentStartMin : start;
-                      const displayDuration = isResizingThis ? resizing.currentDur : b.durationMin;
+                      const isActiveTarget =
+                        activeDragPreview &&
+                        activeDragPreview.targetItemId === b.id &&
+                        (activeDragPreview.mode === "resize-top" || activeDragPreview.mode === "resize-bottom");
+                      const isMovingThis =
+                        activeDragPreview &&
+                        activeDragPreview.mode === "move" &&
+                        activeDragPreview.targetItemId === b.id;
+
+                      const displayStartMin = isActiveTarget
+                        ? activeDragPreview.currentStartMin
+                        : start;
+                      const displayDuration = isActiveTarget
+                        ? activeDragPreview.currentDur
+                        : b.durationMin;
                       const top = ((displayStartMin - H0 * 60) / 60) * HOUR_H;
                       const h = Math.max(26, (displayDuration / 60) * HOUR_H);
                       const p = state.projects.find((x) => x.id === b.projectId);
@@ -1978,64 +2153,55 @@ export function CalendarView() {
                         ? "var(--ok)"
                         : b.done
                         ? "var(--ok)"
+                        : b.isHabit
+                        ? state.habits.find((hx) => hx.id === b.taskId)?.color || "var(--ok)"
                         : (p?.color ?? "var(--accent)");
                       const leftPct = (b.colIndex / b.numCols) * 100;
                       const widthPct = 100 / b.numCols;
+                      const canDragOrResize = !b.done && !b.isFocusSession;
 
                       return (
                         <div
                           key={b.id}
-                          draggable={!b.done && !b.isFocusSession}
-                          onDragStart={(e) => {
-                            if (b.done || b.isFocusSession) return;
-                            setDragDuration(b.durationMin || 60);
-                            e.dataTransfer.setData(
-                              "lifelog/drag",
-                              JSON.stringify({
-                                taskId: b.taskId,
-                                blockId: b.blockId,
-                                isHabit: !!b.isHabit,
-                                durationMin: b.durationMin || 60,
-                              })
-                            );
-                            e.dataTransfer.setData("lifelog/task", b.taskId);
-                            e.stopPropagation();
-                          }}
-                          onDragEnd={() => {
-                            setHover(null);
-                            setDragDuration(60);
-                            justInteractedRef.current = true;
-                            setTimeout(() => {
-                              justInteractedRef.current = false;
-                            }, 250);
+                          onPointerDown={(e) => {
+                            if (!canDragOrResize) return;
+                            const blockRect = e.currentTarget.getBoundingClientRect();
+                            const grabOffsetY = Math.max(0, e.clientY - blockRect.top);
+                            startPointerSession(e, {
+                              mode: "move",
+                              source: "block",
+                              targetItemId: b.id,
+                              taskId: b.taskId,
+                              blockId: b.blockId,
+                              subtaskId: b.subtaskId ?? undefined,
+                              label: b.label,
+                              title: b.title,
+                              emoji: b.emoji,
+                              projectId: b.projectId,
+                              isHabit: !!b.isHabit,
+                              isContinuation: !!b.isContinuation,
+                              originalDate: b.originalDate ?? b.date,
+                              originalStartMin: b.originalStartMin ?? start,
+                              originalDurationMin: b.originalDurationMin ?? b.durationMin,
+                              sliceStartMin: start,
+                              sliceDurMin: b.durationMin,
+                              pointerStartX: e.clientX,
+                              pointerStartY: e.clientY,
+                              grabOffsetY,
+                              lastClientX: e.clientX,
+                              lastClientY: e.clientY,
+                              currentDate: b.date,
+                              currentStartMin: start,
+                              currentDur: b.originalDurationMin ?? b.durationMin,
+                              currentZone: "grid",
+                              hasMoved: false,
+                            });
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (mouseResizeActiveRef.current || justInteractedRef.current) return;
+                            if (justInteractedRef.current) return;
                             if (b.isHabit) {
-                              const habit = state.habits.find((h) => h.id === b.taskId);
-                              if (habit) {
-                                const has = habit.completions.includes(b.date);
-                                set((s) => ({
-                                  ...s,
-                                  habits: s.habits.map((h) =>
-                                    h.id === habit.id
-                                      ? {
-                                          ...h,
-                                          completions: has
-                                            ? h.completions.filter((d) => d !== b.date)
-                                            : [...h.completions, b.date],
-                                        }
-                                      : h
-                                  ),
-                                }));
-                                toast(
-                                  has
-                                    ? `Unchecked habit “${habit.name}”`
-                                    : `Completed habit “${habit.name}”! 🎉`,
-                                  "ok"
-                                );
-                              }
+                              toggleHabitCompletion(b.taskId, b.date);
                               return;
                             }
                             if (!b.isFocusSession) {
@@ -2046,38 +2212,65 @@ export function CalendarView() {
                             }
                           }}
                           className={cn(
-                            "group absolute z-[5] overflow-hidden rounded-md border text-[11px] transition-all select-none",
-                            b.done && "opacity-75"
+                            "group absolute z-[5] overflow-hidden rounded-md border text-[11px] select-none",
+                            b.done && "opacity-75",
+                            isMovingThis && "opacity-35"
                           )}
                           style={{
                             top,
                             height: h,
                             left: `calc(${leftPct}% + 2px)`,
                             width: `calc(${widthPct}% - 4px)`,
+                            touchAction: canDragOrResize ? "none" : "auto",
                             backgroundColor: b.isFocusSession
                               ? "color-mix(in srgb, var(--ok) 14%, var(--panel2))"
                               : b.done
                               ? "color-mix(in srgb, var(--ok) 10%, var(--panel2))"
-                              : `color-mix(in srgb, ${projColor} ${
-                                  b.snoozed ? 10 : 18
-                                }%, var(--panel2))`,
+                              : `color-mix(in srgb, ${projColor} ${b.snoozed ? 10 : 18}%, var(--panel2))`,
                             borderColor: b.isFocusSession
                               ? "color-mix(in srgb, var(--ok) 35%, transparent)"
                               : b.done
                               ? "color-mix(in srgb, var(--ok) 30%, transparent)"
                               : `color-mix(in srgb, ${projColor} 32%, transparent)`,
-                            cursor: b.done ? "pointer" : "grab",
+                            cursor: canDragOrResize ? "grab" : "pointer",
                             boxShadow: "0 1px 4px rgba(0,0,0,0.12)",
                           }}
                           title={`${b.title}${b.label ? ` · ${b.label}` : ""} (${displayDuration}m)${
                             b.done ? " [COMPLETED]" : ""
                           } · ${minToTime(displayStartMin)}–${minToTime(displayStartMin + displayDuration)}`}
                         >
-                          {/* Top resize handle for adjusting start time */}
-                          {!b.done && !b.isFocusSession && (
+                          {/* Top resize handle (disabled on overnight continuation slices) */}
+                          {canDragOrResize && !b.isContinuation && (
                             <div
-                              onMouseDown={(e) => handleResizeStart(e, b, "top")}
-                              onTouchStart={(e) => handleResizeStart(e, b, "top")}
+                              onPointerDown={(e) => {
+                                startPointerSession(e, {
+                                  mode: "resize-top",
+                                  source: "block",
+                                  targetItemId: b.id,
+                                  taskId: b.taskId,
+                                  blockId: b.blockId,
+                                  title: b.title,
+                                  emoji: b.emoji,
+                                  projectId: b.projectId,
+                                  isHabit: !!b.isHabit,
+                                  isContinuation: false,
+                                  originalDate: b.originalDate ?? b.date,
+                                  originalStartMin: b.originalStartMin ?? start,
+                                  originalDurationMin: b.originalDurationMin ?? b.durationMin,
+                                  sliceStartMin: start,
+                                  sliceDurMin: b.durationMin,
+                                  pointerStartX: e.clientX,
+                                  pointerStartY: e.clientY,
+                                  grabOffsetY: 0,
+                                  lastClientX: e.clientX,
+                                  lastClientY: e.clientY,
+                                  currentDate: b.date,
+                                  currentStartMin: start,
+                                  currentDur: b.durationMin,
+                                  currentZone: "grid",
+                                  hasMoved: false,
+                                });
+                              }}
                               className="absolute top-0 left-0 right-0 h-2.5 cursor-ns-resize flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20 hover:bg-black/10 dark:hover:bg-white/10"
                               title="Drag top edge to adjust start time (15m increments)"
                             >
@@ -2085,15 +2278,12 @@ export function CalendarView() {
                             </div>
                           )}
 
-                          {/* 3.5px vertical accent pill bar */}
+                          {/* 3.5px vertical accent bar */}
                           <div
                             className="absolute left-1 top-1 bottom-1 w-[3.5px] rounded-full pointer-events-none"
-                            style={{
-                              backgroundColor: projColor,
-                            }}
+                            style={{ backgroundColor: projColor }}
                           />
 
-                          {/* Content area padded to clear the 3px pill bar */}
                           <div className="flex flex-col h-full pl-3 pr-1 py-0.5 overflow-hidden leading-tight">
                             <div className="flex items-center gap-1 min-w-0">
                               {b.done ? (
@@ -2127,7 +2317,7 @@ export function CalendarView() {
 
                             {h >= 34 && (
                               <div
-                                className="tnum text-[9.5px] font-semibold mt-auto truncate"
+                                className="tabular-nums text-[9.5px] font-semibold mt-auto truncate"
                                 style={{ color: "var(--mut)" }}
                               >
                                 {minToTime(displayStartMin)}–{minToTime(displayStartMin + displayDuration)} · {fmtDur(displayDuration)}
@@ -2135,11 +2325,38 @@ export function CalendarView() {
                             )}
                           </div>
 
-                          {/* Bottom resize handle for adjusting duration */}
-                          {!b.done && !b.isFocusSession && (
+                          {/* Bottom resize handle */}
+                          {canDragOrResize && (
                             <div
-                              onMouseDown={(e) => handleResizeStart(e, b, "bottom")}
-                              onTouchStart={(e) => handleResizeStart(e, b, "bottom")}
+                              onPointerDown={(e) => {
+                                startPointerSession(e, {
+                                  mode: "resize-bottom",
+                                  source: "block",
+                                  targetItemId: b.id,
+                                  taskId: b.taskId,
+                                  blockId: b.blockId,
+                                  title: b.title,
+                                  emoji: b.emoji,
+                                  projectId: b.projectId,
+                                  isHabit: !!b.isHabit,
+                                  isContinuation: !!b.isContinuation,
+                                  originalDate: b.originalDate ?? b.date,
+                                  originalStartMin: b.originalStartMin ?? start,
+                                  originalDurationMin: b.originalDurationMin ?? b.durationMin,
+                                  sliceStartMin: start,
+                                  sliceDurMin: b.durationMin,
+                                  pointerStartX: e.clientX,
+                                  pointerStartY: e.clientY,
+                                  grabOffsetY: 0,
+                                  lastClientX: e.clientX,
+                                  lastClientY: e.clientY,
+                                  currentDate: b.date,
+                                  currentStartMin: start,
+                                  currentDur: b.durationMin,
+                                  currentZone: "grid",
+                                  hasMoved: false,
+                                });
+                              }}
                               className="absolute bottom-0 left-0 right-0 h-3 cursor-ns-resize flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20 hover:bg-black/10 dark:hover:bg-white/10"
                               title="Drag bottom edge to adjust duration (15m increments)"
                             >
@@ -2174,7 +2391,7 @@ export function CalendarView() {
               >
                 <span>total</span>
                 <span
-                  className="tnum"
+                  className="tabular-nums"
                   style={{ color: (tracked.get(iso) ?? 0) > 0 ? "var(--ok)" : "var(--mut)" }}
                 >
                   {fmtDur(tracked.get(iso) ?? 0)}
@@ -2184,9 +2401,9 @@ export function CalendarView() {
           </div>
         </div>
       </div>
+
       <div className="text-[11.5px] font-semibold" style={{ color: "var(--mut)" }}>
-        Drag tasks or calendar blocks from the tray onto any time slot · drag blocks across days ·
-        click empty slot to add
+        Drag tasks, subtasks, or habits onto any slot · drag edges to resize (Esc to cancel) · click empty slot to schedule
       </div>
 
       {editingSession && (
@@ -2226,6 +2443,8 @@ export function CalendarView() {
           projects={state.projects}
         />
       )}
+
+      {renderFloatingDragBadge()}
     </div>
   );
 }
@@ -2251,12 +2470,11 @@ function Header({
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 w-full">
       <div className="flex items-center gap-2.5 flex-wrap">
-        {/* Dedicated standalone Today button */}
         <button
           type="button"
           onClick={onToday}
           className={cn(
-            "px-3 py-1.5 rounded-xl text-[12.5px] font-bold border transition-all active:scale-95 shadow-sm",
+            "px-3 py-1.5 rounded-xl text-[12.5px] font-bold border transition-all active:scale-95 shadow-sm cursor-pointer",
             isTodayActive
               ? "bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)] shadow-sm"
               : "bg-[var(--panel2)] hover:bg-[var(--panel)] text-[var(--text)] border-[var(--line)]"
@@ -2266,12 +2484,11 @@ function Header({
           Today
         </button>
 
-        {/* Navigation cluster with date range/title between arrows */}
         <div className="flex items-center gap-1.5 bg-[var(--panel2)] px-2 py-1 rounded-xl border border-[var(--line)] shadow-sm">
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="p-1 rounded-lg hover:bg-[var(--panel)] text-mut hover:text-[var(--text)] transition-colors active:scale-95"
+            className="p-1 rounded-lg hover:bg-[var(--panel)] text-mut hover:text-[var(--text)] transition-colors active:scale-95 cursor-pointer"
             title="Previous"
             aria-label="Previous"
           >
@@ -2283,7 +2500,7 @@ function Header({
           <button
             type="button"
             onClick={() => navigate(1)}
-            className="p-1 rounded-lg hover:bg-[var(--panel)] text-mut hover:text-[var(--text)] transition-colors active:scale-95"
+            className="p-1 rounded-lg hover:bg-[var(--panel)] text-mut hover:text-[var(--text)] transition-colors active:scale-95 cursor-pointer"
             title="Next"
             aria-label="Next"
           >
@@ -2291,7 +2508,6 @@ function Header({
           </button>
         </div>
 
-        {/* Live Free / Busy status pill */}
         <div className="flex items-center gap-2 text-[11px] font-medium" style={{ color: "var(--mut)" }}>
           <span
             className={cn(
@@ -2331,90 +2547,45 @@ function Header({
 
 function Tray({
   unscheduled,
-  onDragItem,
+  isHot,
+  onPointerStart,
+  justInteractedRef,
 }: {
   unscheduled: UnscheduledItem[];
-  onDragItem?: (dur: number) => void;
+  isHot: boolean;
+  onPointerStart: (
+    e: React.PointerEvent,
+    opts: {
+      source: "tray-task" | "tray-subtask";
+      taskId: string;
+      blockId?: string;
+      subtaskId?: string;
+      title: string;
+      label?: string;
+      emoji?: string | null;
+      projectId: string;
+      durationMin: number;
+    }
+  ) => void;
+  justInteractedRef: React.MutableRefObject<boolean>;
 }) {
-  const { state, set, toast, openTaskDialog } = useApp();
-  const [isHot, setIsHot] = useState(false);
+  const { state, openTaskDialog } = useApp();
+  const [expandedTaskIds, setExpandedTaskIds] = useState<Set<string>>(() => new Set());
 
-  const handleDropOnTray = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsHot(false);
-    const rawData = e.dataTransfer.getData("lifelog/drag");
-    const taskIdFallback = e.dataTransfer.getData("lifelog/task");
-
-    let taskId = taskIdFallback;
-    let blockId: string | undefined = undefined;
-    let isHabit = false;
-
-    if (rawData) {
-      try {
-        const parsed = JSON.parse(rawData);
-        taskId = parsed.taskId;
-        blockId = parsed.blockId;
-        isHabit = Boolean(parsed.isHabit);
-      } catch {}
-    }
-
-    if (!taskId) return;
-
-    if (isHabit || state.habits.some((h) => h.id === taskId)) {
-      const habit = state.habits.find((h) => h.id === taskId);
-      set((s) => ({
-        ...s,
-        habits: s.habits.map((h) => (h.id === taskId ? { ...h, time: undefined } : h)),
-      }));
-      toast(`Reset habit “${habit?.name ?? "habit"}” calendar time block`, "ok");
-      return;
-    }
-
-    const task = state.tasks.find((t) => t.id === taskId);
-    if (!task) return;
-
-    set((s) => ({
-      ...s,
-      tasks: s.tasks.map((t) => {
-        if (t.id !== taskId) return t;
-
-        // If it was a multi-block task:
-        if (blockId && t.timeBlocks) {
-          return {
-            ...t,
-            timeBlocks: t.timeBlocks.map((b) =>
-              b.id === blockId
-                ? {
-                    ...b,
-                    time: null,
-                    date: null,
-                  }
-                : b
-            ),
-          };
-        }
-
-        // Single block task: clear dueTime so it leaves the calendar time-grid and returns to unscheduled!
-        return {
-          ...t,
-          dueTime: null,
-        };
-      }),
-    }));
-
-    toast(`Unscheduled “${task.title}” · returned to tray`, "ok");
+  const toggleExpand = (taskId: string) => {
+    setExpandedTaskIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(taskId)) next.delete(taskId);
+      else next.add(taskId);
+      return next;
+    });
   };
 
   return (
     <div
-      onDragOver={(e) => {
-        e.preventDefault();
-        setIsHot(true);
-      }}
-      onDragLeave={() => setIsHot(false)}
-      onDrop={handleDropOnTray}
+      data-calendar-tray="true"
       className={cn(
-        "card flex items-center gap-2 overflow-x-auto p-2.5 w-full max-w-full scrollbar-none transition-all",
+        "card flex flex-wrap items-center gap-2 p-2.5 w-full max-w-full transition-all",
         isHot && "ring-2 ring-[var(--accent)] bg-[var(--accent-soft)]"
       )}
     >
@@ -2431,32 +2602,94 @@ function Tray({
       )}
       {unscheduled.map((item, idx) => {
         const p = state.projects.find((x) => x.id === item.projectId);
+        const hasSubtasks = !!item.subtasks && item.subtasks.length > 0;
+        const isExpanded = expandedTaskIds.has(item.taskId);
+
         return (
           <div
             key={item.blockId ? `${item.taskId}-${item.blockId}` : `${item.taskId}-${idx}`}
-            draggable
-            onDragStart={(e) => {
-              const dur = item.durationMin || 60;
-              onDragItem?.(dur);
-              e.dataTransfer.setData(
-                "lifelog/drag",
-                JSON.stringify({ taskId: item.taskId, blockId: item.blockId, durationMin: dur })
-              );
-              e.dataTransfer.setData("lifelog/task", item.taskId);
-            }}
-            onClick={() => openTaskDialog({ taskId: item.taskId })}
-            className="chip shrink-0 !py-1 transition-transform hover:scale-[1.04]"
-            style={{
-              borderColor: `color-mix(in srgb, ${p?.color ?? "var(--accent)"} 55%, var(--line))`,
-              cursor: "grab",
-            }}
-            title={`${item.title}${item.label ? ` · ${item.label}` : ""} (${item.durationMin}m) — drag onto calendar`}
+            className="flex items-center gap-1 flex-wrap"
           >
-            <span className="h-[8px] w-[8px] rounded-full" style={{ background: p?.color }} />
-            {item.emoji ? `${item.emoji} ` : ""}
-            {item.title}
-            {item.label && <span className="text-accent">[{item.label}]</span>}
-            <span style={{ color: "var(--mut)" }}>· {item.durationMin}m</span>
+            <div
+              onPointerDown={(e) =>
+                onPointerStart(e, {
+                  source: "tray-task",
+                  taskId: item.taskId,
+                  blockId: item.blockId,
+                  title: item.title,
+                  label: item.label,
+                  emoji: item.emoji,
+                  projectId: item.projectId,
+                  durationMin: item.durationMin || 60,
+                })
+              }
+              onClick={() => {
+                if (justInteractedRef.current) return;
+                openTaskDialog({ taskId: item.taskId });
+              }}
+              className="chip shrink-0 !py-1 transition-transform hover:scale-[1.03] select-none"
+              style={{
+                touchAction: "none",
+                borderColor: `color-mix(in srgb, ${p?.color ?? "var(--accent)"} 55%, var(--line))`,
+                cursor: "grab",
+              }}
+              title={`${item.title}${item.label ? ` · ${item.label}` : ""} (${item.durationMin}m) — drag onto calendar`}
+            >
+              <span className="h-[8px] w-[8px] rounded-full" style={{ background: p?.color }} />
+              {item.emoji ? `${item.emoji} ` : ""}
+              <span>{item.title}</span>
+              {item.label && <span className="text-accent">[{item.label}]</span>}
+              <span className="tabular-nums" style={{ color: "var(--mut)" }}>
+                · {item.durationMin}m
+              </span>
+              {hasSubtasks && (
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleExpand(item.taskId);
+                  }}
+                  aria-label={isExpanded ? "Collapse subtasks" : "Expand subtasks"}
+                  className="ml-0.5 rounded p-0.5 hover:bg-[var(--panel2)] text-[var(--mut)] cursor-pointer"
+                >
+                  {isExpanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                </button>
+              )}
+            </div>
+
+            {hasSubtasks &&
+              isExpanded &&
+              item.subtasks!.map((st) => (
+                <div
+                  key={st.id}
+                  onPointerDown={(e) =>
+                    onPointerStart(e, {
+                      source: "tray-subtask",
+                      taskId: item.taskId,
+                      subtaskId: st.id,
+                      title: st.title,
+                      label: st.title,
+                      emoji: item.emoji,
+                      projectId: item.projectId,
+                      durationMin: st.estimateMin || 30,
+                    })
+                  }
+                  className="chip shrink-0 !py-0.5 !px-2 text-[11px] border-dashed select-none hover:scale-[1.03] transition-transform"
+                  style={{
+                    touchAction: "none",
+                    borderColor: `color-mix(in srgb, ${p?.color ?? "var(--accent)"} 45%, var(--line))`,
+                    cursor: "grab",
+                  }}
+                  title={`Drag subtask “${st.title}” onto calendar`}
+                >
+                  <span style={{ color: "var(--accent)" }}>↳</span>
+                  <span>{st.title}</span>
+                  <span className="tabular-nums" style={{ color: "var(--mut)" }}>
+                    · {st.estimateMin || 30}m
+                  </span>
+                </div>
+              ))}
           </div>
         );
       })}

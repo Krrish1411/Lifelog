@@ -22,8 +22,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   dbBatchSave: (table, rows) => ipcRenderer.invoke('lifelog:db-batch-save', { table, rows }),
   dbReconcile: (table, activeIds, idCol) => ipcRenderer.invoke('lifelog:db-reconcile', { table, activeIds, idCol }),
   dbWipeAll: () => ipcRenderer.invoke('lifelog:db-wipe-all'),
-  dbExec: (sql) => ipcRenderer.invoke('lifelog:db-exec', sql),
-  dbQuery: (sql, params) => ipcRenderer.invoke('lifelog:db-query', { sql, params }),
-  dbExportBackup: (customPath) => ipcRenderer.invoke('lifelog:db-export-backup', customPath),
-  dbImportBackup: (customPath) => ipcRenderer.invoke('lifelog:db-import-backup', customPath),
+  dbExportBackup: () => ipcRenderer.invoke('lifelog:db-export-backup'),
+  dbImportBackup: () => ipcRenderer.invoke('lifelog:db-import-backup'),
 });

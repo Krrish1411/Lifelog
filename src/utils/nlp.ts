@@ -163,6 +163,7 @@ export function parseNaturalLanguageTask(raw: string): ParsedTaskInput {
 
   return {
     cleanTitle,
+    project,
     due,
     dueTime,
     durationMin,

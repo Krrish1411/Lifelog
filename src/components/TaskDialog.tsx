@@ -19,7 +19,8 @@ import type { Priority, Recurrence, Subtask, Task, TaskTimeBlock, LifeLogCategor
 import { LIFE_LOG_CATEGORIES, LIFE_LOG_PROJECT_ID } from "../types";
 import { useApp } from "../store";
 import { deleteFromDb } from "../db/database";
-import { decryptText, encryptText, getDeviceKey } from "../utils/crypto";
+import { decryptText, encryptText } from "../utils/crypto";
+import { getActiveVaultKey } from "../security/masterKey";
 import {
   WEEKDAYS_SHORT,
   describeRecurrence,
@@ -156,7 +157,7 @@ export function TaskDialog() {
       setTimeBlocks(editing.timeBlocks ? editing.timeBlocks.map((b) => ({ ...b })) : []);
       setLinkedNoteIds(editing.linkedNoteIds ? [...editing.linkedNoteIds] : []);
       setSnooze(toInput(editing.snoozedUntil));
-      getDeviceKey().then((k) => decryptText(k, editing.privateNote)).then(setPrivateNote);
+      getActiveVaultKey().then((k) => decryptText(k, editing.privateNote)).then(setPrivateNote);
     } else {
       const preset = taskDialog.presetDate ?? "";
       const presetTime = taskDialog.presetTime ?? "";
@@ -340,7 +341,7 @@ export function TaskDialog() {
       }));
     }
     if (!pid || pid === "__new") pid = projects[0]?.id ?? uid();
-    const key = await getDeviceKey();
+    const key = await getActiveVaultKey();
     const encNote = privateNote.trim() ? await encryptText(key, privateNote) : null;
     const dueVal = due || (pid === LIFE_LOG_PROJECT_ID ? todayIso() : null);
     const effectiveTags = tags;

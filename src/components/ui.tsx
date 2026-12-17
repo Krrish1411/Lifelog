@@ -1,9 +1,11 @@
 import { useEffect, useState, useRef, forwardRef } from "react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, TextareaHTMLAttributes, ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Plus, Search, X, ChevronDown, Check } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { normalizeHex } from "../utils/core";
 import { useBodyScrollLock } from "../utils/scrollLock";
+import { modalVariants, useEscapeLayer } from "../utils/motion";
 
 export function cn(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ");
@@ -41,9 +43,9 @@ export function Btn({ variant = "soft", size = "md", className, style, ...rest }
       boxShadow: "inset 0 1px 0.5px 0 rgba(255, 255, 255, 0.35), 0 6px 18px -4px color-mix(in srgb, var(--accent) 45%, transparent)",
     },
     soft: {
-      background: "color-mix(in srgb, var(--panel2) 65%, transparent)",
-      backdropFilter: "blur(14px)",
-      WebkitBackdropFilter: "blur(14px)",
+      background: "color-mix(in srgb, var(--panel2) 72%, transparent)",
+      backdropFilter: "blur(12px)",
+      WebkitBackdropFilter: "blur(12px)",
       color: "var(--text)",
       borderColor: "color-mix(in srgb, var(--line) 85%, transparent)",
       boxShadow: "inset 0 1px 0.5px 0 rgba(255, 255, 255, 0.08)",
@@ -91,82 +93,86 @@ export function Modal({
   zIndex?: number;
   compact?: boolean;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [open, onClose]);
-
+  useEscapeLayer(open, onClose, zIndex);
   useBodyScrollLock(open);
 
-  if (!open) return null;
   const targetWidth = compact ? Math.min(380, typeof width === "number" ? width : 380) : width;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className={cn(
-        "fadein fixed inset-0 flex justify-center overflow-y-auto p-3 sm:p-5 overscroll-contain",
-        compact ? "items-center" : "items-start"
-      )}
-      style={{
-        background: "rgba(0, 0, 0, 0.65)",
-        backdropFilter: "blur(28px) saturate(180%)",
-        WebkitBackdropFilter: "blur(28px) saturate(180%)",
-        zIndex,
-        paddingTop: compact ? "16px" : "max(calc(var(--safe-top, 0px) + 12px), 3vh)",
-        paddingBottom: compact ? "16px" : "max(calc(var(--safe-bottom, 0px) + 16px), 24px)",
-      }}
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        className={cn(
-          "pop w-full rounded-3xl border flex flex-col overflow-hidden shadow-2xl",
-          compact ? "max-h-[85vh] my-auto" : "max-h-[90vh]"
-        )}
-        style={{
-          maxWidth: `min(${typeof targetWidth === "number" ? `${targetWidth}px` : targetWidth}, calc(100vw - 24px))`,
-          background: "var(--panel)",
-          borderColor: "var(--line)",
-          boxShadow: "0 25px 60px -15px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--line)",
-        }}
-      >
-        <div
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          role="dialog"
+          aria-modal="true"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: 0.16 } }}
+          exit={{ opacity: 0, transition: { duration: 0.12 } }}
           className={cn(
-            "flex items-center justify-between border-b shrink-0",
-            compact ? "px-4 py-3" : "px-5 py-4"
+            "fixed inset-0 flex justify-center overflow-y-auto p-3 sm:p-5 overscroll-contain",
+            compact ? "items-center" : "items-start"
           )}
-          style={{ borderColor: "var(--line)" }}
+          style={{
+            background: "rgba(0, 0, 0, 0.65)",
+            backdropFilter: "blur(12px) saturate(160%)",
+            WebkitBackdropFilter: "blur(12px) saturate(160%)",
+            zIndex,
+            paddingTop: compact ? "16px" : "max(calc(var(--safe-top, 0px) + 12px), 3dvh)",
+            paddingBottom: compact ? "16px" : "max(calc(var(--safe-bottom, 0px) + 16px), 24px)",
+          }}
+          onMouseDown={(e) => e.target === e.currentTarget && onClose()}
         >
-          <div className="font-display text-[16px] font-bold tracking-tight">{title}</div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-1.5 transition-colors hover:opacity-75 cursor-pointer"
-            style={{ color: "var(--mut)" }}
-            aria-label="Close"
-          >
-            <X size={16} />
-          </button>
-        </div>
-        <div className={cn("flex-1 overflow-y-auto overscroll-contain", compact ? "px-4 py-3" : "px-4 py-3 sm:px-5 sm:py-4")}>{children}</div>
-        {footer && (
-          <div
+          <motion.div
+            variants={modalVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             className={cn(
-              "flex items-center justify-end gap-2 border-t shrink-0",
-              compact ? "px-4 py-2.5" : "px-4 py-3 sm:px-5 sm:py-3.5"
+              "w-full rounded-3xl border flex flex-col overflow-hidden shadow-2xl",
+              compact ? "max-h-[85dvh] my-auto" : "max-h-[90dvh]"
             )}
             style={{
+              maxWidth: `min(${typeof targetWidth === "number" ? `${targetWidth}px` : targetWidth}, calc(100vw - 24px))`,
+              background: "var(--panel)",
               borderColor: "var(--line)",
-              background: "color-mix(in srgb, var(--panel2) 50%, var(--panel))",
+              boxShadow: "0 25px 60px -15px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--line)",
             }}
           >
-            {footer}
-          </div>
-        )}
-      </div>
-    </div>
+            <div
+              className={cn(
+                "flex items-center justify-between border-b shrink-0",
+                compact ? "px-4 py-3" : "px-5 py-4"
+              )}
+              style={{ borderColor: "var(--line)" }}
+            >
+              <div className="font-display text-[16px] font-bold tracking-tight">{title}</div>
+              <button
+                onClick={onClose}
+                className="rounded-lg p-1.5 transition-colors hover:opacity-75 cursor-pointer"
+                style={{ color: "var(--mut)" }}
+                aria-label="Close"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className={cn("flex-1 overflow-y-auto overscroll-contain", compact ? "px-4 py-3" : "px-4 py-3 sm:px-5 sm:py-4")}>{children}</div>
+            {footer && (
+              <div
+                className={cn(
+                  "flex items-center justify-end gap-2 border-t shrink-0",
+                  compact ? "px-4 py-2.5" : "px-4 py-3 sm:px-5 sm:py-3.5"
+                )}
+                style={{
+                  borderColor: "var(--line)",
+                  background: "color-mix(in srgb, var(--panel2) 50%, var(--panel))",
+                }}
+              >
+                {footer}
+              </div>
+            )}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -611,6 +617,7 @@ export function BarRow({
   color,
   right,
   sub,
+  onClick,
 }: {
   label: ReactNode;
   value: number;
@@ -618,10 +625,11 @@ export function BarRow({
   color: string;
   right?: ReactNode;
   sub?: ReactNode;
+  onClick?: () => void;
 }) {
   const pct = max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0;
-  return (
-    <div className="py-1.5">
+  const content = (
+    <>
       <div className="mb-1 flex items-baseline justify-between gap-3 text-[12.5px]">
         <span className="flex min-w-0 items-center gap-1.5 truncate font-bold">{label}</span>
         <span className="tnum shrink-0 font-semibold" style={{ color: "var(--mut)" }}>{right}</span>
@@ -645,6 +653,19 @@ export function BarRow({
         />
       </div>
       {sub && <div className="mt-0.5 text-[11px]" style={{ color: "var(--mut)" }}>{sub}</div>}
-    </div>
+    </>
   );
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="w-full rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-[var(--panel2)] cursor-pointer"
+        title="Click to inspect matching tasks"
+      >
+        {content}
+      </button>
+    );
+  }
+  return <div className="py-1.5">{content}</div>;
 }

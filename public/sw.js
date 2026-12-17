@@ -1,5 +1,5 @@
 // LifeLog Sovereign Service Worker (PWA Offline Engine)
-const CACHE_NAME = "lifelog-pwa-v1.1.5";
+const CACHE_NAME = "lifelog-pwa-v1.1.8";
 
 const PRECACHE_ASSETS = [
   "./",
@@ -45,8 +45,17 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(event.request.url);
 
-  // Do not intercept non-http(s) or cross-origin signaling/analytics/socket traffic
-  if (!url.protocol.startsWith("http")) return;
+  // Do not intercept non-http(s), cross-origin, or Vite dev/HMR module requests
+  if (!url.protocol.startsWith("http") || url.origin !== self.location.origin) return;
+  if (
+    url.pathname.startsWith("/src/") ||
+    url.pathname.startsWith("/node_modules/") ||
+    url.pathname.startsWith("/@") ||
+    url.searchParams.has("t") ||
+    url.searchParams.has("v")
+  ) {
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {

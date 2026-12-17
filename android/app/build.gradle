@@ -18,18 +18,22 @@ android {
     }
     signingConfigs {
         release {
-            storeFile file("lifelog-release.keystore")
-            storePassword "lifelog123"
-            keyAlias "lifelog"
-            keyPassword "lifelog123"
+            if (System.getenv("LIFELOG_KEYSTORE_PATH")) {
+                storeFile file(System.getenv("LIFELOG_KEYSTORE_PATH"))
+                storePassword System.getenv("LIFELOG_STORE_PASSWORD")
+                keyAlias System.getenv("LIFELOG_KEY_ALIAS")
+                keyPassword System.getenv("LIFELOG_KEY_PASSWORD")
+            }
         }
     }
     buildTypes {
         debug {
-            signingConfig signingConfigs.release
+            signingConfig signingConfigs.debug
         }
         release {
-            signingConfig signingConfigs.release
+            if (System.getenv("LIFELOG_KEYSTORE_PATH")) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

@@ -47,11 +47,14 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
       : "Desktop Workstation"
   );
 
-  // 6-digit PIN state
-  const [pin, setPin] = useState("");
+  // Zero-knowledge ECDH Room Code & SAS verification state
+  const [roomCode, setRoomCode] = useState("");
+  const [qrPayload, setQrPayload] = useState("");
   const [pinQrUrl, setPinQrUrl] = useState("");
-  const [pinInput, setPinInput] = useState("");
+  const [joinInput, setJoinInput] = useState("");
   const [pinStatus, setPinStatus] = useState<string | null>(null);
+  const [sasCode, setSasCode] = useState<string | null>(syncEngine.getSasCode());
+  const [sasApprovedLocal, setSasApprovedLocal] = useState<boolean>(syncEngine.isLocalSasApproved());
   const [isPinConnecting, setIsPinConnecting] = useState(false);
   const hostStopperRef = useRef<{ stop: () => void } | null>(null);
 
@@ -62,9 +65,11 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
 
   // Listen to live sync status changes
   useEffect(() => {
-    const unsub = syncEngine.onStatusChange((nextStatus, nextPeer) => {
+    const unsub = syncEngine.onStatusChange((nextStatus, nextPeer, nextSas) => {
       setStatus(nextStatus);
       if (nextPeer) setPeer(nextPeer);
+      if (nextSas !== undefined) setSasCode(nextSas);
+      setSasApprovedLocal(syncEngine.isLocalSasApproved());
       if (nextStatus === "connected") {
         setErrorMsg(null);
         setPinStatus(null);
@@ -82,9 +87,12 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
       setMasterRole("master");
       setMasterDeviceName("");
       setPeerSelectedRole(null);
-      setPin("");
+      setRoomCode("");
+      setQrPayload("");
       setPinQrUrl("");
       setPinStatus(null);
+      setSasCode(null);
+      setSasApprovedLocal(false);
       setIsPinConnecting(false);
       if (typeof localStorage !== "undefined") {
         localStorage.removeItem("lifelog.sync.masterEstablished");
@@ -97,9 +105,9 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
     return unsub;
   }, []);
 
-  // Cleanup active PIN hosting on unmount or dialog close (only if not connected)
+  // Cleanup active hosting on unmount or dialog close (only if not connected/verifying)
   useEffect(() => {
-    if (!open && syncEngine.getStatus() !== "connected") {
+    if (!open && syncEngine.getStatus() !== "connected" && syncEngine.getStatus() !== "verifying") {
       hostStopperRef.current?.stop();
       hostStopperRef.current = null;
       setIsPinConnecting(false);
@@ -124,32 +132,31 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
     }
   };
 
-  /* ------------------- 6-Digit PIN Pairing Handlers ------------------- */
+  /* ------------------- Zero-Knowledge ECDH Pairing Handlers ------------------- */
   const handleStartPinHost = async () => {
     try {
       setErrorMsg(null);
       setIsPinConnecting(true);
-      setPinStatus("Initializing hosting session...");
-      const generatedPin = String(Math.floor(100000 + Math.random() * 900000));
-      setPin(generatedPin);
-      
-      const qr = await generateQr(`lifelog-pin:${generatedPin}`);
-      setPinQrUrl(qr);
+      setPinStatus("Initializing ECDH P-256 session...");
       triggerHaptic("medium");
 
-      // Start hosting on relay
-      const session = await syncEngine.hostWithPin(
-        generatedPin,
+      const session = await syncEngine.hostSession(
         deviceName.trim() || "LifeLog Device",
         (msg) => setPinStatus(msg)
       );
       hostStopperRef.current = session;
+      setRoomCode(session.roomCode);
+      setQrPayload(session.qrPayload);
+
+      const qr = await generateQr(session.qrPayload);
+      setPinQrUrl(qr);
       setIsPinConnecting(false);
     } catch (err: any) {
       console.error(err);
       setErrorMsg(err.message || "Failed to start hosting session.");
       setIsPinConnecting(false);
-      setPin("");
+      setRoomCode("");
+      setQrPayload("");
       setPinQrUrl("");
       triggerHaptic("warning");
     }
@@ -160,36 +167,55 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
     hostStopperRef.current = null;
     setIsPinConnecting(false);
     setPinStatus(null);
-    setPin("");
+    setRoomCode("");
+    setQrPayload("");
     setPinQrUrl("");
+    setSasCode(null);
+    setSasApprovedLocal(false);
     syncEngine.disconnect(false).catch(() => {});
   };
 
-  const handleJoinPin = async () => {
-    const cleanPin = pinInput.trim().replace(/\s/g, "");
-    if (cleanPin.length !== 6) {
-      setErrorMsg("Please enter a valid 6-digit PIN code.");
+  const handleJoinSession = async () => {
+    const raw = joinInput.trim();
+    const cleaned = raw.startsWith("lifelog-v2:")
+      ? raw
+      : raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+    if (!raw.startsWith("lifelog-v2:") && cleaned.length !== 8) {
+      setErrorMsg("Enter the 8-character Room Code or paste a LifeLog QR payload.");
       return;
     }
     try {
       setErrorMsg(null);
       setIsPinConnecting(true);
-      setPinStatus("Locating host session...");
+      setPinStatus("Deriving ECDH P-256 session key...");
       triggerHaptic("medium");
 
-      await syncEngine.joinWithPin(
-        cleanPin,
+      const res = await syncEngine.joinSessionByCodeOrQr(
+        cleaned,
         deviceName.trim() || "LifeLog Device",
         (msg) => setPinStatus(msg)
       );
+      setSasCode(res.sasCode);
+      setSasApprovedLocal(res.qrPinned);
       setIsPinConnecting(false);
       setPinStatus(null);
     } catch (err: any) {
       console.error(err);
-      setErrorMsg(err.message || "Connection failed. Please verify the 6-digit PIN.");
+      setErrorMsg(err.message || "Connection failed. Please verify the Room Code.");
       setIsPinConnecting(false);
       setPinStatus(null);
       triggerHaptic("warning");
+    }
+  };
+
+  const handleApproveSas = async () => {
+    try {
+      setSasApprovedLocal(true);
+      await syncEngine.approveSas();
+      triggerHaptic("success");
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Failed to approve verification code.");
     }
   };
 
@@ -330,16 +356,19 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
     setMasterRole("master");
     setMasterDeviceName("");
     setPeerSelectedRole(null);
-    setPin("");
+    setRoomCode("");
+    setQrPayload("");
     setPinQrUrl("");
+    setSasCode(null);
+    setSasApprovedLocal(false);
     toast("Sync session disconnected.", "ok");
   };
 
-  const copyToClipboard = (text: string) => {
+  const copyToClipboard = (text: string, label = "Code") => {
     navigator.clipboard.writeText(text);
-    setCopied("pin");
+    setCopied(label);
     triggerHaptic("light");
-    toast("PIN copied!", "ok");
+    toast(`${label} copied!`, "ok");
     setTimeout(() => setCopied(null), 2500);
   };
 
@@ -617,12 +646,44 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
           </div>
         )}
 
-        {/* Reconnecting banner if connecting to saved session */}
+        {/* SAS Verification Gate (Required before any vault data moves on manual code pairing) */}
+        {status === "verifying" && sasCode && (
+          <div className="p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 space-y-3 text-center">
+            <div className="flex items-center justify-center gap-2 text-amber-400 font-bold text-xs uppercase tracking-wider">
+              <ShieldCheck size={16} />
+              <span>Verify Security Code on Both Devices</span>
+            </div>
+            <p className="text-[11.5px] text-[var(--mut)] leading-relaxed">
+              Confirm this 6-digit ECDH verification code matches <strong>{peer?.deviceName || "your peer device"}</strong>. No vault data is transmitted until both devices approve.
+            </p>
+            <div className="inline-flex items-center gap-2 font-mono text-3xl font-bold tracking-[0.2em] text-[var(--text)] bg-[var(--bg)] px-6 py-3 rounded-2xl border border-[var(--line)]">
+              <span>{sasCode.slice(0, 3)}</span>
+              <span className="text-[var(--mut)] opacity-40">·</span>
+              <span>{sasCode.slice(3, 6)}</span>
+            </div>
+            <div className="flex items-center justify-center gap-2 pt-1">
+              <Btn
+                variant="primary"
+                size="sm"
+                onClick={handleApproveSas}
+                disabled={sasApprovedLocal}
+              >
+                <CheckCircle2 size={14} />
+                <span>{sasApprovedLocal ? "Approved — Waiting for Peer..." : "Codes Match — Approve Sync"}</span>
+              </Btn>
+              <Btn variant="danger" size="sm" onClick={handleDisconnect}>
+                Abort
+              </Btn>
+            </div>
+          </div>
+        )}
+
+        {/* Reconnecting banner if connecting */}
         {!isConnectedOrSyncing && status === "connecting" && !isPinConnecting && (
           <div className="p-3 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 text-[var(--accent)]">
               <RefreshCw size={14} className="animate-spin shrink-0" />
-              <span>Searching for paired device across relays...</span>
+              <span>Establishing encrypted ECDH P-256 link...</span>
             </div>
             <Btn size="sm" variant="ghost" onClick={handleDisconnect} className="text-xs">
               Cancel
@@ -630,8 +691,8 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
           </div>
         )}
 
-        {/* 2. Pairing Configuration View (when not connected) */}
-        {!isConnectedOrSyncing && (
+        {/* 2. Pairing Configuration View (when not connected or verifying) */}
+        {!isConnectedOrSyncing && status !== "verifying" && (
           <div className="space-y-4">
             {/* Device Name input */}
             <div>
@@ -663,10 +724,10 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
 
             <div className="space-y-4 pt-1">
               {activeTab === "host" ? (
-                !pin ? (
+                !roomCode ? (
                   <div className="text-center py-5 space-y-3">
                     <p className="text-xs text-[var(--mut)] max-w-sm mx-auto">
-                      Generate a secure 6-digit PIN on this device. Device 2 enters the PIN to connect in seconds.
+                      Generate a zero-knowledge ECDH P-256 session. Keys are derived locally and never sent to any relay server.
                     </p>
                     <Btn
                       variant="primary"
@@ -676,11 +737,11 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
                     >
                       {isPinConnecting ? (
                         <>
-                          <RefreshCw size={14} className="animate-spin" /> Generating PIN...
+                          <RefreshCw size={14} className="animate-spin" /> Initializing ECDH...
                         </>
                       ) : (
                         <>
-                          <Radio size={14} /> Generate 6-Digit PIN
+                          <Radio size={14} /> Generate Room Code &amp; QR
                         </>
                       )}
                     </Btn>
@@ -688,21 +749,20 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
                 ) : (
                   <div className="p-4 rounded-2xl border border-[var(--line)] bg-[var(--panel2)] flex flex-col items-center text-center space-y-3">
                     <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-                      Enter this PIN on Device 2
+                      Scan QR or Enter 8-Char Room Code on Device 2
                     </span>
 
-                    {/* Big formatted PIN display */}
-                    <div className="flex items-center gap-2 font-mono text-3xl font-bold tracking-widest text-[var(--accent)] bg-[var(--bg)] px-6 py-3 rounded-2xl border border-[var(--line)] shadow-sm">
-                      <span>{pin.slice(0, 3)}</span>
-                      <span className="text-[var(--mut)] opacity-50">·</span>
-                      <span>{pin.slice(3, 6)}</span>
+                    <div className="flex items-center gap-2 font-mono text-2xl font-bold tracking-widest text-[var(--accent)] bg-[var(--bg)] px-6 py-3 rounded-2xl border border-[var(--line)] shadow-sm">
+                      <span>{roomCode.slice(0, 4)}</span>
+                      <span className="text-[var(--mut)] opacity-50">-</span>
+                      <span>{roomCode.slice(4, 8)}</span>
                     </div>
 
                     {pinQrUrl && (
                       <div className="p-2.5 rounded-xl bg-white shadow-md inline-block my-1">
                         <img
                           src={pinQrUrl}
-                          alt="Pairing PIN QR Code"
+                          alt="ECDH Pinned Pairing QR Code"
                           className="w-40 h-40 object-contain"
                         />
                       </div>
@@ -710,13 +770,18 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
 
                     <div className="flex items-center gap-2 text-xs text-[var(--mut)]">
                       <Radio size={14} className="animate-pulse text-[var(--accent)]" />
-                      <span>{pinStatus || "Waiting for Device 2 to enter PIN..."}</span>
+                      <span>{pinStatus || "Waiting for Device 2 to join..."}</span>
                     </div>
 
-                    <div className="flex items-center gap-2 pt-2">
-                      <Btn variant="soft" size="sm" onClick={() => copyToClipboard(pin)}>
-                        {copied === "pin" ? <Check size={13} /> : <Copy size={13} />} Copy PIN
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                      <Btn variant="soft" size="sm" onClick={() => copyToClipboard(roomCode, "Room Code")}>
+                        {copied === "Room Code" ? <Check size={13} /> : <Copy size={13} />} Copy Code
                       </Btn>
+                      {qrPayload && (
+                        <Btn variant="soft" size="sm" onClick={() => copyToClipboard(qrPayload, "QR Link")}>
+                          {copied === "QR Link" ? <Check size={13} /> : <Copy size={13} />} Copy Pinned Token
+                        </Btn>
+                      )}
                       <Btn variant="danger" size="sm" onClick={handleStopPinHost}>
                         Cancel
                       </Btn>
@@ -726,19 +791,16 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
               ) : (
                 <div className="p-4 rounded-2xl border border-[var(--line)] bg-[var(--panel2)] flex flex-col items-center text-center space-y-3">
                   <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-                    Enter the 6-Digit PIN from Device 1
+                    Enter 8-Char Room Code or Pinned Token
                   </span>
 
                   <input
                     type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={6}
-                    value={pinInput}
-                    onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ""))}
-                    onKeyDown={(e) => e.key === "Enter" && handleJoinPin()}
-                    placeholder="• • • • • •"
-                    className="inp text-center font-mono text-3xl tracking-[0.25em] font-bold h-14 w-64 max-w-full"
+                    value={joinInput}
+                    onChange={(e) => setJoinInput(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleJoinSession()}
+                    placeholder="XXXX-XXXX or lifelog-v2:..."
+                    className="inp text-center font-mono text-lg tracking-wider font-bold h-12 w-72 max-w-full"
                   />
 
                   {pinStatus && (
@@ -750,9 +812,9 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
 
                   <Btn
                     variant="primary"
-                    onClick={handleJoinPin}
-                    disabled={pinInput.trim().length !== 6 || isPinConnecting}
-                    className="w-48 justify-center"
+                    onClick={handleJoinSession}
+                    disabled={!joinInput.trim() || isPinConnecting}
+                    className="w-52 justify-center"
                   >
                     {isPinConnecting ? (
                       <>
@@ -760,7 +822,7 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
                       </>
                     ) : (
                       <>
-                        <ArrowRight size={14} /> Connect Now
+                        <ArrowRight size={14} /> Connect Securely
                       </>
                     )}
                   </Btn>
@@ -777,7 +839,7 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
             <span>P2P Relay Infrastructure & Community Support</span>
           </div>
           <p className="text-[10.5px] text-[var(--mut)] leading-relaxed">
-            LifeLog uses direct peer-to-peer WebRTC via Google STUN first, with automatic encrypted multi-relay failover across independent nodes. Please consider supporting server infrastructure via <a href="https://buymeacoffee.com/krish1411" target="_blank" rel="noopener noreferrer" className="text-amber-400 font-semibold underline">Buy Me a Coffee</a> to keep zero-cloud signaling free forever. If server costs outpace community donations, automated P2P cloud signaling may become a Pro tier feature, while manual file backups remain forever free.
+            LifeLog uses direct peer-to-peer WebRTC via Google STUN first, with automatic encrypted multi-relay failover across independent nodes. Please consider supporting server infrastructure via <a href="https://buymeacoffee.com/Krrish1411" target="_blank" rel="noopener noreferrer" className="text-amber-400 font-semibold underline">Buy Me a Coffee</a> to keep zero-cloud signaling free forever. If server costs outpace community donations, automated P2P cloud signaling may become a Pro tier feature, while manual file backups remain forever free.
           </p>
         </div>
       </div>

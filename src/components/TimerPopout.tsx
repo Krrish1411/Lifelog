@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { Coffee, Pause, Play, Square, Target, Timer, Plus, ExternalLink, Sparkles, Flame, Clock, Check } from "lucide-react";
 import { useApp } from "../store";
+import { useTimerTick } from "../context/TimerTickContext";
 import type { Session } from "../types";
 import { LIFE_LOG_PROJECT_ID } from "../types";
 import { fmtHMS, sessionSeconds } from "../utils/core";
@@ -11,7 +12,7 @@ import { Btn, cn } from "./ui";
 
 export function TimerPopout() {
   const { state, set, toast } = useApp();
-  const [, force] = useState(0);
+  const timerTick = useTimerTick();
   const finishedRef = useRef<string | null>(null);
   const [completedOffer, setCompletedOffer] = useState<{ mode: string; plannedMin?: number | null; title?: string; sessionId?: string } | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -21,16 +22,12 @@ export function TimerPopout() {
 
   const running = state.sessions.find((s) => s.status === "running");
 
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => force((x) => x + 1), 1000);
-    return () => clearInterval(t);
-  }, [running]);
   const openPause =
     running &&
     running.pauses.length > 0 &&
     running.pauses[running.pauses.length - 1].resumeAt === null;
 
+  void timerTick;
   const elapsedSec = running ? sessionSeconds(running) : 0;
   const remainingSec =
     running && running.plannedMin ? Math.max(0, running.plannedMin * 60 - elapsedSec) : null;

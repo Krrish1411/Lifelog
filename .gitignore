@@ -19,7 +19,8 @@ android/.idea/
 
 # Environment & Logs
 .env
-.env.local
+.env.*
+*.keystore
 *.log
 
 # Sub-workspaces

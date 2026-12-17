@@ -409,7 +409,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
 
       {/* Top Header Navigation Bar (Mobile Native Optimized) */}
       <header
-        className="sticky top-0 z-50 w-full border-b border-[var(--line)] bg-[var(--panel)]/95 backdrop-blur-xl select-none transition-colors shadow-xs"
+        className="sticky top-0 z-50 w-full border-b border-[var(--line)] bg-[var(--panel)]/95 backdrop-blur-md select-none transition-colors shadow-xs"
         style={{ paddingTop: "var(--safe-top, 0px)" }}
       >
         <div className="w-full flex items-center justify-between px-3 sm:px-8 md:px-12 py-2.5 sm:py-3 gap-2">
@@ -1562,7 +1562,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
               <p>
                 Direct device pairing relies on encrypted WebRTC signaling relays. Operating these high-availability STUN/TURN servers incurs continuous monthly hosting costs. We gratefully accept community donations via{" "}
                 <a
-                  href="https://buymeacoffee.com/krish1411"
+                  href="https://buymeacoffee.com/Krrish1411"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-amber-400 font-bold underline hover:text-amber-300 transition-colors"

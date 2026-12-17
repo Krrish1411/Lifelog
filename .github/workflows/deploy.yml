@@ -1,20 +1,22 @@
-name: Build & Deploy Web App to Lifelog-Releases
+name: Deploy Web App to GitHub Pages
 
 on:
   push:
-    tags: [ "v*" ]
+    branches: [ "main" ]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
-  group: "web-deploy"
-  cancel-in-progress: true
+  group: "pages"
+  cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
-    name: Build Hardened Web & Sync
+  build:
+    name: Build Web App
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Source Code
@@ -24,25 +26,32 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: 'npm'
 
       - name: Install Dependencies
-        run: npm ci
+        run: npm install
 
-      - name: Build Hardened Web Production Assets
+      - name: Build Production Assets
         run: |
           npm run build
           touch dist/.nojekyll
           cp dist/index.html dist/404.html
 
-      - name: Deploy to Public Lifelog-Releases (gh-pages)
-        env:
-          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-        if: env.RELEASES_TOKEN != ''
-        uses: peaceiris/actions-gh-pages@v4
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
         with:
-          personal_token: ${{ secrets.RELEASES_TOKEN }}
-          external_repository: Krrish1411/Lifelog-Releases
-          publish_branch: gh-pages
-          publish_dir: ./dist
-          force_orphan: false
+          path: ./dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

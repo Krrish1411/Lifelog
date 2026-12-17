@@ -1,5 +1,13 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/inter/700.css";
+import "@fontsource/jetbrains-mono/400.css";
+import "@fontsource/jetbrains-mono/500.css";
+import "@fontsource/jetbrains-mono/600.css";
+import "@fontsource/jetbrains-mono/700.css";
 import "./index.css";
 import App from "./App.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
@@ -32,7 +40,7 @@ if (typeof window !== "undefined") {
     navigator.userAgent.includes("wv") ||
     navigator.userAgent.includes("LifeLogNativeMobile");
 
-  if (isNative) {
+  if (isNative || import.meta.env.DEV) {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.getRegistrations().then((registrations) => {
         for (const registration of registrations) {
@@ -47,8 +55,8 @@ if (typeof window !== "undefined") {
         }
       }).catch(() => {});
     }
-  } else if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
-    // Register PWA Service Worker for offline capability on web only
+  } else if (import.meta.env.PROD && "serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
+    // Register PWA Service Worker for offline capability in production web builds only
     window.addEventListener("load", () => {
       const swPath = "./sw.js";
       let refreshing = false;

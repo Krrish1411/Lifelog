@@ -180,7 +180,8 @@ function createMainWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
+      webSecurity: true,
       backgroundThrottling: true,
       spellcheck: false,
       devTools: isDev,
@@ -217,17 +218,20 @@ function createMainWindow() {
     }
   }, 1200);
 
-  // Open external web links in default system browser
+  // Open only trusted external URLs in default system browser; deny all new windows
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.includes('#timer-popout')) {
       createTimerPopoutWindow();
       return { action: 'deny' };
     }
-    if (url.startsWith('http:') || url.startsWith('https:') || url.startsWith('mailto:')) {
+    const lower = url.toLowerCase();
+    if (
+      lower.startsWith('https://github.com/krrish1411/') ||
+      lower.startsWith('https://buymeacoffee.com/krrish1411')
+    ) {
       shell.openExternal(url);
-      return { action: 'deny' };
     }
-    return { action: 'allow' };
+    return { action: 'deny' };
   });
 
   if (isDev && process.env.VITE_DEV_SERVER_URL) {
@@ -280,7 +284,8 @@ function createTimerPopoutWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
+      webSecurity: true,
       backgroundThrottling: true,
       spellcheck: false,
       devTools: isDev,
@@ -302,6 +307,17 @@ function createTimerPopoutWindow() {
       e.preventDefault();
     });
   }
+
+  popoutWindow.webContents.setWindowOpenHandler(({ url }) => {
+    const lower = url.toLowerCase();
+    if (
+      lower.startsWith('https://github.com/krrish1411/') ||
+      lower.startsWith('https://buymeacoffee.com/krrish1411')
+    ) {
+      shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
 
   if (isDev && process.env.VITE_DEV_SERVER_URL) {
     popoutWindow.loadURL(`${process.env.VITE_DEV_SERVER_URL}#timer-popout`);
@@ -498,25 +514,6 @@ ipcMain.handle('lifelog:db-batch-save', async (_event, { table, rows }) => {
   }
 });
 
-ipcMain.handle('lifelog:db-exec', async (_event, sql) => {
-  try {
-    dbManager.execSql(sql);
-    return { success: true };
-  } catch (err) {
-    console.error('Database exec error:', err);
-    return { success: false, error: String(err) };
-  }
-});
-
-ipcMain.handle('lifelog:db-query', async (_event, { sql, params }) => {
-  try {
-    return dbManager.queryAll(sql, params);
-  } catch (err) {
-    console.error('Database query error:', err);
-    return [];
-  }
-});
-
 ipcMain.handle('lifelog:db-reconcile', async (_event, { table, activeIds, idCol }) => {
   try {
     dbManager.reconcileTable(table, activeIds, idCol);
@@ -541,53 +538,43 @@ ipcMain.handle('lifelog:db-wipe-all', async () => {
   }
 });
 
-
-// 9. Export portable encrypted backup (.lifelog or .sqlite3)
-ipcMain.handle('lifelog:db-export-backup', async (_event, customPath) => {
+// 9. Export portable encrypted backup (.lifelog or .sqlite3) via native save dialog only
+ipcMain.handle('lifelog:db-export-backup', async () => {
   try {
-    let targetPath = customPath;
-    if (!targetPath) {
-      const now = new Date().toISOString().slice(0, 10);
-      const res = await dialog.showSaveDialog(mainWindow, {
-        title: 'Export LifeLog Vault Backup',
-        defaultPath: `lifelog_backup_${now}.lifelog`,
-        filters: [
-          { name: 'LifeLog Backup (*.lifelog)', extensions: ['lifelog'] },
-          { name: 'SQLite Database (*.sqlite3, *.db)', extensions: ['sqlite3', 'db'] },
-          { name: 'All Files', extensions: ['*'] }
-        ]
-      });
-      if (res.canceled || !res.filePath) {
-        return { canceled: true };
-      }
-      targetPath = res.filePath;
+    const d = new Date();
+    const now = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const res = await dialog.showSaveDialog(mainWindow, {
+      title: 'Export LifeLog Vault Backup',
+      defaultPath: `lifelog_backup_${now}.lifelog`,
+      filters: [
+        { name: 'LifeLog Backup (*.lifelog)', extensions: ['lifelog'] },
+        { name: 'SQLite Database (*.sqlite3, *.db)', extensions: ['sqlite3', 'db'] },
+      ]
+    });
+    if (res.canceled || !res.filePath) {
+      return { canceled: true };
     }
-    return dbManager.exportBackup(targetPath);
+    return dbManager.exportBackup(res.filePath);
   } catch (err) {
     console.error('Database exportBackup error:', err);
     return { success: false, error: String(err) };
   }
 });
 
-// 10. Import portable encrypted backup (.lifelog or .sqlite3)
-ipcMain.handle('lifelog:db-import-backup', async (_event, customPath) => {
+// 10. Import portable encrypted backup (.lifelog or .sqlite3) via native open dialog only
+ipcMain.handle('lifelog:db-import-backup', async () => {
   try {
-    let sourcePath = customPath;
-    if (!sourcePath) {
-      const res = await dialog.showOpenDialog(mainWindow, {
-        title: 'Import LifeLog Vault Backup',
-        filters: [
-          { name: 'LifeLog Backup (*.lifelog, *.sqlite3, *.db)', extensions: ['lifelog', 'sqlite3', 'db'] },
-          { name: 'All Files', extensions: ['*'] }
-        ],
-        properties: ['openFile']
-      });
-      if (res.canceled || !res.filePaths || res.filePaths.length === 0) {
-        return { canceled: true };
-      }
-      sourcePath = res.filePaths[0];
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: 'Import LifeLog Vault Backup',
+      filters: [
+        { name: 'LifeLog Backup (*.lifelog, *.sqlite3, *.db)', extensions: ['lifelog', 'sqlite3', 'db'] },
+      ],
+      properties: ['openFile']
+    });
+    if (res.canceled || !res.filePaths || res.filePaths.length === 0) {
+      return { canceled: true };
     }
-    return dbManager.importBackup(sourcePath);
+    return dbManager.importBackup(res.filePaths[0]);
   } catch (err) {
     console.error('Database importBackup error:', err);
     return { success: false, error: String(err) };

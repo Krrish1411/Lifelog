@@ -3,7 +3,9 @@ import { ArrowUpRight, CheckCircle2, Flame, History, Lock, PenLine, Save, Sparkl
 import type { Note } from "../types";
 import { LIFE_LOG_PROJECT_ID } from "../types";
 import { useApp } from "../store";
-import { decryptText, encryptText, getDeviceKey } from "../utils/crypto";
+import { useMinuteTick } from "../context/TimerTickContext";
+import { decryptText, encryptText } from "../utils/crypto";
+import { getActiveVaultKey } from "../security/masterKey";
 import {
   addDaysIso, fmtDateLong, fmtDayShort, fmtDur, fmtNoteName, isoDate, listDates,
   parseIso, sessionMinutes, streakStats, todayIso, trackedByDay, uid, weekStartIso,
@@ -13,11 +15,44 @@ import { Btn, Modal, Seg, TextArea, cn } from "../components/ui";
 type Period = "this-week" | "last-week" | "this-month" | "last-month";
 
 export function ReviewView() {
-  const { state, set, setView, toast, liveTick } = useApp();
+  const { state, set, setView, toast } = useApp();
+  const minuteTick = useMinuteTick();
   const today = todayIso();
+  const tomorrow = useMemo(() => addDaysIso(today, 1), [today]);
   const [period, setPeriod] = useState<Period>("this-week");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [historyOpen, setHistoryOpen] = useState<{ title: string; text: string | null } | null>(null);
+
+  const carryOverTasks = useMemo(
+    () =>
+      state.tasks.filter(
+        (t) =>
+          !t.done &&
+          t.projectId !== LIFE_LOG_PROJECT_ID &&
+          ((t.due && t.due <= today) ||
+            t.timeBlocks?.some((b) => !b.done && b.date && b.date <= today))
+      ),
+    [state.tasks, today]
+  );
+
+  const carryOverToTomorrow = () => {
+    if (carryOverTasks.length === 0) return;
+    const ids = new Set(carryOverTasks.map((t) => t.id));
+    set((s) => ({
+      ...s,
+      tasks: s.tasks.map((t) => {
+        if (!ids.has(t.id)) return t;
+        return {
+          ...t,
+          due: t.due && t.due <= today ? tomorrow : t.due,
+          timeBlocks: t.timeBlocks?.map((b) =>
+            !b.done && b.date && b.date <= today ? { ...b, date: tomorrow } : b
+          ),
+        };
+      }),
+    }));
+    toast(`Carried over ${carryOverTasks.length} unfinished task${carryOverTasks.length === 1 ? "" : "s"} to tomorrow (${fmtDayShort(tomorrow)})`, "ok");
+  };
 
   const reviewNotes = useMemo(
     () => state.notes.filter((n) => n.folderId === "f-reviews" || n.title.startsWith("Review ·")).sort((a, b) => b.updatedAt - a.updatedAt),
@@ -25,7 +60,7 @@ export function ReviewView() {
   );
   const openHistory = (n: Note) => {
     setHistoryOpen({ title: n.title, text: null });
-    getDeviceKey().then((k) => decryptText(k, n.blob)).then((text) =>
+    getActiveVaultKey().then((k) => decryptText(k, n.blob)).then((text) =>
       setHistoryOpen((h) => (h && h.title === n.title ? { ...h, text } : h)),
     );
   };
@@ -82,7 +117,7 @@ export function ReviewView() {
     const habits = state.habits.map((h) => ({ h, st: streakStats(h.completions) })).sort((a, b) => b.st.current - a.st.current);
 
     return { total, sessions, withWork, bestDay, bestMin: Math.max(0, bestMin), done, top, avgEnergy, trend, habits };
-  }, [state, days, range, liveTick]);
+  }, [state, days, range, minuteTick]);
 
   const QUESTIONS = [
     { k: "wins", q: "What went well?", hint: "Wins, flow moments, things to repeat" },
@@ -104,7 +139,7 @@ export function ReviewView() {
       `— Reflections —`,
       ...QUESTIONS.flatMap((qq) => [`• ${qq.q}`, answers[qq.k]?.trim() ? `  ${answers[qq.k].trim()}` : `  (skipped)`, ``]),
     ];
-    const key = await getDeviceKey();
+    const key = await getActiveVaultKey();
     const folderId = state.folders.find((f) => f.name === "Reviews")?.id ?? null;
     const noteId = uid();
     set((s) => {
@@ -161,6 +196,25 @@ export function ReviewView() {
           tone={stats.trend < -0.2 ? "warn" : undefined}
         />
       </div>
+
+      {carryOverTasks.length > 0 && (
+        <div
+          className="card engine-panel flex flex-wrap items-center justify-between gap-3 p-3.5"
+          style={{ borderColor: "color-mix(in srgb, var(--accent) 40%, var(--line))", background: "var(--accent-soft)" }}
+        >
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-bold">
+              {carryOverTasks.length} unfinished task{carryOverTasks.length === 1 ? "" : "s"} scheduled for today or earlier
+            </div>
+            <div className="text-[11px] font-semibold" style={{ color: "var(--mut)" }}>
+              Move pending due dates and unfinished calendar blocks cleanly to tomorrow ({fmtDayShort(tomorrow)}).
+            </div>
+          </div>
+          <Btn variant="primary" size="sm" onClick={carryOverToTomorrow}>
+            <ArrowUpRight size={13} /> Carry Over to Tomorrow
+          </Btn>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr] w-full min-w-0">
         {/* top projects + habits */}

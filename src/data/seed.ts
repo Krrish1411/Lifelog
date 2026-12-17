@@ -1,6 +1,7 @@
 import type { Habit, Note, Project, Session, State, Task } from "../types";
 import { DEFAULT_SETTINGS, STATE_VERSION } from "../types";
-import { getDeviceKey, encryptText } from "../utils/crypto";
+import { encryptText } from "../utils/crypto";
+import { getActiveVaultKey } from "../security/masterKey";
 import { fmtNoteName, todayIso, uid } from "../utils/core";
 
 function mkTask(p: Partial<Task> & { projectId: string; title: string }): Task {
@@ -27,7 +28,7 @@ function mkTask(p: Partial<Task> & { projectId: string; title: string }): Task {
 }
 
 export async function buildSeedState(): Promise<State> {
-  const key = await getDeviceKey();
+  const key = await getActiveVaultKey();
   const today = todayIso();
   const now = Date.now();
   const day = 86400000;

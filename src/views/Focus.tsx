@@ -18,6 +18,7 @@ import {
 import type { Session, TimerMode, TaskTimeBlock } from "../types";
 import { LIFE_LOG_PROJECT_ID } from "../types";
 import { useApp } from "../store";
+import { useTimerTick } from "../context/TimerTickContext";
 import { fmtClock, fmtDur, isoDate, sessionMinutes, todayIso, uid, isSleepTask } from "../utils/core";
 import {
   playTimerFinishSound,
@@ -72,17 +73,19 @@ const STRETCH_STEPS = [
 
 export function FocusView() {
   const app = useApp();
-  const { state, set, toast, focusTaskId, clearFocusRequest } = app;
+  const { state, set, toast, focusTaskId, focusSubtaskId, clearFocusRequest } = app;
   const settings = state.settings;
   const [selTaskId, setSelTaskId] = useState<string | null>(null);
   const [selSubtaskId, setSelSubtaskId] = useState<string | null>(null);
   const [selBlockId, setSelBlockId] = useState<string | null>(null);
   const [mode, setMode] = useState<TimerMode | null>(null);
+  const timerTick = useTimerTick();
   const [stage, setStage] = useState(false); // full-screen counter
-  const [now, setNow] = useState(Date.now());
   const [query, setQuery] = useState("");
   const [cdMin, setCdMin] = useState(String(settings.countdownMin));
   const [breakOffer, setBreakOffer] = useState(false);
+  const [reflectionSessionId, setReflectionSessionId] = useState<string | null>(null);
+  const [reflectionDraft, setReflectionDraft] = useState("");
   const [showStretchRoutine, setShowStretchRoutine] = useState(false);
   const [stretchStep, setStretchStep] = useState(0);
 
@@ -98,17 +101,18 @@ export function FocusView() {
     return !!lp && lp.resumeAt === null;
   }, [live]);
 
-  // Arriving from elsewhere: pre-select task, never auto-start
+  // Arriving from elsewhere: pre-select task & subtask, never auto-start
   useEffect(() => {
     if (focusTaskId) {
       setSelTaskId(focusTaskId);
-      setSelSubtaskId(null);
+      setSelSubtaskId(focusSubtaskId ?? null);
       setSelBlockId(null);
       setMode(null);
       setBreakOffer(false);
+      setReflectionSessionId(null);
       clearFocusRequest();
     }
-  }, [focusTaskId, clearFocusRequest]);
+  }, [focusTaskId, focusSubtaskId, clearFocusRequest]);
 
   // Pre-select live session task
   useEffect(() => {
@@ -129,11 +133,8 @@ export function FocusView() {
     prevLiveIdRef.current = live ? live.id : null;
   }, [live?.id]);
 
-  useEffect(() => {
-    if (!live) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [live?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  void timerTick;
+  const now = Date.now();
 
   const elapsedMs = live ? elapsedMsOf(live, now) : 0;
   const plannedMs = live?.plannedMin ? live.plannedMin * 60000 : null;
@@ -206,11 +207,17 @@ export function FocusView() {
           } complete — ${fmtDur(mins)} logged`,
           "ok"
         );
+        setReflectionSessionId(live.id);
+        setReflectionDraft("");
         setBreakOffer(true);
       }
     } else {
       playTimerStopSound();
       toast(`Stopped — ${fmtDur(Math.max(1, mins))} saved to the log`, "warn");
+      if (live.mode !== "break") {
+        setReflectionSessionId(live.id);
+        setReflectionDraft("");
+      }
       setBreakOffer(true);
     }
     finishing.current = false;
@@ -329,6 +336,7 @@ export function FocusView() {
             id,
             taskId: isBreak ? null : selTaskId,
             subtaskId: isBreak ? null : selSubtaskId,
+            timeBlockId: isBreak ? null : selBlockId ?? null,
             mode: m,
             startedAt: ts,
             endedAt: null,
@@ -342,7 +350,8 @@ export function FocusView() {
     });
 
     setBreakOffer(false);
-    setNow(ts);
+    setReflectionSessionId(null);
+    setReflectionDraft("");
     setStage(true);
     triggerHaptic("medium");
     unlockAudioContext();
@@ -378,7 +387,6 @@ export function FocusView() {
         x.id === live.id ? { ...x, pauses: [...x.pauses, { at: ts, resumeAt: null }], updatedAt: ts } : x
       ),
     }));
-    setNow(ts);
   };
 
   const resume = () => {
@@ -411,7 +419,6 @@ export function FocusView() {
           : x
       ),
     }));
-    setNow(ts);
   };
 
   const extend = (min: number) => {
@@ -436,6 +443,69 @@ export function FocusView() {
     }
     toast(`+${min} min added`, "ok");
   };
+
+  const toggleActiveSubtask = (taskId: string, subtaskId: string) => {
+    const ts = Date.now();
+    triggerHaptic("light");
+    set((s) => ({
+      ...s,
+      tasks: s.tasks.map((t) =>
+        t.id === taskId
+          ? {
+              ...t,
+              subtasks: t.subtasks.map((st) =>
+                st.id === subtaskId
+                  ? { ...st, done: !st.done, doneAt: !st.done ? ts : null }
+                  : st
+              ),
+            }
+          : t
+      ),
+    }));
+  };
+
+  const saveReflection = () => {
+    if (!reflectionSessionId) return;
+    const note = reflectionDraft.trim();
+    if (note) {
+      set((s) => ({
+        ...s,
+        sessions: s.sessions.map((x) =>
+          x.id === reflectionSessionId ? { ...x, note, updatedAt: Date.now() } : x
+        ),
+      }));
+      toast("Session reflection saved", "ok");
+    }
+    setReflectionSessionId(null);
+    setReflectionDraft("");
+  };
+
+  // Focus-specific keyboard shortcuts: Space = Pause/Resume, Shift+S = Stop/Finish
+  useEffect(() => {
+    if (!live) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.code === "Space" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        if (paused) resume();
+        else pause();
+      } else if (e.shiftKey && e.key.toLowerCase() === "s" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        finalize(isOvertime ? "done" : "stopped");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const tasks = useMemo(
     () =>
@@ -617,6 +687,46 @@ export function FocusView() {
             </div>
           </div>
 
+          {/* Live Subtask Checklist inside Stage */}
+          {task && task.subtasks.length > 0 && (
+            <div
+              className="w-full max-w-[460px] rounded-2xl border p-3"
+              style={{ borderColor: "var(--line)", background: "var(--panel)" }}
+            >
+              <div className="mb-1.5 flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider" style={{ color: "var(--mut)" }}>
+                <span>Steps ({task.subtasks.filter((st) => st.done).length}/{task.subtasks.length})</span>
+                <span>Space: Pause/Resume · Shift+S: Finish</span>
+              </div>
+              <div className="flex max-h-32 flex-col gap-1 overflow-y-auto">
+                {task.subtasks.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => toggleActiveSubtask(task.id, st.id)}
+                    className="flex items-center gap-2 rounded-lg px-2 py-1 text-left text-[12px] font-semibold transition-colors hover:bg-[var(--panel2)] cursor-pointer"
+                  >
+                    <span
+                      className="flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px]"
+                      style={
+                        st.done
+                          ? { background: "var(--ok)", borderColor: "var(--ok)", color: "#fff" }
+                          : { borderColor: live.subtaskId === st.id ? "var(--accent)" : "var(--line)" }
+                      }
+                    >
+                      {st.done ? "✓" : ""}
+                    </span>
+                    <span className={cn("min-w-0 flex-1 truncate", st.done && "line-through opacity-60")}>
+                      {st.title}
+                    </span>
+                    {live.subtaskId === st.id && (
+                      <span className="chip !py-0 !text-[9px] text-[var(--accent)]">focusing</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* controls */}
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Btn
@@ -697,7 +807,7 @@ export function FocusView() {
 
   /* ================= normal focus view ================= */
   return (
-    <div className="flex flex-col gap-4 w-full min-h-full pb-16 lg:pb-0 lg:h-[calc(100vh-140px)] touch-pan-y" style={{ touchAction: "pan-y" }}>
+    <div className="flex flex-col gap-4 w-full min-h-full pb-16 lg:pb-0 lg:h-[calc(100dvh-140px)] touch-pan-y" style={{ touchAction: "pan-y" }}>
       <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div>
           <h1 className="font-display text-[24px] font-bold tracking-tight">Focus</h1>
@@ -728,7 +838,38 @@ export function FocusView() {
         </div>
       </div>
 
-      {/* Break Offer & Stretch Routine */}
+      {/* Post-session Reflection + Break Offer & Stretch Routine */}
+      {reflectionSessionId && !live && (
+        <div
+          className="pop flex flex-col gap-2 rounded-2xl border p-4 shadow-sm"
+          style={{ borderColor: "var(--ok)", background: "color-mix(in srgb, var(--ok) 10%, var(--panel))" }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-bold flex items-center gap-1.5">
+              <Sparkles size={15} style={{ color: "var(--ok)" }} /> What did you accomplish in this session?
+            </span>
+            <Btn variant="ghost" size="sm" onClick={() => setReflectionSessionId(null)}>
+              Skip
+            </Btn>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              className="inp flex-1 min-w-[200px] text-[13px]"
+              value={reflectionDraft}
+              onChange={(e) => setReflectionDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") saveReflection();
+              }}
+              placeholder="1-line note on progress, blockers, or key takeaway..."
+            />
+            <Btn variant="primary" size="sm" onClick={saveReflection}>
+              <Check size={13} /> Save Note
+            </Btn>
+          </div>
+        </div>
+      )}
+
       {breakOffer && !live && (
         <div
           className="pop flex flex-col gap-3 rounded-2xl border p-4 shadow-sm"
@@ -1069,12 +1210,49 @@ export function FocusView() {
               </>
             )}
           </div>
+          {live && (() => {
+            const activeTask = state.tasks.find((t) => t.id === live.taskId);
+            if (!activeTask || activeTask.subtasks.length === 0) return null;
+            return (
+              <div
+                className="mt-4 w-full max-w-[380px] rounded-2xl border p-3 text-left"
+                style={{ borderColor: "var(--line)", background: "var(--bg)" }}
+              >
+                <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--mut)" }}>
+                  Steps ({activeTask.subtasks.filter((st) => st.done).length}/{activeTask.subtasks.length})
+                </div>
+                <div className="flex max-h-28 flex-col gap-1 overflow-y-auto">
+                  {activeTask.subtasks.map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => toggleActiveSubtask(activeTask.id, st.id)}
+                      className="flex items-center gap-2 rounded-lg px-2 py-1 text-left text-[12px] font-semibold hover:bg-[var(--panel2)] cursor-pointer"
+                    >
+                      <span
+                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px]"
+                        style={
+                          st.done
+                            ? { background: "var(--ok)", borderColor: "var(--ok)", color: "#fff" }
+                            : { borderColor: live.subtaskId === st.id ? "var(--accent)" : "var(--line)" }
+                        }
+                      >
+                        {st.done ? "✓" : ""}
+                      </span>
+                      <span className={cn("min-w-0 flex-1 truncate", st.done && "line-through opacity-60")}>
+                        {st.title}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
           <p
             className="mt-3 max-w-[420px] text-center text-[11.5px] font-semibold"
             style={{ color: "var(--mut)" }}
           >
-            Nothing auto-starts. When you start, the counter takes over the screen — the Back button
-            returns you to the app while the timer keeps running.
+            Nothing auto-starts. Space pauses/resumes; Shift+S finishes while active.
           </p>
         </div>
 

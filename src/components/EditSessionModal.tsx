@@ -22,6 +22,7 @@ export function EditSessionModal({
   onClose,
 }: EditSessionModalProps) {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(session.taskId);
+  const [note, setNote] = useState<string>(session.note ?? "");
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Time handling
@@ -87,6 +88,7 @@ export function EditSessionModal({
       taskId: selectedTaskId,
       startedAt: newStartedAt,
       endedAt: newEndedAt,
+      note: note.trim() || undefined,
       updatedAt: Date.now(),
     });
     onClose();
@@ -192,6 +194,20 @@ export function EditSessionModal({
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Reflection Note */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--mut)]">
+            Reflection Note
+          </label>
+          <input
+            type="text"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="What did you accomplish or unblock in this session?"
+            className="w-full rounded-xl border p-2.5 text-xs font-medium bg-[var(--panel2)] border-[var(--line)] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+          />
         </div>
 
         {/* Footer actions */}

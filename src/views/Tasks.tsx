@@ -51,6 +51,9 @@ import {
   checkTimeClash,
   isSleepTask,
 } from "../utils/core";
+import { motion } from "framer-motion";
+import { parseNaturalLanguageTask } from "../utils/nlp";
+import { QuickBlockSchedulerModal } from "../components/QuickBlockSchedulerModal";
 import { playHabitChime, playTimerToggleSound } from "../utils/audio";
 import {
   Btn,
@@ -103,7 +106,21 @@ export function TasksView({
   setProjModalOpen?: (v: boolean) => void;
 } = {}) {
   const app = useApp();
-  const { state, set, toast, confirm, openTaskDialog, requestFocus, toggleDone } = app;
+  const {
+    state,
+    set,
+    toast,
+    confirm,
+    openTaskDialog,
+    requestFocus,
+    toggleDone,
+    pendingProjectFilterId,
+    setPendingProjectFilterId,
+    pendingTagFilter,
+    setPendingTagFilter,
+    setView,
+    setPendingNoteId,
+  } = app;
   const today = todayIso();
   const [internalSel, setInternalSel] = useState<SmartView | { project: string } | { tag: string } | { priority: Priority }>("today");
   const sel = filter ?? internalSel;
@@ -111,6 +128,17 @@ export function TasksView({
     setInternalSel(newSel);
     onFilterChange?.(newSel);
   };
+
+  useEffect(() => {
+    if (pendingProjectFilterId) {
+      setSel({ project: pendingProjectFilterId });
+      setPendingProjectFilterId(null);
+    } else if (pendingTagFilter) {
+      setSel({ tag: pendingTagFilter });
+      setPendingTagFilter(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingProjectFilterId, pendingTagFilter]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -126,11 +154,68 @@ export function TasksView({
   }, [projModalOpen, setProjModalOpen]);
 
   const [query, setQuery] = useState("");
+  const [quickInput, setQuickInput] = useState("");
+  const [subtaskSchedule, setSubtaskSchedule] = useState<{
+    taskId: string;
+    subtaskId: string;
+    label: string;
+    durationMin: number;
+  } | null>(null);
   const [showCompleted, setShowCompleted] = useState(false);
   const [completedLimit, setCompletedLimit] = useState(25);
   const [sortMode, setSortMode] = useState<"manual" | "due" | "priority">(
     state.settings.taskSortMode ?? "manual"
   );
+
+  const parsedQuick = useMemo(
+    () => (quickInput.trim() ? parseNaturalLanguageTask(quickInput) : null),
+    [quickInput]
+  );
+
+  const handleQuickAddSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!quickInput.trim() || !parsedQuick) return;
+    const matchedProj = parsedQuick.project
+      ? state.projects.find(
+          (p) =>
+            p.id !== LIFE_LOG_PROJECT_ID &&
+            p.name.toLowerCase() === parsedQuick.project!.toLowerCase()
+        )
+      : null;
+    const fallbackProjId =
+      typeof sel === "object" && "project" in sel && sel.project !== LIFE_LOG_PROJECT_ID
+        ? sel.project
+        : state.projects.find((p) => p.id !== LIFE_LOG_PROJECT_ID)?.id ?? "work";
+    const defaultTag = typeof sel === "object" && "tag" in sel ? [sel.tag] : [];
+    const defaultPriority: Priority =
+      typeof sel === "object" && "priority" in sel ? sel.priority : "medium";
+    const tags = Array.from(new Set([...(parsedQuick.tags ?? []), ...defaultTag]));
+    const newTask: Task = {
+      id: uid(),
+      projectId: matchedProj?.id ?? fallbackProjId,
+      title: parsedQuick.cleanTitle,
+      notes: "",
+      emoji: null,
+      priority: parsedQuick.priority ?? defaultPriority,
+      tags,
+      estimateMin: parsedQuick.durationMin ?? 30,
+      due: parsedQuick.due ?? (sel === "today" ? today : null),
+      dueTime: parsedQuick.dueTime ?? null,
+      durationMin: parsedQuick.durationMin ?? (parsedQuick.dueTime ? 30 : 0),
+      snoozedUntil: null,
+      done: false,
+      doneAt: null,
+      createdAt: Date.now(),
+      subtasks: [],
+      recurrence: null,
+      completions: [],
+      privateNote: null,
+    };
+    set((s) => ({ ...s, tasks: [newTask, ...s.tasks] }));
+    setQuickInput("");
+    announce(`Added task ${newTask.title}`);
+    toast(`Task created: ${newTask.title}`, "ok");
+  };
 
   const [projDialog, setProjDialog] = useState<{ open: boolean; project: Project | null }>({
     open: false,
@@ -813,8 +898,8 @@ export function TasksView({
         className={cn(
           "hidden lg:flex w-[240px] xl:w-[260px] shrink-0 self-start flex-col sticky rounded-2xl border border-[var(--line)] bg-[var(--panel)] shadow-xs select-none overflow-hidden",
           isGlass
-            ? "top-[calc(72px+var(--safe-top,0px))] h-[calc(100vh-92px-var(--safe-top,0px)-var(--safe-bottom,0px))]"
-            : "top-[calc(20px+var(--safe-top,0px))] h-[calc(100vh-40px-var(--safe-top,0px)-var(--safe-bottom,0px))]"
+            ? "top-[calc(72px+var(--safe-top,0px))] h-[calc(100dvh-92px-var(--safe-top,0px)-var(--safe-bottom,0px))]"
+            : "top-[calc(20px+var(--safe-top,0px))] h-[calc(100dvh-40px-var(--safe-top,0px)-var(--safe-bottom,0px))]"
         )}
       >
         <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-3.5 pr-2">
@@ -1123,6 +1208,73 @@ export function TasksView({
             </Btn>
           </div>
         </div>
+
+        {/* Inline NLP Quick-Add Bar */}
+        {!isLifeLog && (
+          <form
+            onSubmit={handleQuickAddSubmit}
+            className="mt-3 rounded-2xl border p-2.5 bg-[var(--panel)] flex flex-col gap-2"
+            style={{ borderColor: "var(--line)" }}
+          >
+            <div className="flex items-center gap-2">
+              <Zap size={14} className="text-[var(--accent)] shrink-0 ml-1" />
+              <input
+                type="text"
+                value={quickInput}
+                onChange={(e) => setQuickInput(e.target.value)}
+                placeholder="Quick add: Draft spec tomorrow at 2pm for 45m +Work #docs !high"
+                aria-label="Quick add task with natural language"
+                className="flex-1 min-w-0 bg-transparent border-none outline-none text-[13px] font-semibold text-[var(--text)] placeholder:text-[var(--mut)]/60"
+              />
+              {quickInput.trim() && (
+                <Btn type="submit" size="sm" variant="primary" className="shrink-0">
+                  <Plus size={12} /> Add
+                </Btn>
+              )}
+            </div>
+            {parsedQuick &&
+              (parsedQuick.due ||
+                parsedQuick.dueTime ||
+                parsedQuick.durationMin ||
+                parsedQuick.project ||
+                parsedQuick.priority ||
+                (parsedQuick.tags && parsedQuick.tags.length > 0)) && (
+                <div className="flex flex-wrap items-center gap-1.5 pl-6 text-[10.5px]">
+                  <span className="font-bold text-[var(--mut)]">Parsed:</span>
+                  {parsedQuick.due && (
+                    <span className="chip !py-0.5 text-[10px] font-bold text-[var(--accent)]">
+                      <Calendar size={10} /> {parsedQuick.due === today ? "Today" : fmtDayShort(parsedQuick.due)}
+                    </span>
+                  )}
+                  {parsedQuick.dueTime && (
+                    <span className="chip !py-0.5 text-[10px] font-mono font-bold text-sky-500">
+                      <Clock size={10} /> {parsedQuick.dueTime}
+                    </span>
+                  )}
+                  {parsedQuick.durationMin && (
+                    <span className="chip !py-0.5 text-[10px] font-mono font-bold">
+                      {fmtDur(parsedQuick.durationMin)}
+                    </span>
+                  )}
+                  {parsedQuick.project && (
+                    <span className="chip !py-0.5 text-[10px] font-bold text-emerald-500">
+                      +{parsedQuick.project}
+                    </span>
+                  )}
+                  {parsedQuick.priority && (
+                    <span className="chip !py-0.5 text-[10px] font-bold text-amber-500">
+                      !{parsedQuick.priority}
+                    </span>
+                  )}
+                  {parsedQuick.tags?.map((tg) => (
+                    <span key={tg} className="chip !py-0.5 text-[10px] font-semibold">
+                      #{tg}
+                    </span>
+                  ))}
+                </div>
+              )}
+          </form>
+        )}
 
         {/* Life Log Whole Day Tracker & Quick Routine Logger */}
         {isLifeLog && (
@@ -1599,19 +1751,18 @@ export function TasksView({
           )}
 
           {/* Projected Today's Habits Section */}
-          {sel === "today" && state.settings.showHabitsInTasks !== false && state.habits.length > 0 && (
+          {sel === "today" && state.settings.showHabitsInTasks !== false && state.habits.filter((h) => !h.archived).length > 0 && (
             <div className="mb-4 space-y-2">
               <div className="flex items-center justify-between px-1">
                 <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--mut)]">
                   <Flame size={13} className="text-[var(--accent)]" />
-                  <span>Today's Habits & Daily Targets ({state.habits.filter((h) => h.completions.includes(today)).length}/{state.habits.length})</span>
+                  <span>
+                    Today's Habits & Daily Targets ({state.habits.filter((h) => !h.archived && h.completions.includes(today)).length}/{state.habits.filter((h) => !h.archived).length})
+                  </span>
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    window.location.hash = "habits";
-                    window.dispatchEvent(new CustomEvent("lifelog:nav-view", { detail: "habits" }));
-                  }}
+                  onClick={() => setView("habits")}
                   className="text-[11px] font-bold text-[var(--accent)] hover:underline cursor-pointer"
                 >
                   View All
@@ -1619,7 +1770,7 @@ export function TasksView({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {state.habits.map((h) => {
+                {state.habits.filter((h) => !h.archived).map((h) => {
                   const isDone = h.completions.includes(today);
                   const streak = streakStats(h.completions).current;
                   return (
@@ -1708,6 +1859,19 @@ export function TasksView({
               onToggle={() => toggleDone(t.id)}
               onEdit={() => openTaskDialog({ taskId: t.id })}
               onFocus={() => requestFocus(t.id)}
+              onFocusSubtask={(subId) => requestFocus(t.id, subId)}
+              onScheduleSubtask={(subId, label, est) =>
+                setSubtaskSchedule({
+                  taskId: t.id,
+                  subtaskId: subId,
+                  label,
+                  durationMin: est || 30,
+                })
+              }
+              onOpenNote={(noteId) => {
+                setPendingNoteId(noteId);
+                setView("notes");
+              }}
               onMove={(dir) => moveTask(t.id, dir)}
               onReorder={reorderTasks}
             />
@@ -1740,6 +1904,11 @@ export function TasksView({
                     onToggle={() => toggleDone(t.id)}
                     onEdit={() => openTaskDialog({ taskId: t.id })}
                     onFocus={() => requestFocus(t.id)}
+                    onFocusSubtask={(subId) => requestFocus(t.id, subId)}
+                    onOpenNote={(noteId) => {
+                      setPendingNoteId(noteId);
+                      setView("notes");
+                    }}
                     onMove={() => {}}
                   />
                 ))}
@@ -1893,6 +2062,47 @@ export function TasksView({
           </div>
         </div>
       </Modal>
+
+      {subtaskSchedule && (
+        <QuickBlockSchedulerModal
+          open={!!subtaskSchedule}
+          date={today}
+          time="09:00"
+          durationMin={subtaskSchedule.durationMin}
+          presetLabel={subtaskSchedule.label}
+          allowSlotEdit
+          onClose={() => setSubtaskSchedule(null)}
+          onAssignTask={() => {}}
+          onCreateAndSchedule={() => {}}
+          onStartFocusNow={() => {}}
+          tasks={state.tasks}
+          projects={state.projects}
+          onScheduleCustomSlot={(date, time, dur) => {
+            set((s) => ({
+              ...s,
+              tasks: s.tasks.map((task) => {
+                if (task.id !== subtaskSchedule.taskId) return task;
+                const nextBlocks = [
+                  ...(task.timeBlocks ?? []),
+                  {
+                    id: uid(),
+                    date,
+                    time,
+                    durationMin: dur,
+                    label: subtaskSchedule.label,
+                    subtaskId: subtaskSchedule.subtaskId,
+                    done: false,
+                    doneAt: null,
+                  },
+                ];
+                return { ...task, timeBlocks: nextBlocks };
+              }),
+            }));
+            toast(`Scheduled "${subtaskSchedule.label}" on ${fmtDayShort(date)} at ${time}`, "ok");
+            setSubtaskSchedule(null);
+          }}
+        />
+      )}
       </div>
     </div>
   );
@@ -1914,6 +2124,9 @@ function TaskCard({
   onToggle,
   onEdit,
   onFocus,
+  onFocusSubtask,
+  onScheduleSubtask,
+  onOpenNote,
   onMove,
   onReorder,
 }: {
@@ -1931,6 +2144,9 @@ function TaskCard({
   onToggle: () => void;
   onEdit: () => void;
   onFocus: () => void;
+  onFocusSubtask?: (subId: string) => void;
+  onScheduleSubtask?: (subId: string, label: string, estimateMin?: number) => void;
+  onOpenNote?: (noteId: string) => void;
   onMove?: (dir: "top" | "up" | "down" | "bottom") => void;
   onReorder?: (sourceId: string, targetId: string, position: "before" | "after") => void;
 }) {
@@ -1987,6 +2203,26 @@ function TaskCard({
       ),
     }));
     toast("Subtask removed", "warn");
+  };
+  const cycleSubEstimate = (sid: string) => {
+    const cycle = [15, 30, 45, 60, 0];
+    set((s) => ({
+      ...s,
+      tasks: s.tasks.map((x) =>
+        x.id === t.id
+          ? {
+              ...x,
+              subtasks: x.subtasks.map((y) => {
+                if (y.id !== sid) return y;
+                const cur = y.estimateMin ?? 0;
+                const idx = cycle.indexOf(cur);
+                const next = cycle[(idx + 1) % cycle.length];
+                return { ...y, estimateMin: next > 0 ? next : undefined };
+              }),
+            }
+          : x
+      ),
+    }));
   };
 
   return (
@@ -2096,15 +2332,16 @@ function TaskCard({
             </div>
           ) : (
             <div className="flex items-center justify-center shrink-0 pt-0.5">
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.9 }}
                 onClick={(e) => {
                   e.stopPropagation();
                   triggerHaptic("medium");
                   onToggle();
                 }}
                 className={cn(
-                  "group/check relative flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border-[2px] transition-all active:scale-90 hover:scale-105"
+                  "group/check relative flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border-[2px] transition-colors hover:scale-105"
                 )}
                 style={{
                   borderColor: done ? "var(--ok)" : PRIORITY_META[t.priority]?.color ?? "var(--accent)",
@@ -2116,7 +2353,14 @@ function TaskCard({
                 aria-label="Toggle done"
               >
                 {done ? (
-                  <Check size={11} strokeWidth={3} style={{ color: "var(--on-accent)" }} />
+                  <motion.span
+                    initial={{ scale: 0.6 }}
+                    animate={{ scale: [0.6, 1.15, 1] }}
+                    transition={{ duration: 0.2 }}
+                    className="flex items-center justify-center"
+                  >
+                    <Check size={11} strokeWidth={3} style={{ color: "var(--on-accent)" }} />
+                  </motion.span>
                 ) : (
                   <Check
                     size={10}
@@ -2125,7 +2369,7 @@ function TaskCard({
                     style={{ color: PRIORITY_META[t.priority]?.color ?? "var(--accent)" }}
                   />
                 )}
-              </button>
+              </motion.button>
             </div>
           )}
 
@@ -2353,10 +2597,7 @@ function TaskCard({
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  window.location.hash = "notes";
-                  window.dispatchEvent(
-                    new CustomEvent("lifelog:open-note", { detail: { noteId: linked[0].id } })
-                  );
+                  onOpenNote?.(linked[0].id);
                 }}
                 className="chip !py-0.5 text-[10px] font-bold text-blue-500 border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 transition-all cursor-pointer flex items-center gap-1"
                 title={`Referenced in note: ${linked[0].title} — click to view`}
@@ -2382,11 +2623,13 @@ function TaskCard({
             {t.subtasks.map((s) => (
               <div
                 key={s.id}
-                className="chain-item group flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--panel2)]"
+                className="chain-item group flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--panel2)]"
               >
-                <button
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.9 }}
                   onClick={() => toggleSub(s.id)}
-                  className="group/subcheck flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-all hover:scale-110"
+                  className="group/subcheck flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors hover:scale-110"
                   style={{
                     borderColor: s.done ? "var(--ok)" : "var(--line)",
                     background: s.done ? "var(--ok)" : "transparent",
@@ -2395,11 +2638,18 @@ function TaskCard({
                   aria-label="Toggle subtask"
                 >
                   {s.done ? (
-                    <Check size={9} strokeWidth={3} style={{ color: "var(--on-accent)" }} />
+                    <motion.span
+                      initial={{ scale: 0.6 }}
+                      animate={{ scale: [0.6, 1.15, 1] }}
+                      transition={{ duration: 0.2 }}
+                      className="flex items-center justify-center"
+                    >
+                      <Check size={9} strokeWidth={3} style={{ color: "var(--on-accent)" }} />
+                    </motion.span>
                   ) : (
                     <Check size={8} strokeWidth={2.5} className="opacity-0 group-hover/subcheck:opacity-60 text-[var(--mut)]" />
                   )}
-                </button>
+                </motion.button>
                 <span
                   className={cn(
                     "min-w-0 flex-1 truncate text-[12.5px] font-semibold",
@@ -2409,12 +2659,47 @@ function TaskCard({
                   {s.title}
                 </span>
                 {s.done && s.doneAt && (
-                  <span className="tnum text-[10px] font-bold" style={{ color: "var(--mut)" }}>
+                  <span className="tabular-nums text-[10px] font-bold" style={{ color: "var(--mut)" }}>
                     {fmtClock(s.doneAt)}
                   </span>
                 )}
+                {!done && !s.done && (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => cycleSubEstimate(s.id)}
+                      className="chip !py-0 !px-1.5 text-[10px] font-mono tabular-nums cursor-pointer hover:border-[var(--accent)]"
+                      title="Click to cycle subtask estimate (15m / 30m / 45m / 60m)"
+                    >
+                      {s.estimateMin ? `${s.estimateMin}m` : "+est"}
+                    </button>
+                    {!isSleep && !isLifeLogItem && onFocusSubtask && (
+                      <button
+                        type="button"
+                        onClick={() => onFocusSubtask(s.id)}
+                        className="p-1 rounded text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer transition-colors"
+                        title={`Focus on "${s.title}"`}
+                        aria-label={`Focus on ${s.title}`}
+                      >
+                        <Play size={11} fill="currentColor" />
+                      </button>
+                    )}
+                    {onScheduleSubtask && (
+                      <button
+                        type="button"
+                        onClick={() => onScheduleSubtask(s.id, s.title, s.estimateMin)}
+                        className="p-1 rounded text-[var(--mut)] hover:text-[var(--accent)] hover:bg-[var(--panel)] cursor-pointer transition-colors"
+                        title={`Schedule "${s.title}" on Calendar`}
+                        aria-label={`Schedule ${s.title} on calendar`}
+                      >
+                        <CalendarPlus size={12} />
+                      </button>
+                    )}
+                  </div>
+                )}
                 {!done && (
                   <button
+                    type="button"
                     onClick={() => removeSub(s.id)}
                     className="hidden group-hover:block"
                     style={{ color: "var(--mut)", cursor: "pointer" }}

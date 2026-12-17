@@ -1,7 +1,26 @@
-import { useEffect, useState } from "react";
-import { AppProvider } from "./store";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { MotionConfig } from "framer-motion";
+import { AppProvider, useApp } from "./store";
 import { Shell } from "./components/Shell";
-import { TimerPopout } from "./components/TimerPopout";
+
+const TimerPopout = lazy(() =>
+  import("./components/TimerPopout").then((m) => ({ default: m.TimerPopout }))
+);
+
+function AppRoot({ isPopout }: { isPopout: boolean }) {
+  const { state } = useApp();
+  return (
+    <MotionConfig reducedMotion={state.settings.reduceMotion ? "always" : "user"}>
+      {isPopout ? (
+        <Suspense fallback={null}>
+          <TimerPopout />
+        </Suspense>
+      ) : (
+        <Shell />
+      )}
+    </MotionConfig>
+  );
+}
 
 /**
  * LifeLog — a private, local-first life-logging system.
@@ -23,7 +42,7 @@ export default function App() {
 
   return (
     <AppProvider>
-      {isPopout ? <TimerPopout /> : <Shell />}
+      <AppRoot isPopout={isPopout} />
     </AppProvider>
   );
 }

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   BarChart3,
   Calendar,
@@ -49,23 +50,18 @@ import {
   todayIso,
   trackedByDay,
 } from "../utils/core";
-import { playTimerChime, playTimerStopSound, playTimerToggleSound, playTimerStartSound, playTimerFinishSound } from "../utils/audio";
+import { playTimerChime, playTimerStopSound, playTimerToggleSound, playTimerStartSound, playTimerFinishSound, playHabitChime } from "../utils/audio";
 import { CUSTOM_FONT_FAMILY } from "../utils/fonts";
 import { toggleThemeModePatch } from "../utils/themes";
 import { useApplyTheme } from "../utils/useApplyTheme";
 import { Btn, Modal, TextInput, Toggle, cn } from "./ui";
-import { TaskDialog } from "./TaskDialog";
-import { SyncDialog } from "./SyncDialog";
-import { UpdateModal } from "./UpdateModal";
 import { checkDailyUpdate } from "../utils/updater";
-import { OnboardingTourModal } from "./OnboardingTourModal";
-import { SupportCoffeeModal } from "./SupportCoffeeModal";
-import { CommandPalette } from "./CommandPalette";
 import { LiveAnnouncer } from "./LiveAnnouncer";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { MobileMoreSheet } from "./MobileMoreSheet";
 import { MobileDrawer } from "./MobileDrawer";
 import { scrollToPageTop } from "../utils/scrollLock";
+import { requestDailyNote } from "../utils/nav";
 import {
   initHardwareBackButton,
   configureStatusBar,
@@ -79,17 +75,50 @@ import {
   showRunningTimerNotification,
   dismissRunningTimerNotification,
 } from "../utils/native";
-import { Dashboard } from "../views/Dashboard";
-import { TasksView } from "../views/Tasks";
-import { FocusView } from "../views/Focus";
-import { CalendarView } from "../views/Calendar";
-import { HabitsView } from "../views/Habits";
-import { NotesView } from "../views/Notes";
-import { DayLogView } from "../views/DayLog";
-import { ReportsView } from "../views/Reports";
-import { ReviewView } from "../views/Review";
-import { SettingsView } from "../views/Settings";
-import { WelcomeView } from "../views/Welcome";
+import { SPRING_SNAPPY, viewVariants } from "../utils/motion";
+
+const Dashboard = lazy(() => import("../views/Dashboard").then((m) => ({ default: m.Dashboard })));
+const TasksView = lazy(() => import("../views/Tasks").then((m) => ({ default: m.TasksView })));
+const FocusView = lazy(() => import("../views/Focus").then((m) => ({ default: m.FocusView })));
+const CalendarView = lazy(() => import("../views/Calendar").then((m) => ({ default: m.CalendarView })));
+const HabitsView = lazy(() => import("../views/Habits").then((m) => ({ default: m.HabitsView })));
+const NotesView = lazy(() => import("../views/Notes").then((m) => ({ default: m.NotesView })));
+const DayLogView = lazy(() => import("../views/DayLog").then((m) => ({ default: m.DayLogView })));
+const ReportsView = lazy(() => import("../views/Reports").then((m) => ({ default: m.ReportsView })));
+const ReviewView = lazy(() => import("../views/Review").then((m) => ({ default: m.ReviewView })));
+const SettingsView = lazy(() => import("../views/Settings").then((m) => ({ default: m.SettingsView })));
+const WelcomeView = lazy(() => import("../views/Welcome").then((m) => ({ default: m.WelcomeView })));
+const TaskDialog = lazy(() => import("./TaskDialog").then((m) => ({ default: m.TaskDialog })));
+const SyncDialog = lazy(() => import("./SyncDialog").then((m) => ({ default: m.SyncDialog })));
+const UpdateModal = lazy(() => import("./UpdateModal").then((m) => ({ default: m.UpdateModal })));
+const OnboardingTourModal = lazy(() => import("./OnboardingTourModal").then((m) => ({ default: m.OnboardingTourModal })));
+const SupportCoffeeModal = lazy(() => import("./SupportCoffeeModal").then((m) => ({ default: m.SupportCoffeeModal })));
+const CommandPalette = lazy(() => import("./CommandPalette").then((m) => ({ default: m.CommandPalette })));
+
+function useLazyMount(open: boolean): boolean {
+  const [mounted, setMounted] = useState(open);
+  useEffect(() => {
+    if (open) setMounted(true);
+  }, [open]);
+  return mounted || open;
+}
+
+function ViewSkeleton() {
+  return (
+    <div className="space-y-4 py-2 animate-pulse" aria-busy="true" aria-label="Loading view">
+      <div className="flex items-center justify-between gap-3">
+        <div className="h-8 w-44 rounded-xl" style={{ background: "var(--surface-raised, var(--panel))" }} />
+        <div className="h-8 w-28 rounded-xl" style={{ background: "var(--surface-raised, var(--panel))" }} />
+      </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        <div className="h-32 rounded-2xl border" style={{ background: "var(--surface-raised, var(--panel))", borderColor: "var(--line)" }} />
+        <div className="h-32 rounded-2xl border" style={{ background: "var(--surface-raised, var(--panel))", borderColor: "var(--line)" }} />
+        <div className="h-32 rounded-2xl border" style={{ background: "var(--surface-raised, var(--panel))", borderColor: "var(--line)" }} />
+      </div>
+      <div className="h-64 rounded-2xl border" style={{ background: "var(--surface-raised, var(--panel))", borderColor: "var(--line)" }} />
+    </div>
+  );
+}
 
 export interface NavSection {
   title: string;
@@ -474,13 +503,30 @@ export function Shell() {
     }
   }, [view, layout, taskFilter]);
 
+  const viewOutlet = (
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={view}
+        variants={viewVariants}
+        initial="initial"
+        animate="animate"
+        exit="exit"
+        className="w-full"
+      >
+        <Suspense fallback={<ViewSkeleton />}>{activeViewContent}</Suspense>
+      </motion.div>
+    </AnimatePresence>
+  );
+
   if (state.meta && !state.meta.hasSeenWelcome) {
     return (
-      <WelcomeView
-        onEnter={() => {
-          set((s) => ({ ...s, meta: { ...s.meta, hasSeenWelcome: true } }));
-        }}
-      />
+      <Suspense fallback={<ViewSkeleton />}>
+        <WelcomeView
+          onEnter={() => {
+            set((s) => ({ ...s, meta: { ...s.meta, hasSeenWelcome: true } }));
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -498,15 +544,19 @@ export function Shell() {
             setView(n.id);
           }}
           title={n.label}
-          className="group relative flex h-10 w-10 items-center justify-center rounded-xl transition-all"
-          style={
-            active
-              ? { background: "var(--accent-soft)", color: "var(--accent)" }
-              : { color: "var(--mut)", cursor: "pointer" }
-          }
+          className="group relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors cursor-pointer"
+          style={{ color: active ? "var(--accent)" : "var(--mut)" }}
         >
-          <Icon size={17} />
-          {active && <span className="absolute -left-2.5 h-5 w-[3px] rounded-full" style={{ background: "var(--accent)" }} />}
+          {active && (
+            <motion.span
+              layoutId="nav-active-pill-rail"
+              transition={SPRING_SNAPPY}
+              className="absolute inset-0 rounded-xl"
+              style={{ background: "var(--accent-soft)" }}
+            />
+          )}
+          <Icon size={17} className="relative z-10" />
+          {active && <span className="absolute -left-2.5 h-5 w-[3px] rounded-full z-10" style={{ background: "var(--accent)" }} />}
           <span
             className="pointer-events-none absolute left-[52px] z-50 hidden whitespace-nowrap rounded-lg border px-2 py-1 text-[11px] font-bold group-hover:block shadow-lg"
             style={{ background: "var(--panel2)", borderColor: "var(--line)", color: "var(--text)" }}
@@ -524,14 +574,10 @@ export function Shell() {
           setView(n.id);
         }}
         className={cn(
-          "flex items-center gap-2.5 font-bold transition-all",
+          "relative flex items-center gap-2.5 font-bold transition-colors cursor-pointer",
           opts.horizontal ? "rounded-lg px-2.5 py-1.5 text-[12.5px]" : "w-full rounded-xl px-3 py-2 text-[13px]"
         )}
-        style={
-          active
-            ? { background: "var(--accent-soft)", color: "var(--accent)" }
-            : { color: "var(--mut)", cursor: "pointer" }
-        }
+        style={{ color: active ? "var(--accent)" : "var(--mut)" }}
         onMouseEnter={(e) => {
           if (!active) e.currentTarget.style.color = "var(--text)";
         }}
@@ -539,11 +585,19 @@ export function Shell() {
           if (!active) e.currentTarget.style.color = "var(--mut)";
         }}
       >
-        <Icon size={16} />
-        <span>{n.label}</span>
+        {active && (
+          <motion.span
+            layoutId={opts.horizontal ? "nav-active-pill-h" : "nav-active-pill"}
+            transition={SPRING_SNAPPY}
+            className={opts.horizontal ? "absolute inset-0 rounded-lg" : "absolute inset-0 rounded-xl"}
+            style={{ background: "var(--accent-soft)" }}
+          />
+        )}
+        <Icon size={16} className="relative z-10" />
+        <span className="relative z-10">{n.label}</span>
         {n.id === "tasks" && dueToday > 0 && !opts.horizontal && (
           <span
-            className="ml-auto rounded-full px-1.5 py-px font-mono text-[10.5px] font-bold tnum"
+            className="relative z-10 ml-auto rounded-full px-1.5 py-px font-mono text-[10.5px] font-bold tnum tabular-nums"
             style={{ background: "var(--accent)", color: "var(--on-accent)" }}
           >
             {dueToday}
@@ -562,12 +616,10 @@ export function Shell() {
       className="fixed top-0 inset-x-0 z-40 flex flex-col border-b select-none transition-colors md:hidden"
       style={{
         background: isLiquidMobile
-          ? (state.settings.themeMode === "dark"
-              ? "color-mix(in srgb, var(--panel) 75%, transparent)"
-              : "color-mix(in srgb, var(--panel) 82%, transparent)")
+          ? "color-mix(in srgb, var(--panel) 94%, var(--bg))"
           : "var(--panel)",
-        backdropFilter: isLiquidMobile ? "blur(28px) saturate(200%)" : "none",
-        WebkitBackdropFilter: isLiquidMobile ? "blur(28px) saturate(200%)" : "none",
+        backdropFilter: "none",
+        WebkitBackdropFilter: "none",
         borderColor: isLiquidMobile
           ? (state.settings.themeMode === "dark"
               ? "color-mix(in srgb, var(--text) 12%, transparent)"
@@ -786,7 +838,7 @@ export function Shell() {
         </aside>
 
         <main className="zoomable relative z-10 ml-0 w-full px-3.5 pt-[calc(68px+var(--safe-top,0px))] pb-28 md:ml-[84px] md:w-[calc(100%-84px)] md:px-6 md:py-6">
-          <div className="w-full">{activeViewContent}</div>
+          {viewOutlet}
         </main>
 
         <Overlays
@@ -863,7 +915,7 @@ export function Shell() {
         </header>
 
         <main className="zoomable relative z-10 min-h-0 w-full flex-1 px-3.5 pt-[calc(68px+var(--safe-top,0px))] pb-28 md:pt-[72px] md:px-6 md:pb-20">
-          <div className="w-full">{activeViewContent}</div>
+          {viewOutlet}
         </main>
 
         <StatusBar
@@ -956,7 +1008,7 @@ export function Shell() {
         </aside>
 
         <main className="zoomable relative z-10 ml-0 w-full px-3.5 pt-[calc(68px+var(--safe-top,0px))] pb-28 md:ml-[236px] md:w-[calc(100%-236px)] md:px-8 md:pt-6 md:pb-20">
-          <div className="w-full">{activeViewContent}</div>
+          {viewOutlet}
         </main>
         <StatusBarDesk
           dueToday={dueToday}
@@ -1072,7 +1124,7 @@ export function Shell() {
             </div>
           )}
           <main className="zoomable relative z-10 min-h-0 w-full flex-1 px-3.5 pt-[calc(68px+var(--safe-top,0px))] pb-28 md:px-7 md:py-6">
-            <div className="w-full">{activeViewContent}</div>
+            {viewOutlet}
           </main>
         </div>
 
@@ -1101,7 +1153,7 @@ export function Shell() {
       </div>
 
       <aside
-        className="fixed inset-y-4 left-4 z-40 hidden w-[256px] flex-col rounded-3xl border p-4 backdrop-blur-2xl md:flex select-none"
+        className="fixed inset-y-4 left-4 z-40 hidden w-[256px] flex-col rounded-3xl border p-4 backdrop-blur-md md:flex select-none"
         style={{
           background: state.settings.themeMode === "dark"
             ? "color-mix(in srgb, var(--panel) 58%, transparent)"
@@ -1163,7 +1215,7 @@ export function Shell() {
 
         <div className="mt-auto flex flex-col gap-3">
           <div
-            className="rounded-2xl border px-3 py-2.5 backdrop-blur-xl"
+            className="rounded-2xl border px-3 py-2.5 backdrop-blur-md"
             style={{
               borderColor: state.settings.themeMode === "dark"
                 ? "color-mix(in srgb, var(--text) 12%, transparent)"
@@ -1188,7 +1240,7 @@ export function Shell() {
       </aside>
 
       <main className="zoomable relative z-10 ml-0 w-full px-3.5 pt-[calc(68px+var(--safe-top,0px))] pb-28 md:ml-[280px] md:w-[calc(100%-280px)] md:px-8 md:py-6">
-        <div className="w-full">{activeViewContent}</div>
+        {viewOutlet}
       </main>
 
       <Overlays
@@ -1654,7 +1706,7 @@ function MiniTimer() {
   return (
     <div
       className={cn(
-        "mini-timer fixed z-[60] right-3.5 sm:right-4 rounded-2xl border shadow-2xl backdrop-blur-xl transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] select-none overflow-hidden",
+        "mini-timer fixed z-[60] right-3.5 sm:right-4 rounded-2xl border shadow-2xl backdrop-blur-md transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] select-none overflow-hidden",
         minimized
           ? "w-[165px] px-3 py-2 hover:scale-[1.03]"
           : "w-[calc(100%-28px)] sm:w-[295px] p-3"
@@ -1799,7 +1851,11 @@ function Overlays({
     confirmReq,
     resolveConfirm,
     syncDialogOpen,
+    openSyncDialog,
     closeSyncDialog,
+    requestFocus,
+    setPendingProjectFilterId,
+    setPendingNoteId,
   } = useApp();
   const [confirmText, setConfirmText] = useState("");
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
@@ -1810,15 +1866,23 @@ function Overlays({
   const [autoUpdateData, setAutoUpdateData] = useState<any>(null);
   const [showAutoUpdateModal, setShowAutoUpdateModal] = useState(false);
 
-  // Daily Background Update Check (silently runs on startup; opens modal if new version exists)
+  const taskDialogMounted = useLazyMount(taskDialog.open);
+  const syncDialogMounted = useLazyMount(syncDialogOpen);
+  const updateModalMounted = useLazyMount(showAutoUpdateModal);
+  const paletteMounted = useLazyMount(paletteOpen);
+  const tourMounted = useLazyMount(tourOpen);
+  const supportMounted = useLazyMount(supportModalOpen);
+
+  // Opt-in Background Update Check (only runs when explicitly enabled by user)
   useEffect(() => {
+    if (state.settings.autoCheckUpdates !== true) return;
     checkDailyUpdate(APP_VERSION).then((info) => {
       if (info) {
         setAutoUpdateData(info);
         setShowAutoUpdateModal(true);
       }
     });
-  }, []);
+  }, [state.settings.autoCheckUpdates]);
 
   const completedTasksCount = useMemo(
     () => state.tasks.filter((t) => t.done).length,
@@ -1872,11 +1936,15 @@ function Overlays({
   };
 
   useEffect(() => {
-    if (state.meta?.hasSeenWelcome && !state.settings.onboardingTourSeen) {
-      const t = setTimeout(() => setTourOpen(true), 800);
+    if (
+      state.meta?.hasSeenWelcome &&
+      state.meta?.hasCompletedNamePrompt &&
+      !state.settings.onboardingTourSeen
+    ) {
+      const t = setTimeout(() => setTourOpen(true), 450);
       return () => clearTimeout(t);
     }
-  }, [state.meta?.hasSeenWelcome, state.settings.onboardingTourSeen]);
+  }, [state.meta?.hasSeenWelcome, state.meta?.hasCompletedNamePrompt, state.settings.onboardingTourSeen]);
   const showNamePrompt = Boolean(state.meta && state.meta.hasSeenWelcome && !state.meta.hasCompletedNamePrompt);
 
   const submitNamePrompt = (skip = false) => {
@@ -2066,7 +2134,12 @@ function Overlays({
   return (
     <>
       {/* Daily Launch Greeting */}
-      <Modal open={greeting} onClose={closeGreeting} title="LifeLog" width={520}>
+      <Modal
+        open={greeting && Boolean(state.meta?.hasSeenWelcome) && !showNamePrompt && !tourOpen}
+        onClose={closeGreeting}
+        title="LifeLog"
+        width={520}
+      >
         <div className="relative flex flex-col items-start gap-4">
           <div className="h-1 -mt-4 -mx-4 sm:-mx-5 w-[calc(100%+32px)] sm:w-[calc(100%+40px)] rounded-t-3xl shrink-0"
                style={{ background: "linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 30%, transparent), transparent)" }} />
@@ -2188,35 +2261,80 @@ function Overlays({
         )}
       </Modal>
 
-      <TaskDialog />
-      <SyncDialog open={syncDialogOpen} onClose={closeSyncDialog} />
-      <UpdateModal
-        open={showAutoUpdateModal}
-        onClose={() => setShowAutoUpdateModal(false)}
-        data={autoUpdateData}
-      />
+      {taskDialogMounted && (
+        <Suspense fallback={null}>
+          <TaskDialog />
+        </Suspense>
+      )}
+      {syncDialogMounted && (
+        <Suspense fallback={null}>
+          <SyncDialog open={syncDialogOpen} onClose={closeSyncDialog} />
+        </Suspense>
+      )}
+      {updateModalMounted && (
+        <Suspense fallback={null}>
+          <UpdateModal
+            open={showAutoUpdateModal}
+            onClose={() => setShowAutoUpdateModal(false)}
+            data={autoUpdateData}
+          />
+        </Suspense>
+      )}
       <LiveAnnouncer />
 
-      <CommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        state={state}
-        currentView={view}
-        onNavigate={(v) => {
-          setView(v);
-          window.location.hash = v;
-        }}
-        onNewTask={() => openTaskDialog()}
-        onSelectTask={(t) => openTaskDialog({ taskId: t.id })}
-        onSelectNote={(note) => {
-          setView("notes");
-          window.location.hash = "notes";
-          setTimeout(() => {
-            window.dispatchEvent(new CustomEvent("lifelog:open-note", { detail: { noteId: note.id } }));
-          }, 60);
-        }}
-        onToggleTheme={onToggleTheme}
-      />
+      {paletteMounted && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            state={state}
+            currentView={view}
+            onNavigate={(v) => {
+              setView(v);
+            }}
+            onNewTask={() => openTaskDialog()}
+            onSelectTask={(t) => openTaskDialog({ taskId: t.id })}
+            onSelectSubtask={(task, subtask) => {
+              requestFocus(task.id, subtask.id);
+            }}
+            onSelectNote={(note) => {
+              setPendingNoteId(note.id);
+              setView("notes");
+            }}
+            onToggleHabit={(habit) => {
+              const today = todayIso();
+              const done = habit.completions.includes(today);
+              triggerHaptic("light");
+              if (!done) playHabitChime();
+              else playTimerToggleSound(true);
+              set((s) => ({
+                ...s,
+                habits: s.habits.map((h) => {
+                  if (h.id !== habit.id) return h;
+                  const nextComp = done
+                    ? h.completions.filter((d) => d !== today)
+                    : [...h.completions, today];
+                  const nextCounts = { ...(h.dailyCounts ?? {}) };
+                  if (done) delete nextCounts[today];
+                  else nextCounts[today] = h.targetCount ?? 1;
+                  return { ...h, completions: nextComp, dailyCounts: nextCounts };
+                }),
+              }));
+              toast(done ? `${habit.name} unmarked` : `${habit.name} kept today!`, done ? "warn" : "ok");
+            }}
+            onSelectProject={(project) => {
+              setPendingProjectFilterId(project.id);
+              setView("tasks");
+            }}
+            onOpenSync={openSyncDialog}
+            onOpenDailyNote={() => {
+              requestDailyNote(todayIso());
+              setView("notes");
+            }}
+            onToggleTheme={onToggleTheme}
+          />
+        </Suspense>
+      )}
 
       {/* Keyboard Shortcuts Modal */}
       <Modal open={help} onClose={() => setHelp(false)} title="Keyboard Shortcuts Cheat Sheet" width={480}>
@@ -2328,17 +2446,25 @@ function Overlays({
       </Modal>
 
       {/* Interactive 5-Slide Onboarding Tour */}
-      <OnboardingTourModal open={tourOpen} onClose={() => setTourOpen(false)} />
+      {tourMounted && (
+        <Suspense fallback={null}>
+          <OnboardingTourModal open={tourOpen} onClose={() => setTourOpen(false)} />
+        </Suspense>
+      )}
 
       {/* Gentle Milestone Supporter Coffee Modal */}
-      <SupportCoffeeModal
-        open={supportModalOpen}
-        onClose={handleSnoozeSupport}
-        completedTasksCount={completedTasksCount}
-        totalFocusMinutes={totalFocusMinutes}
-        onSnoozeWeek={handleSnoozeSupport}
-        onPermanentOptOut={handlePermanentOptOut}
-      />
+      {supportMounted && (
+        <Suspense fallback={null}>
+          <SupportCoffeeModal
+            open={supportModalOpen}
+            onClose={handleSnoozeSupport}
+            completedTasksCount={completedTasksCount}
+            totalFocusMinutes={totalFocusMinutes}
+            onSnoozeWeek={handleSnoozeSupport}
+            onPermanentOptOut={handlePermanentOptOut}
+          />
+        </Suspense>
+      )}
 
       {/* Mobile Android Bottom Dock & Hub Sheet (< md) */}
       <MobileBottomNav

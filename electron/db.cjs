@@ -112,27 +112,46 @@ function getDb() {
   return dbInstance;
 }
 
-function execSql(sql) {
-  const db = getDb();
-  return db.exec(sql);
+const ALLOWED_TABLES = new Set([
+  'meta',
+  'tasks',
+  'notes',
+  'attachments',
+  'habits',
+  'projects',
+  'folders',
+  'sessions',
+  'day_logs',
+  'app_settings',
+]);
+
+const ALLOWED_COLUMNS = {
+  meta: new Set(['key', 'value']),
+  tasks: new Set(['id', 'project_id', 'updated_at', 'is_deleted', 'encrypted_payload']),
+  notes: new Set(['id', 'folder_id', 'updated_at', 'is_deleted', 'encrypted_payload']),
+  attachments: new Set(['id', 'note_id', 'mime_type', 'byte_size', 'created_at', 'encrypted_blob']),
+  habits: new Set(['id', 'updated_at', 'is_deleted', 'encrypted_payload']),
+  projects: new Set(['id', 'updated_at', 'is_deleted', 'encrypted_payload']),
+  folders: new Set(['id', 'updated_at', 'encrypted_payload']),
+  sessions: new Set(['id', 'started_at', 'updated_at', 'encrypted_payload']),
+  day_logs: new Set(['day_iso', 'updated_at', 'encrypted_payload']),
+  app_settings: new Set(['id', 'encrypted_payload']),
+};
+
+function assertAllowedTable(table) {
+  if (typeof table !== 'string' || !ALLOWED_TABLES.has(table)) {
+    throw new Error(`Disallowed SQLite table: ${String(table)}`);
+  }
 }
 
-function queryAll(sql, params = []) {
-  const db = getDb();
-  const stmt = db.prepare(sql);
-  return stmt.all(...params);
-}
-
-function queryGet(sql, params = []) {
-  const db = getDb();
-  const stmt = db.prepare(sql);
-  return stmt.get(...params);
-}
-
-function runSql(sql, params = []) {
-  const db = getDb();
-  const stmt = db.prepare(sql);
-  return stmt.run(...params);
+function assertAllowedColumns(table, cols) {
+  assertAllowedTable(table);
+  const allowed = ALLOWED_COLUMNS[table];
+  for (const col of cols) {
+    if (typeof col !== 'string' || !allowed.has(col)) {
+      throw new Error(`Disallowed column "${String(col)}" for table "${table}"`);
+    }
+  }
 }
 
 /**
@@ -140,7 +159,11 @@ function runSql(sql, params = []) {
  */
 function saveRow(table, row) {
   const db = getDb();
-  const keys = Object.keys(row);
+  const keys = Object.keys(row || {});
+  if (keys.length === 0) {
+    throw new Error(`Cannot save empty row to table "${String(table)}"`);
+  }
+  assertAllowedColumns(table, keys);
   const placeholders = keys.map(() => '?').join(', ');
   const columns = keys.join(', ');
   const updateList = keys.filter(k => k !== 'id' && k !== 'key' && k !== 'day_iso').map(k => `${k} = excluded.${k}`).join(', ');
@@ -159,6 +182,7 @@ function saveRow(table, row) {
  * Delete row from table
  */
 function deleteRow(table, id) {
+  assertAllowedTable(table);
   const db = getDb();
   const keyCol = table === 'meta' ? 'key' : (table === 'day_logs' ? 'day_iso' : 'id');
   return db.prepare(`DELETE FROM ${table} WHERE ${keyCol} = ?`).run(id);
@@ -187,6 +211,7 @@ function loadAllData() {
  * Batch insert / replace within an atomic transaction
  */
 function batchSave(table, rows) {
+  assertAllowedTable(table);
   if (!rows || rows.length === 0) return;
   const db = getDb();
   db.exec('BEGIN IMMEDIATE TRANSACTION;');
@@ -251,6 +276,7 @@ function importBackup(sourcePath) {
  * For 'notes', any child attachments are also cleaned up.
  */
 function reconcileTable(table, activeIds, idCol = 'id') {
+  assertAllowedColumns(table, [idCol]);
   const db = getDb();
   if (!activeIds || activeIds.length === 0) {
     db.prepare(`DELETE FROM ${table}`).run();
@@ -304,10 +330,6 @@ function wipeDatabase() {
 module.exports = {
   initDatabase,
   getDb,
-  execSql,
-  queryAll,
-  queryGet,
-  runSql,
   saveRow,
   deleteRow,
   loadAllData,

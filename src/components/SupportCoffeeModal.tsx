@@ -45,8 +45,8 @@ export function SupportCoffeeModal({
       className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain animate-in fade-in duration-150 select-none"
       style={{
         background: "rgba(0, 0, 0, 0.72)",
-        backdropFilter: "blur(20px) saturate(180%)",
-        WebkitBackdropFilter: "blur(20px) saturate(180%)",
+        backdropFilter: "blur(12px) saturate(160%)",
+        WebkitBackdropFilter: "blur(12px) saturate(160%)",
       }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();

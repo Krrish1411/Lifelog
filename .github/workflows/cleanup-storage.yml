@@ -2,7 +2,7 @@ name: Storage & Workflow Run Purge
 
 on:
   schedule:
-    - cron: '0 3 * * *' # Run daily at 03:00 UTC to prevent storage quota exhaustion
+    - cron: '0 3 * * *' # Run daily at 03:00 UTC
   workflow_dispatch:
 
 permissions:
@@ -21,8 +21,8 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Run Storage Purge Script
+      - name: Clean Old Runs & Artifacts (Keep Latest 10)
         env:
-          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 scripts/cleanup-storage.py --token "${{ secrets.RELEASES_TOKEN }}" --keep 1 --repos Krrish1411/Lifelog Krrish1411/Lifelog-Releases
+          python3 scripts/cleanup-storage.py --token "${{ secrets.GITHUB_TOKEN }}" --keep 10 --repos "${{ github.repository }}"

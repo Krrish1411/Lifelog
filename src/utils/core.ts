@@ -1,4 +1,4 @@
-import type { Recurrence, Session } from "../types";
+import type { Habit, Recurrence, Session } from "../types";
 
 /* ---------------- ids ---------------- */
 export function uid(): string {
@@ -309,7 +309,8 @@ export function setPosLabel(n: number): string {
 function matchesRecurrence(dIso: string, anchorIso: string, r: Recurrence): boolean {
   const d = parseIso(dIso);
   const diff = dayDiff(anchorIso, dIso);
-  const iv = Math.max(1, r.interval);
+  const iv = Math.max(1, r.interval || 1);
+  const byWeekday = Array.isArray(r.byWeekday) ? r.byWeekday : [];
   if (r.freq === "daily") return diff % iv === 0;
   if (r.freq === "weekly") {
     const anchorMonday = weekStartIso(anchorIso);
@@ -317,14 +318,18 @@ function matchesRecurrence(dIso: string, anchorIso: string, r: Recurrence): bool
     const weeksDiff = Math.round(dayDiff(anchorMonday, targetMonday) / 7);
     if (weeksDiff < 0 || weeksDiff % iv !== 0) return false;
     const wd = (d.getDay() + 6) % 7;
-    return r.byWeekday.length === 0 || r.byWeekday.includes(wd);
+    if (byWeekday.length === 0) {
+      const anchorWd = (parseIso(anchorIso).getDay() + 6) % 7;
+      return wd === anchorWd;
+    }
+    return byWeekday.includes(wd);
   }
   const anchor = parseIso(anchorIso);
   const mDiff = (d.getFullYear() - anchor.getFullYear()) * 12 + (d.getMonth() - anchor.getMonth());
   if (mDiff <= 0 || mDiff % iv !== 0) return false;
   if (r.monthMode === "day") return d.getDate() === r.byMonthDay;
   const wd = (d.getDay() + 6) % 7;
-  if (!r.byWeekday.includes(wd)) return false;
+  if (!byWeekday.includes(wd)) return false;
   const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   if (r.setPos === -1) {
     return daysInMonth - d.getDate() < 7; // the last such weekday of the month
@@ -334,7 +339,7 @@ function matchesRecurrence(dIso: string, anchorIso: string, r: Recurrence): bool
 
 /** Next occurrence strictly after the anchor date. */
 export function nextOccurrence(anchorIso: string, r: Recurrence): string {
-  const limit = 31 * Math.max(1, r.interval) * 14 + 420;
+  const limit = 31 * Math.max(1, r.interval || 1) * 14 + 420;
   let cur = addDaysIso(anchorIso, 1);
   for (let i = 0; i < limit; i++) {
     if (matchesRecurrence(cur, anchorIso, r)) return cur;
@@ -345,17 +350,18 @@ export function nextOccurrence(anchorIso: string, r: Recurrence): string {
 
 export function describeRecurrence(r: Recurrence | null): string {
   if (!r) return "Once";
-  const iv = Math.max(1, r.interval);
+  const iv = Math.max(1, r.interval || 1);
+  const byWeekday = Array.isArray(r.byWeekday) ? r.byWeekday : [];
   if (r.freq === "daily") return iv === 1 ? "Every day" : `Every ${iv} days`;
   if (r.freq === "weekly") {
-    const days = [...r.byWeekday].sort((a, b) => a - b).map((w) => WEEKDAYS_SHORT[w]).join(" · ");
+    const days = [...byWeekday].sort((a, b) => a - b).map((w) => WEEKDAYS_SHORT[w]).join(" · ");
     if (iv === 1) return days ? `Every ${days}` : "Every week";
     return days ? `Every ${iv} wks on ${days}` : `Every ${iv} weeks`;
   }
   if (r.monthMode === "day") {
     return iv === 1 ? `Monthly on day ${r.byMonthDay}` : `Every ${iv} months on day ${r.byMonthDay}`;
   }
-  const day = WEEKDAYS_FULL[r.byWeekday[0] ?? 0];
+  const day = WEEKDAYS_FULL[byWeekday[0] ?? 0];
   return iv === 1
     ? `The ${setPosLabel(r.setPos)} ${day} of the month`
     : `Every ${iv} months, the ${setPosLabel(r.setPos)} ${day}`;
@@ -369,31 +375,113 @@ export interface StreakStats {
   longestGap: number; // longest skipping streak
   total: number;
 }
-export function streakStats(dates: string[]): StreakStats {
+
+/**
+ * Checks whether a habit is scheduled on a given ISO date (`yyyy-mm-dd`).
+ * Weekday convention matches LifeLog (`0 = Monday ... 6 = Sunday`).
+ */
+export function isHabitScheduledOnDay(
+  h: Pick<Habit, "frequency" | "daysOfWeek">,
+  iso: string
+): boolean {
+  if (!h.frequency || h.frequency === "daily") return true;
+  const wd = (parseIso(iso).getDay() + 6) % 7;
+  if (h.frequency === "weekdays") return wd >= 0 && wd <= 4;
+  if (h.frequency === "custom") {
+    if (!h.daysOfWeek || h.daysOfWeek.length === 0) return true;
+    return h.daysOfWeek.includes(wd);
+  }
+  return true;
+}
+
+function isWeekdayScheduled(
+  h: Pick<Habit, "frequency" | "daysOfWeek">,
+  dNum: number
+): boolean {
+  // dayNum is Math.floor(Date.UTC(y, m-1, d) / 86400000); 1970-01-01 was Thursday (wd=3)
+  const wd = (((dNum + 3) % 7) + 7) % 7;
+  if (!h.frequency || h.frequency === "daily") return true;
+  if (h.frequency === "weekdays") return wd >= 0 && wd <= 4;
+  if (h.frequency === "custom") {
+    if (!h.daysOfWeek || h.daysOfWeek.length === 0) return true;
+    return h.daysOfWeek.includes(wd);
+  }
+  return true;
+}
+
+export function streakStats(
+  dates: string[],
+  habit?: Pick<Habit, "frequency" | "daysOfWeek">,
+  refTodayIso = todayIso()
+): StreakStats {
   const nums = [...new Set(dates)].map(dayNum).sort((a, b) => a - b);
   if (nums.length === 0) return { current: 0, longest: 0, shortest: 0, longestGap: 0, total: 0 };
+
+  const hasCustomSchedule = !!(habit && habit.frequency && habit.frequency !== "daily");
+  const missedScheduledBetween = (fromNum: number, toNum: number): number => {
+    if (!hasCustomSchedule || !habit) {
+      return Math.max(0, toNum - fromNum - 1);
+    }
+    let missed = 0;
+    for (let d = fromNum + 1; d < toNum; d++) {
+      if (isWeekdayScheduled(habit, d)) missed++;
+    }
+    return missed;
+  };
+
   const runs: number[] = [];
   let run = 1;
+  let longestGap = 0;
   for (let i = 1; i < nums.length; i++) {
-    if (nums[i] === nums[i - 1] + 1) run++;
+    const missed = missedScheduledBetween(nums[i - 1], nums[i]);
+    longestGap = Math.max(longestGap, missed);
+    if (missed === 0) run++;
     else {
       runs.push(run);
       run = 1;
     }
   }
   runs.push(run);
-  let longestGap = 0;
-  for (let i = 1; i < nums.length; i++) longestGap = Math.max(longestGap, nums[i] - nums[i - 1] - 1);
-  const today = dayNum(todayIso());
-  const last = nums[nums.length - 1];
+
+  const today = dayNum(refTodayIso);
+  const completedSet = new Set(nums);
   let current = 0;
-  if (last === today || last === today - 1) {
-    current = 1;
-    for (let i = nums.length - 2; i >= 0; i--) {
-      if (nums[i] === nums[i + 1] - 1) current++;
-      else break;
+  if (!hasCustomSchedule || !habit) {
+    const last = nums[nums.length - 1];
+    if (last === today || last === today - 1) {
+      current = 1;
+      for (let i = nums.length - 2; i >= 0; i--) {
+        if (nums[i] === nums[i + 1] - 1) current++;
+        else break;
+      }
+    }
+  } else {
+    // Allow today to still be pending if uncompleted, or skip unscheduled rest days cleanly
+    const missedAfterLast = missedScheduledBetween(nums[nums.length - 1], today + 1);
+    const todayMissedAllowance =
+      isWeekdayScheduled(habit, today) && !completedSet.has(today) ? 1 : 0;
+    if (nums[nums.length - 1] <= today && missedAfterLast <= todayMissedAllowance) {
+      current = 1;
+      for (let i = nums.length - 2; i >= 0; i--) {
+        if (missedScheduledBetween(nums[i], nums[i + 1]) === 0) current++;
+        else break;
+      }
+    } else if (nums[nums.length - 1] > today) {
+      // Future completion edge case: anchor from latest day <= today
+      const uptoToday = nums.filter((n) => n <= today);
+      if (uptoToday.length > 0) {
+        const missedFromLastPast = missedScheduledBetween(uptoToday[uptoToday.length - 1], today + 1);
+        if (missedFromLastPast <= todayMissedAllowance) {
+          current = 1;
+          for (let i = uptoToday.length - 2; i >= 0; i--) {
+            if (missedScheduledBetween(uptoToday[i], uptoToday[i + 1]) === 0) current++;
+            else break;
+          }
+        }
+      }
     }
   }
+
   return {
     current,
     longest: Math.max(...runs),

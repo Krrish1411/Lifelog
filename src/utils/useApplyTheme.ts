@@ -76,9 +76,7 @@ export function useApplyTheme(s: Settings) {
     const fontDef = FONT_PAIRS[s.fontPair];
     const fam = s.customFontName
       ? `'${CUSTOM_FONT_FAMILY}', sans-serif`
-      : s.fontPair === "system"
-      ? fontDef?.family ?? "system-ui, sans-serif"
-      : `'${fontDef?.family ?? "Inter"}', sans-serif`;
+      : fontDef?.family ?? "'Inter', system-ui, sans-serif";
     root.style.setProperty("--font-body", fam);
     root.style.setProperty("--font-display", fam);
     document.body.style.fontFamily = fam;

@@ -1,5 +1,6 @@
 import { AppVersionInfo, APP_VERSION } from "../types";
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
+import { todayIso } from "./core";
 
 const REMOTE_VERSION_URL =
   "https://raw.githubusercontent.com/Krrish1411/Lifelog-Releases/main/version.json";
@@ -100,7 +101,7 @@ export async function checkDailyUpdate(
   currentVersion: string = APP_VERSION
 ): Promise<AppVersionInfo | null> {
   try {
-    const todayDate = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
+    const todayDate = todayIso(); // "YYYY-MM-DD"
     const lastCheckDate = typeof window !== "undefined" ? localStorage.getItem(DAILY_CHECK_DATE_KEY) : null;
 
     // Only query on the very first launch of each calendar day

@@ -1,7 +1,7 @@
 import type { State, Task, Note, Habit, Project, Session, DayLog } from "../types";
 
 export type SyncRole = "host" | "client";
-export type SyncStatus = "idle" | "connecting" | "connected" | "syncing" | "error";
+export type SyncStatus = "idle" | "connecting" | "verifying" | "connected" | "syncing" | "error";
 
 export interface DeviceStats {
   taskCount: number;
@@ -32,6 +32,7 @@ export type SyncMessage =
   | { type: "MASTER_SETUP_EVENT"; mode: "clone_to_peer" | "two_way"; masterDeviceName: string; timestamp: number }
   | { type: "ROLE_SELECTION"; mode: "clone_to_peer" | "two_way"; masterDeviceName: string; timestamp: number }
   | { type: "DELTA_STATE"; delta: PartialStateDelta; timestamp: number }
+  | { type: "SAS_APPROVED"; timestamp: number }
   | { type: "PING"; timestamp: number }
   | { type: "PONG"; timestamp: number }
   | { type: "DISCONNECT"; timestamp: number };
@@ -51,7 +52,8 @@ export interface PartialStateDelta {
 
 export interface EncryptedSyncPacket {
   iv: string; // base64 IV
-  salt: string; // base64 salt
+  salt: string; // base64 salt (empty for ECDH+HKDF session key)
   ciphertext: string; // base64 AES-GCM ciphertext
   tagLength: number;
+  aad?: string; // optional roomId AAD
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Flame, Lightbulb, Settings2, Target, Clock, Printer, Check, Search, Pause, Sparkles, CheckCircle2 } from "lucide-react";
 import { useApp } from "../store";
+import { useMinuteTick } from "../context/TimerTickContext";
 import {
   MONTHS, WEEKDAYS_SHORT, addDaysIso, fmtDayShort, fmtDur, isoDate, listDates, parseIso,
   sessionMinutes, streakStats, todayIso, weekStartIso, fmtClock, getSessionActiveIntervals,
@@ -12,7 +13,8 @@ import { SessionTimelineBranch } from "../components/SessionTimelineBranch";
 type Preset = "week" | "last7" | "month" | "last30" | "all" | "custom";
 
 export function ReportsView() {
-  const { state, setView, liveTick } = useApp();
+  const { state, setView, setPendingProjectFilterId, setPendingTagFilter } = useApp();
+  const minuteTick = useMinuteTick();
   const today = todayIso();
   const [preset, setPreset] = useState<Preset>("month");
   const [from, setFrom] = useState(() => {
@@ -47,23 +49,23 @@ export function ReportsView() {
 
   const sessions = useMemo(
     () => state.sessions.filter((s) => { const d = isoDate(new Date(s.startedAt)); return d >= from && d <= to; }),
-    [state.sessions, from, to, liveTick],
+    [state.sessions, from, to, minuteTick],
   );
 
   // Pure work sessions (exclude Life Log routine streams so deep work stats stay clean, include unassigned focus sessions)
   const workSessions = useMemo(
     () => sessions.filter((s) => s.mode !== "break" && (!s.taskId || !isLifeTask(s.taskId))),
-    [sessions, state.tasks, liveTick],
+    [sessions, state.tasks, minuteTick],
   );
   const totalMin = useMemo(
     () => workSessions.reduce((a, s) => a + sessionMinutes(s), 0),
-    [workSessions, liveTick],
+    [workSessions, minuteTick],
   );
 
   // Sessions tracked on Life Log tasks
   const lifeSessions = useMemo(
     () => sessions.filter((s) => s.taskId && s.mode !== "break" && isLifeTask(s.taskId)),
-    [sessions, state.tasks, liveTick],
+    [sessions, state.tasks, minuteTick],
   );
 
   const w = state.settings.reportWidgets;
@@ -89,7 +91,7 @@ export function ReportsView() {
       }
     }
     return b.map((v) => Math.round(v));
-  }, [workSessions, liveTick]);
+  }, [workSessions, minuteTick]);
   const peakHour = hourBuckets.indexOf(Math.max(...hourBuckets));
 
   /* ---- projects / tags ---- */
@@ -109,7 +111,7 @@ export function ReportsView() {
       }
     }
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
-  }, [workSessions, state.tasks, liveTick]);
+  }, [workSessions, state.tasks, minuteTick]);
   const byTag = useMemo(() => {
     const m = new Map<string, number>();
     for (const s of workSessions) {
@@ -118,7 +120,7 @@ export function ReportsView() {
       for (const tag of t.tags) m.set(tag, (m.get(tag) ?? 0) + sessionMinutes(s));
     }
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
-  }, [workSessions, state.tasks, liveTick]);
+  }, [workSessions, state.tasks, minuteTick]);
 
   /* ---- completed work tasks + estimates (exclude routine life checklist) ---- */
   const completedIn = useMemo(() => {
@@ -708,7 +710,7 @@ export function ReportsView() {
         ))}
 
         {/* Breakdown Pair: Projects (1-col) + Tags (1-col) */}
-        {w.projects && widgetCard("Projects", "tracked in range", (
+        {w.projects && widgetCard("Projects", "tracked in range — click to filter tasks", (
           byProject.length === 0 ? <div className="py-6 text-center text-[12.5px]" style={{ color: "var(--mut)" }}>No tracked time in range.</div> : (
             <div className="flex max-h-[300px] flex-col overflow-y-auto pr-1">
               {byProject.map(([pid, min]) => {
@@ -716,19 +718,45 @@ export function ReportsView() {
                   return <BarRow key="unassigned" label={<>⚡ Quick Focus (No Task)</>} value={min} max={byProject[0][1]} color="var(--accent)" right={`${fmtDur(min)} · ${Math.round((min / Math.max(1, totalMin)) * 100)}%`} />;
                 }
                 const p = state.projects.find((x) => x.id === pid);
-                return <BarRow key={pid} label={<>{p?.emoji} {p?.name ?? "Deleted project"}</>} value={min} max={byProject[0][1]} color={p?.color ?? "var(--accent)"} right={`${fmtDur(min)} · ${Math.round((min / Math.max(1, totalMin)) * 100)}%`} />;
+                return (
+                  <BarRow
+                    key={pid}
+                    label={<>{p?.emoji} {p?.name ?? "Deleted project"}</>}
+                    value={min}
+                    max={byProject[0][1]}
+                    color={p?.color ?? "var(--accent)"}
+                    right={`${fmtDur(min)} · ${Math.round((min / Math.max(1, totalMin)) * 100)}%`}
+                    onClick={
+                      p
+                        ? () => {
+                            setPendingProjectFilterId(p.id);
+                            setView("tasks");
+                          }
+                        : undefined
+                    }
+                  />
+                );
               })}
             </div>
           )
         ))}
 
-        {w.tags && widgetCard("Tags", "tracked via task tags", (
+        {w.tags && widgetCard("Tags", "tracked via task tags — click to filter tasks", (
           byTag.length === 0 ? <div className="py-6 text-center text-[12.5px]" style={{ color: "var(--mut)" }}>No tags on tracked tasks in range.</div> : (
             <div className="flex max-h-[300px] flex-col overflow-y-auto pr-1">
               {byTag.map(([tag, min]) => (
-                <BarRow key={tag}
+                <BarRow
+                  key={tag}
                   label={<><span className="h-[8px] w-[8px] rounded-full" style={{ background: state.tagColors[tag] ?? "var(--accent)" }} /> {tag}</>}
-                  value={min} max={byTag[0][1]} color={state.tagColors[tag] ?? "var(--accent)"} right={fmtDur(min)} />
+                  value={min}
+                  max={byTag[0][1]}
+                  color={state.tagColors[tag] ?? "var(--accent)"}
+                  right={fmtDur(min)}
+                  onClick={() => {
+                    setPendingTagFilter(tag);
+                    setView("tasks");
+                  }}
+                />
               ))}
             </div>
           )

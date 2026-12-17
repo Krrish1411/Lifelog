@@ -1,24 +1,25 @@
 import type { State, Task, Note, Habit, Project, Session, DayLog } from "../types";
 import type { SyncMessage, SyncStatus, SyncPeerInfo, PartialStateDelta, EncryptedSyncPacket, SyncTransport, DeviceStats } from "./syncTypes";
-import { encryptSyncMessage, decryptSyncMessage } from "./syncCrypto";
-import { getDeviceKey, decryptText } from "../utils/crypto";
+import {
+  encryptSyncMessage,
+  decryptSyncMessage,
+  generateRoomPairing,
+  generateEphemeralKeyPair,
+  exportPublicKeyB64,
+  importPublicKeyB64,
+  deriveSessionKey,
+  base64UrlToBytes,
+} from "./syncCrypto";
+import { getActiveVaultKey } from "../security/masterKey";
+import { decryptText } from "../utils/crypto";
 import { cleanSeedData, isFreshSeedState } from "../utils/cleanSeed";
 
-const SYNC_STORAGE_KEY = "lifelog.sync.activeSession";
+const SYNC_LEGACY_KEY = "lifelog.sync.activeSession";
 
 export const RELAY_SERVERS = [
   "https://ntfy.envs.net",
   "https://ntfy.sh",
 ];
-
-interface SavedSyncSession {
-  pin: string;
-  secret: string;
-  role: "host" | "joiner";
-  deviceName: string;
-  peer?: SyncPeerInfo | null;
-  relayServer?: string;
-}
 
 function detectPlatform(): SyncPeerInfo["platform"] {
   if (typeof navigator === "undefined") return "web";
@@ -40,14 +41,14 @@ const STUN_SERVERS: RTCConfiguration = {
   ],
 };
 
-export interface SyncTicket {
-  sdp: string;
-  type: "offer" | "answer";
-  secret: string; // 256-bit shared encryption key
-  deviceName: string;
+export interface HostSessionResult {
+  roomId: string;
+  roomCode: string;
+  qrPayload: string;
+  stop: () => void;
 }
 
-type SyncStatusListener = (status: SyncStatus, peer?: SyncPeerInfo) => void;
+type SyncStatusListener = (status: SyncStatus, peer?: SyncPeerInfo, sasCode?: string | null) => void;
 type StateApplyListener = (updater: (prev: State) => State) => void;
 
 /**
@@ -105,7 +106,7 @@ async function queryRelayJson(
           const evt = JSON.parse(lines[i]);
           if (evt.event === "message" && evt.message) {
             const parsed = JSON.parse(evt.message);
-            if (parsed && (parsed.secret || parsed.pin || parsed.hostPeer)) {
+            if (parsed && parsed.hostPubB64 && parsed.hostPeer) {
               return { data: parsed, relayUrl: base };
             }
           }
@@ -119,7 +120,19 @@ async function queryRelayJson(
 class WebRTCSyncEngine {
   private pc: RTCPeerConnection | null = null;
   private channel: RTCDataChannel | null = null;
-  private sharedSecret: string = "";
+
+  // Ephemeral ECDH P-256 + HKDF-SHA256 session state (kept strictly in RAM)
+  private sessionAesKey: CryptoKey | null = null;
+  private myKeyPair: CryptoKeyPair | null = null;
+  private myPubB64: string = "";
+  private activeRoomId: string = "";
+  private activeRoomCode: string = "";
+  private pairingSaltBytes: Uint8Array | null = null;
+  private sasCode: string | null = null;
+  private localSasApproved: boolean = false;
+  private peerSasApproved: boolean = false;
+  private qrPinned: boolean = false;
+
   private status: SyncStatus = "idle";
   private connectedPeer: SyncPeerInfo | null = null;
   private transportType: SyncTransport = "relay";
@@ -128,137 +141,51 @@ class WebRTCSyncEngine {
   private masterSetupListeners: Set<(event: { mode: "clone_to_peer" | "two_way"; masterDeviceName: string }) => void> = new Set();
   private roleSelectionListeners: Set<(event: { mode: "clone_to_peer" | "two_way"; masterDeviceName: string }) => void> = new Set();
   private peerDisconnectListeners: Set<() => void> = new Set();
-  private heartbeatTimer: any = null;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private lastHeartbeatReceived: number = Date.now();
 
   // Relay SSE / streaming state
   private eventSource: EventSource | null = null;
   private outgoingTopic: string = "";
   private incomingTopic: string = "";
-  private activePin: string | null = null;
   private isHost: boolean = false;
   private activeRelayServer: string = RELAY_SERVERS[0];
   private localStateGetter: (() => State | null) | null = null;
   private processedMessageIds: Set<string> = new Set();
 
   constructor() {
-    if (typeof window !== "undefined") {
-      // Auto-reconnect once on boot if pairing exists
-      setTimeout(() => this.tryAutoReconnect(), 800);
-
-      // Reconnect when network returns online
-      window.addEventListener("online", () => {
-        if (this.status === "idle" || this.status === "connecting") {
-          this.tryAutoReconnect();
-        }
-      });
-
-      // Probe reconnect when app or mobile tab regains visibility / focus
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") {
-          if (this.status !== "connected" && this.status !== "syncing") {
-            this.tryAutoReconnect();
-          }
-        }
-      });
-
-      window.addEventListener("focus", () => {
-        if (this.status !== "connected" && this.status !== "syncing") {
-          this.tryAutoReconnect();
-        }
-      });
-
-      // Background heartbeat: periodically probe SSE liveness if paired session exists
-      setInterval(() => {
-        if (this.status !== "connected" && this.status !== "syncing") {
-          const raw = typeof localStorage !== "undefined" ? localStorage.getItem(SYNC_STORAGE_KEY) : null;
-          if (raw) {
-            this.tryAutoReconnect();
-          }
-        }
-      }, 25000);
+    if (typeof localStorage !== "undefined") {
+      try {
+        // Purge any legacy plaintext session secret
+        localStorage.removeItem(SYNC_LEGACY_KEY);
+      } catch {}
     }
   }
 
+  public isSasVerified(): boolean {
+    return !!this.sessionAesKey && (this.qrPinned || (this.localSasApproved && this.peerSasApproved));
+  }
+
+  public getSasCode(): string | null {
+    return this.sasCode;
+  }
+
+  public isLocalSasApproved(): boolean {
+    return this.localSasApproved;
+  }
+
   public getLocalPeerInfo(overrideName?: string): SyncPeerInfo {
+    const rnd = Array.from(crypto.getRandomValues(new Uint8Array(4)))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
     return {
-      deviceId: (this.isHost ? "host-" : "joiner-") + Date.now().toString(36),
+      deviceId: (this.isHost ? "host-" : "joiner-") + rnd,
       deviceName: overrideName || (this.isHost ? "Host Device" : "Joiner Device"),
       platform: detectPlatform(),
       connectedAt: Date.now(),
       stats: this.getLocalStats(),
       relayServer: this.activeRelayServer,
     };
-  }
-
-  public tryAutoReconnect(): void {
-    if (this.status === "connected" || this.status === "syncing") return;
-    try {
-      const raw = typeof localStorage !== "undefined" ? localStorage.getItem(SYNC_STORAGE_KEY) : null;
-      if (!raw) return;
-      const session: SavedSyncSession = JSON.parse(raw);
-      if (!session.pin || !session.secret) return;
-
-      this.isHost = session.role === "host";
-      this.activePin = session.pin;
-      this.sharedSecret = session.secret;
-      this.activeRelayServer = session.relayServer || RELAY_SERVERS[0];
-      this.transportType = "relay";
-      this.outgoingTopic = this.isHost ? `lifelog-sync-${session.pin}-h2j` : `lifelog-sync-${session.pin}-j2h`;
-      this.incomingTopic = this.isHost ? `lifelog-sync-${session.pin}-j2h` : `lifelog-sync-${session.pin}-h2j`;
-
-      const selfPeer = this.getLocalPeerInfo(session.deviceName);
-
-      // Listen on SSE stream
-      this.startRelayListener(this.incomingTopic, selfPeer, this.activeRelayServer);
-
-      // Set connecting status (NOT connected until peer responds)
-      this.setStatus("connecting", session.peer || undefined);
-
-      // Probe peer with a single HANDSHAKE
-      setTimeout(() => {
-        if (this.status === "connecting") {
-          this.sendRelayMessage({
-            type: "HANDSHAKE",
-            peer: selfPeer,
-            lastSyncTs: Date.now(),
-          }).catch(() => {});
-        }
-      }, 1000);
-
-      // If host, initiate WebRTC offer negotiation over relay to upgrade to direct P2P DataChannel
-      if (this.isHost) {
-        setTimeout(async () => {
-          try {
-            if (this.pc) {
-              try { this.pc.close(); } catch {}
-              this.pc = null;
-            }
-            this.pc = new RTCPeerConnection(STUN_SERVERS);
-            const ch = this.pc.createDataChannel("lifelog-sync", { ordered: true });
-            this.setupChannel(ch);
-
-            const offer = await this.pc.createOffer();
-            await this.pc.setLocalDescription(offer);
-            await this.waitForAllIceCandidates(this.pc, 1000);
-
-            await this.sendRelayMessage({
-              type: "SDP_OFFER",
-              sdpOffer: JSON.stringify(this.pc.localDescription),
-              peer: selfPeer,
-            });
-          } catch (e) {
-            console.warn("[Sync] Auto-reconnect WebRTC offer error:", e);
-          }
-        }, 1500);
-      }
-    } catch (e) {
-      console.warn("[Sync] Auto reconnect error:", e);
-    }
-  }
-
-  public reconnect(): void {
-    this.tryAutoReconnect();
   }
 
   public getStatus(): SyncStatus {
@@ -279,7 +206,7 @@ class WebRTCSyncEngine {
 
   public onStatusChange(listener: SyncStatusListener): () => void {
     this.statusListeners.add(listener);
-    listener(this.status, this.connectedPeer ?? undefined);
+    listener(this.status, this.connectedPeer ?? undefined, this.sasCode);
     return () => this.statusListeners.delete(listener);
   }
 
@@ -294,7 +221,7 @@ class WebRTCSyncEngine {
   }
 
   public async sendMasterSetupEvent(mode: "clone_to_peer" | "two_way", masterDeviceName: string): Promise<void> {
-    if (this.status !== "connected") return;
+    if (!this.isSasVerified()) return;
     await this.sendMessage({
       type: "MASTER_SETUP_EVENT",
       mode,
@@ -314,7 +241,7 @@ class WebRTCSyncEngine {
   }
 
   public async sendRoleSelection(mode: "clone_to_peer" | "two_way", masterDeviceName: string): Promise<void> {
-    if (this.status !== "connected") return;
+    if (!this.isSasVerified()) return;
     await this.sendMessage({
       type: "ROLE_SELECTION",
       mode,
@@ -323,21 +250,35 @@ class WebRTCSyncEngine {
     });
   }
 
+  /**
+   * Called when user confirms the 6-digit SAS code matches on both devices.
+   */
+  public async approveSas(): Promise<void> {
+    if (!this.sessionAesKey) return;
+    this.localSasApproved = true;
+    await this.sendEncryptedControlMessage({
+      type: "SAS_APPROVED",
+      timestamp: Date.now(),
+    });
+    if (this.peerSasApproved) {
+      this.setStatus("connected", this.connectedPeer);
+    } else {
+      this.setStatus("verifying", this.connectedPeer);
+    }
+  }
+
   private startHeartbeat(): void {
     this.stopHeartbeat();
     this.lastHeartbeatReceived = Date.now();
 
-    // Only send periodic PING over direct WebRTC DataChannel (zero external server load)
     if (this.transportType === "webrtc") {
       this.heartbeatTimer = setInterval(() => {
         if (this.status !== "connected" || this.transportType !== "webrtc") {
           this.stopHeartbeat();
           return;
         }
-        this.sendMessage({ type: "PING", timestamp: Date.now() }).catch(() => {});
-        // If DataChannel silent for >45s, fall back to relay seamlessly
+        this.sendEncryptedControlMessage({ type: "PING", timestamp: Date.now() }).catch(() => {});
         if (Date.now() - this.lastHeartbeatReceived > 45000) {
-          console.warn("[Sync] WebRTC silent >45s, falling back to relay transport");
           this.transportType = "relay";
           this.stopHeartbeat();
         }
@@ -357,28 +298,13 @@ class WebRTCSyncEngine {
     if (peer !== undefined) this.connectedPeer = peer;
     if (status === "connected") {
       this.startHeartbeat();
-      if (this.activePin && this.sharedSecret && typeof localStorage !== "undefined") {
-        try {
-          const saved: SavedSyncSession = {
-            pin: this.activePin,
-            secret: this.sharedSecret,
-            role: this.isHost ? "host" : "joiner",
-            deviceName: this.connectedPeer?.deviceName || "Peer",
-            peer: this.connectedPeer,
-            relayServer: this.activeRelayServer,
-          };
-          localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(saved));
-        } catch {}
-      }
     } else {
       this.stopHeartbeat();
     }
     for (const l of this.statusListeners) {
-      l(this.status, this.connectedPeer ?? undefined);
+      l(this.status, this.connectedPeer ?? undefined, this.sasCode);
     }
   }
-
-  /* ------------------- Relay SSE Transport (Instant & 100% Reliable) ------------------- */
 
   private async extractMessagePayload(data: any): Promise<string> {
     if (data.attachment && data.attachment.url) {
@@ -409,7 +335,6 @@ class WebRTCSyncEngine {
         const data = JSON.parse(e.data);
         if (data.event !== "message") return;
 
-        // Prevent duplicate processing if reconnected
         if (data.id && this.processedMessageIds.has(data.id)) return;
         if (data.id) {
           this.processedMessageIds.add(data.id);
@@ -420,10 +345,26 @@ class WebRTCSyncEngine {
         }
 
         const payload = await this.extractMessagePayload(data);
-        if (!payload || !this.sharedSecret) return;
+        if (!payload) return;
 
-        const packet: EncryptedSyncPacket = JSON.parse(payload);
-        const msg: SyncMessage = await decryptSyncMessage(packet, this.sharedSecret);
+        const parsed = JSON.parse(payload);
+
+        // Handle unencrypted ECDH public-key exchange packet on Host
+        if (
+          this.isHost &&
+          parsed.type === "KEY_EXCHANGE" &&
+          parsed.joinerPubB64 &&
+          this.myKeyPair &&
+          this.pairingSaltBytes
+        ) {
+          await this.handleJoinerKeyExchange(parsed, selfPeer);
+          return;
+        }
+
+        if (!this.sessionAesKey) return;
+
+        const packet = parsed as EncryptedSyncPacket;
+        const msg = await decryptSyncMessage(packet, this.sessionAesKey, this.activeRoomId);
         await this.handleIncomingMessage(msg, selfPeer);
       } catch (err) {
         console.warn("[Sync] Error decoding incoming relay packet:", err);
@@ -435,13 +376,65 @@ class WebRTCSyncEngine {
     };
   }
 
+  private async handleJoinerKeyExchange(
+    kx: {
+      joinerPeer: SyncPeerInfo;
+      joinerPubB64: string;
+      sdpAnswer?: string;
+      qrPinned?: boolean;
+    },
+    selfPeer: SyncPeerInfo
+  ) {
+    if (!this.myKeyPair || !this.pairingSaltBytes) return;
+
+    const peerPub = await importPublicKeyB64(kx.joinerPubB64);
+    const { aesKey, sasCode } = await deriveSessionKey(
+      this.myKeyPair.privateKey,
+      peerPub,
+      this.pairingSaltBytes,
+      this.myPubB64,
+      kx.joinerPubB64
+    );
+
+    this.sessionAesKey = aesKey;
+    this.sasCode = sasCode;
+    this.connectedPeer = kx.joinerPeer;
+    this.qrPinned = !!kx.qrPinned;
+
+    if (kx.qrPinned) {
+      this.localSasApproved = true;
+      this.peerSasApproved = true;
+    }
+
+    if (kx.sdpAnswer && this.pc && this.pc.signalingState !== "closed" && !this.pc.currentRemoteDescription) {
+      try {
+        const desc = JSON.parse(kx.sdpAnswer) as RTCSessionDescriptionInit;
+        await this.pc.setRemoteDescription(desc);
+      } catch (e) {
+        console.warn("[Sync] Failed to set remote WebRTC answer:", e);
+      }
+    }
+
+    await this.sendEncryptedControlMessage({
+      type: "HANDSHAKE_ACK",
+      peer: { ...selfPeer, stats: this.getLocalStats() },
+      lastSyncTs: Date.now(),
+    });
+
+    if (this.isSasVerified()) {
+      this.setStatus("connected", kx.joinerPeer);
+    } else {
+      this.setStatus("verifying", kx.joinerPeer);
+    }
+  }
+
   private waitForAllIceCandidates(pc: RTCPeerConnection, maxMs: number = 1200): Promise<void> {
     return new Promise((resolve) => {
       if (pc.iceGatheringState === "complete") {
         resolve();
         return;
       }
-      let timer: any = null;
+      let timer: ReturnType<typeof setTimeout> | null = null;
       const check = () => {
         if (pc.iceGatheringState === "complete") {
           pc.removeEventListener("icegatheringstatechange", check);
@@ -460,12 +453,11 @@ class WebRTCSyncEngine {
   private setupChannel(ch: RTCDataChannel) {
     this.channel = ch;
     ch.onopen = () => {
-      console.log("[Sync] WebRTC DataChannel opened! Direct peer-to-peer active.");
       this.transportType = "webrtc";
-      this.setStatus("connected", this.connectedPeer);
-      this.startHeartbeat();
-
-      this.sendMessage({
+      if (this.isSasVerified()) {
+        this.setStatus("connected", this.connectedPeer);
+      }
+      this.sendEncryptedControlMessage({
         type: "HANDSHAKE",
         peer: this.getLocalPeerInfo(),
         lastSyncTs: Date.now(),
@@ -474,15 +466,13 @@ class WebRTCSyncEngine {
     };
 
     ch.onclose = () => {
-      console.warn("[Sync] WebRTC DataChannel closed, falling back to relay.");
       this.channel = null;
       if (this.status === "connected") {
         this.transportType = "relay";
       }
     };
 
-    ch.onerror = (err) => {
-      console.warn("[Sync] WebRTC DataChannel error:", err);
+    ch.onerror = () => {
       if (this.status === "connected") {
         this.transportType = "relay";
       }
@@ -490,8 +480,9 @@ class WebRTCSyncEngine {
 
     ch.onmessage = async (e) => {
       try {
+        if (!this.sessionAesKey) return;
         const rawPacket = JSON.parse(e.data) as EncryptedSyncPacket;
-        const msg = await decryptSyncMessage(rawPacket, this.sharedSecret);
+        const msg = await decryptSyncMessage(rawPacket, this.sessionAesKey, this.activeRoomId);
         await this.handleIncomingMessage(msg);
       } catch (err) {
         console.error("[Sync] Error decoding WebRTC message:", err);
@@ -500,51 +491,40 @@ class WebRTCSyncEngine {
   }
 
   /**
-   * Device 1 (Host): Creates a session with a 6-digit PIN.
-   * Negotiates direct WebRTC DataChannel offer and publishes metadata across relays.
+   * Device 1 (Host): Generates ephemeral ECDH P-256 keypair, 128-bit CSPRNG roomId & salt,
+   * and 8-char Base32 roomCode. NEVER posts any secret or AES key to the relay.
    */
-  public async hostWithPin(
-    pin: string,
+  public async hostSession(
     deviceName: string,
     onProgress?: (msg: string) => void
-  ): Promise<{ stop: () => void }> {
-    this.stopHeartbeat();
-    if (this.eventSource) {
-      try { this.eventSource.close(); } catch {}
-      this.eventSource = null;
-    }
-    if (this.channel) {
-      try { this.channel.close(); } catch {}
-      this.channel = null;
-    }
-    if (this.pc) {
-      try { this.pc.close(); } catch {}
-      this.pc = null;
-    }
+  ): Promise<HostSessionResult> {
+    await this.disconnect(false);
     this.processedMessageIds.clear();
     this.setStatus("connecting");
     this.isHost = true;
-    this.activePin = pin;
     this.transportType = "relay";
 
-    // Generate random 256-bit hex secret
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    this.sharedSecret = Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const { roomId, roomCode, saltBytes, saltB64 } = generateRoomPairing();
+    this.activeRoomId = roomId;
+    this.activeRoomCode = roomCode;
+    this.pairingSaltBytes = saltBytes;
 
-    this.outgoingTopic = `lifelog-sync-${pin}-h2j`;
-    this.incomingTopic = `lifelog-sync-${pin}-j2h`;
+    onProgress?.("Generating ephemeral ECDH P-256 keys...");
+    this.myKeyPair = await generateEphemeralKeyPair();
+    this.myPubB64 = await exportPublicKeyB64(this.myKeyPair.publicKey);
+
+    this.outgoingTopic = `lifelog-v2-${roomId}-h2j`;
+    this.incomingTopic = `lifelog-v2-${roomId}-j2h`;
 
     const hostPeer: SyncPeerInfo = {
-      deviceId: "host-" + Date.now().toString(36),
+      deviceId: this.getLocalPeerInfo(deviceName).deviceId,
       deviceName,
       platform: detectPlatform(),
       connectedAt: Date.now(),
       stats: this.getLocalStats(),
     };
 
-    onProgress?.("Generating Google STUN direct connection offer...");
-
-    // Create RTCPeerConnection & DataChannel for direct P2P
+    onProgress?.("Preparing direct WebRTC offer...");
     let sdpOfferStr = "";
     try {
       this.pc = new RTCPeerConnection(STUN_SERVERS);
@@ -559,28 +539,33 @@ class WebRTCSyncEngine {
       console.warn("[Sync] WebRTC offer generation error (will use relay fallback):", e);
     }
 
-    onProgress?.("Publishing session to secure relays...");
+    onProgress?.("Publishing public ECDH handshake to relays...");
 
+    // Zero-knowledge metadata: ONLY public key & WebRTC offer — NEVER any secret!
     const metaPayload = JSON.stringify({
-      pin,
-      secret: this.sharedSecret,
+      roomId,
+      saltB64,
+      hostPubB64: this.myPubB64,
       hostPeer,
       sdpOffer: sdpOfferStr || undefined,
       createdAt: Date.now(),
     });
 
-    // Publish to all candidate relays for maximum discovery reliability
-    const postRes = await postRelay(`lifelog-sync-${pin}-meta`, metaPayload);
+    const postRes = await postRelay(`lifelog-v2-${roomId}-meta`, metaPayload);
+    await postRelay(`lifelog-v2-${roomCode}-meta`, metaPayload, postRes.relayUrl);
     this.activeRelayServer = postRes.relayUrl;
 
-    onProgress?.("Waiting for peer to enter PIN...");
-
-    // Connect EventSource to receive Joiner packets
+    onProgress?.("Waiting for Device 2 to scan QR or enter Room Code...");
     this.startRelayListener(this.incomingTopic, hostPeer, this.activeRelayServer);
 
+    const qrPayload = `lifelog-v2:${roomId}:${saltB64}:${this.myPubB64}`;
+
     return {
+      roomId,
+      roomCode,
+      qrPayload,
       stop: () => {
-        if (this.status !== "connected") {
+        if (this.status !== "connected" && this.status !== "verifying") {
           this.disconnect(false).catch(() => {});
         }
       },
@@ -588,68 +573,103 @@ class WebRTCSyncEngine {
   }
 
   /**
-   * Device 2 (Joiner): Joins the session using the 6-digit PIN.
-   * Negotiates direct WebRTC answer and sends handshake.
+   * Device 2 (Joiner): Connects via QR payload (`lifelog-v2:roomId:saltB64:hostPubB64`)
+   * or 8-char Base32 Room Code, derives ECDH+HKDF AES-GCM key locally, and sends ONLY its public key.
    */
-  public async joinWithPin(
-    pin: string,
+  public async joinSessionByCodeOrQr(
+    input: string,
     deviceName: string,
     onProgress?: (msg: string) => void
-  ): Promise<void> {
-    this.stopHeartbeat();
-    if (this.eventSource) {
-      try { this.eventSource.close(); } catch {}
-      this.eventSource = null;
-    }
-    if (this.channel) {
-      try { this.channel.close(); } catch {}
-      this.channel = null;
-    }
-    if (this.pc) {
-      try { this.pc.close(); } catch {}
-      this.pc = null;
-    }
+  ): Promise<{ sasCode: string; qrPinned: boolean }> {
+    await this.disconnect(false);
     this.processedMessageIds.clear();
     this.setStatus("connecting");
     this.isHost = false;
-    this.activePin = pin;
     this.transportType = "relay";
 
-    onProgress?.("Locating host session across relays...");
+    const trimmed = input.trim();
+    let roomId = "";
+    let saltB64 = "";
+    let pinnedHostPubB64 = "";
+    let isQr = false;
 
+    if (trimmed.startsWith("lifelog-v2:")) {
+      const parts = trimmed.split(":");
+      if (parts.length < 4) {
+        throw new Error("Invalid LifeLog v2 QR pairing payload.");
+      }
+      roomId = parts[1];
+      saltB64 = parts[2];
+      pinnedHostPubB64 = parts[3];
+      isQr = true;
+    }
+
+    const cleanCode = trimmed.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const lookupTopic = isQr ? `lifelog-v2-${roomId}-meta` : `lifelog-v2-${cleanCode}-meta`;
+
+    onProgress?.("Locating host public handshake...");
     let metaResult: { data: any; relayUrl: string } | null = null;
     for (let attempt = 0; attempt < 6; attempt++) {
-      metaResult = await queryRelayJson(`lifelog-sync-${pin}-meta`);
-      if (metaResult && metaResult.data?.secret && metaResult.data?.hostPeer) break;
+      metaResult = await queryRelayJson(lookupTopic);
+      if (metaResult && metaResult.data?.hostPubB64 && metaResult.data?.hostPeer) break;
       await new Promise((r) => setTimeout(r, 600));
     }
 
     if (!metaResult || !metaResult.data) {
-      throw new Error(
-        `No active host session found with PIN ${pin}. Please verify that the Host device has LifeLog open with the PIN displayed.`
-      );
+      throw new Error("No active host session found. Verify the Room Code or QR is still open on Host.");
     }
 
     const meta = metaResult.data;
-    this.activeRelayServer = metaResult.relayUrl;
-    this.sharedSecret = meta.secret;
-    this.outgoingTopic = `lifelog-sync-${pin}-j2h`;
-    this.incomingTopic = `lifelog-sync-${pin}-h2j`;
+    if (isQr && meta.hostPubB64 !== pinnedHostPubB64) {
+      throw new Error("Host public key mismatch — possible relay tampering detected. Aborting.");
+    }
 
-    onProgress?.("Host found! Establishing secure link...");
+    const effectiveRoomId = roomId || meta.roomId;
+    const effectiveSaltB64 = saltB64 || meta.saltB64;
+    const effectiveHostPubB64 = pinnedHostPubB64 || meta.hostPubB64;
+
+    if (!effectiveRoomId || !effectiveSaltB64 || !effectiveHostPubB64) {
+      throw new Error("Incomplete host ECDH handshake payload.");
+    }
+
+    this.activeRoomId = effectiveRoomId;
+    this.activeRelayServer = metaResult.relayUrl;
+    this.pairingSaltBytes = base64UrlToBytes(effectiveSaltB64);
+    this.outgoingTopic = `lifelog-v2-${effectiveRoomId}-j2h`;
+    this.incomingTopic = `lifelog-v2-${effectiveRoomId}-h2j`;
+    this.qrPinned = isQr;
+
+    onProgress?.("Deriving ECDH P-256 + HKDF-SHA256 session key...");
+    this.myKeyPair = await generateEphemeralKeyPair();
+    this.myPubB64 = await exportPublicKeyB64(this.myKeyPair.publicKey);
+    const hostPub = await importPublicKeyB64(effectiveHostPubB64);
+
+    const { aesKey, sasCode } = await deriveSessionKey(
+      this.myKeyPair.privateKey,
+      hostPub,
+      this.pairingSaltBytes,
+      this.myPubB64,
+      effectiveHostPubB64
+    );
+
+    this.sessionAesKey = aesKey;
+    this.sasCode = sasCode;
+    if (isQr) {
+      this.localSasApproved = true;
+      this.peerSasApproved = true;
+    }
 
     const joinerPeer: SyncPeerInfo = {
-      deviceId: "joiner-" + Date.now().toString(36),
+      deviceId: this.getLocalPeerInfo(deviceName).deviceId,
       deviceName,
       platform: detectPlatform(),
       connectedAt: Date.now(),
       stats: this.getLocalStats(),
     };
 
-    // Start listener on host's incoming stream
     this.startRelayListener(this.incomingTopic, joinerPeer, this.activeRelayServer);
 
-    // If Host provided SDP offer, answer it for direct WebRTC DataChannel
+    let sdpAnswerStr = "";
     if (meta.sdpOffer) {
       try {
         this.pc = new RTCPeerConnection(STUN_SERVERS);
@@ -661,134 +681,70 @@ class WebRTCSyncEngine {
         const answer = await this.pc.createAnswer();
         await this.pc.setLocalDescription(answer);
         await this.waitForAllIceCandidates(this.pc, 1000);
-
-        // Send SDP Answer to Host via relay
-        await this.sendRelayMessage({
-          type: "SDP_ANSWER",
-          sdpAnswer: JSON.stringify(this.pc.localDescription),
-          peer: joinerPeer,
-        });
+        sdpAnswerStr = JSON.stringify(this.pc.localDescription);
       } catch (e) {
         console.warn("[Sync] WebRTC answer negotiation failed (relay will handle sync):", e);
       }
     }
 
-    // Send immediate HANDSHAKE to Host
-    await this.sendRelayMessage({
-      type: "HANDSHAKE",
-      peer: joinerPeer,
-      lastSyncTs: Date.now(),
-      stats: joinerPeer.stats,
-    });
+    onProgress?.("Sending public ECDH key to Host...");
+    // Publish ONLY Joiner public key + SDP answer — NEVER any secret!
+    await postRelay(
+      this.outgoingTopic,
+      JSON.stringify({
+        type: "KEY_EXCHANGE",
+        joinerPeer,
+        joinerPubB64: this.myPubB64,
+        sdpAnswer: sdpAnswerStr || undefined,
+        qrPinned: isQr,
+      }),
+      this.activeRelayServer
+    );
 
     this.connectedPeer = meta.hostPeer;
-    this.setStatus("connected", meta.hostPeer);
-    onProgress?.(`Connected to ${meta.hostPeer.deviceName}!`);
+    if (isQr) {
+      this.setStatus("connected", meta.hostPeer);
+      onProgress?.(`Verified & connected to ${meta.hostPeer.deviceName}!`);
+    } else {
+      this.setStatus("verifying", meta.hostPeer);
+      onProgress?.(`Verify 6-digit SAS code (${sasCode}) on both devices before syncing.`);
+    }
+
+    return { sasCode, qrPinned: isQr };
   }
 
-  private async sendRelayMessage(msg: SyncMessage): Promise<void> {
-    if (!this.outgoingTopic || !this.sharedSecret) return;
-    try {
-      const packet = await encryptSyncMessage(msg, this.sharedSecret);
+  private async sendEncryptedControlMessage(msg: SyncMessage): Promise<void> {
+    if (!this.sessionAesKey) return;
+    if (this.channel && this.channel.readyState === "open") {
+      try {
+        const packet = await encryptSyncMessage(msg, this.sessionAesKey, this.activeRoomId);
+        this.channel.send(JSON.stringify(packet));
+        return;
+      } catch {
+        this.transportType = "relay";
+      }
+    }
+    if (this.outgoingTopic) {
+      const packet = await encryptSyncMessage(msg, this.sessionAesKey, this.activeRoomId);
       const res = await postRelay(this.outgoingTopic, JSON.stringify(packet), this.activeRelayServer);
       if (res.ok && res.relayUrl !== this.activeRelayServer) {
         this.activeRelayServer = res.relayUrl;
       }
-    } catch (e) {
-      console.error("[Sync] Failed to send relay packet:", e);
     }
-  }
-
-  /* ------------------- WebRTC Air-Gapped / Manual Ticket Fallback ------------------- */
-
-  public async createSession(deviceName: string): Promise<string> {
-    await this.disconnect(false);
-    this.setStatus("connecting");
-    this.transportType = "webrtc";
-
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    this.sharedSecret = Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
-
-    this.pc = new RTCPeerConnection(STUN_SERVERS);
-    this.channel = this.pc.createDataChannel("lifelog-sync", { ordered: true });
-    this.setupChannel(this.channel);
-
-    const offer = await this.pc.createOffer();
-    await this.pc.setLocalDescription(offer);
-
-    await this.waitForAllIceCandidates(this.pc, 3000);
-
-    const ticket: SyncTicket = {
-      type: "offer",
-      sdp: JSON.stringify(this.pc.localDescription),
-      secret: this.sharedSecret,
-      deviceName,
-    };
-
-    return btoa(JSON.stringify(ticket));
-  }
-
-  public async joinSession(rawTicket: string, deviceName: string): Promise<string> {
-    await this.disconnect(false);
-    this.setStatus("connecting");
-    this.transportType = "webrtc";
-
-    const parsed: SyncTicket = JSON.parse(atob(rawTicket.trim()));
-    this.sharedSecret = parsed.secret;
-
-    this.pc = new RTCPeerConnection(STUN_SERVERS);
-
-    this.pc.ondatachannel = (e) => {
-      this.channel = e.channel;
-      this.setupChannel(this.channel);
-    };
-
-    const offerDesc = JSON.parse(parsed.sdp) as RTCSessionDescriptionInit;
-    await this.pc.setRemoteDescription(offerDesc);
-
-    const answer = await this.pc.createAnswer();
-    await this.pc.setLocalDescription(answer);
-
-    await this.waitForAllIceCandidates(this.pc, 3000);
-
-    const answerTicket: SyncTicket = {
-      type: "answer",
-      sdp: JSON.stringify(this.pc.localDescription),
-      secret: this.sharedSecret,
-      deviceName,
-    };
-
-    return btoa(JSON.stringify(answerTicket));
-  }
-
-  public async acceptAnswer(rawAnswerTicket: string): Promise<void> {
-    if (!this.pc) throw new Error("No active sync session on this device.");
-    const parsed: SyncTicket = JSON.parse(atob(rawAnswerTicket.trim()));
-    const answerDesc = JSON.parse(parsed.sdp) as RTCSessionDescriptionInit;
-    await this.pc.setRemoteDescription(answerDesc);
   }
 
   /* ------------------- Unified Messaging & State Synchronization ------------------- */
 
   public async sendMessage(msg: SyncMessage): Promise<void> {
-    if (this.channel && this.channel.readyState === "open") {
-      try {
-        const packet = await encryptSyncMessage(msg, this.sharedSecret);
-        this.channel.send(JSON.stringify(packet));
-        return;
-      } catch (e) {
-        console.warn("[Sync] WebRTC send failed, falling back to relay:", e);
-        this.transportType = "relay";
-      }
+    // Hard gate: NEVER transmit vault data before SAS confirmation or QR public-key pin match
+    if (!this.isSasVerified()) {
+      throw new Error("Session not verified yet. Confirm the 6-digit SAS code before transmitting data.");
     }
-
-    if (this.outgoingTopic && this.sharedSecret) {
-      await this.sendRelayMessage(msg);
-    }
+    await this.sendEncryptedControlMessage(msg);
   }
 
   public async broadcastDelta(delta: PartialStateDelta): Promise<void> {
-    if (this.status !== "connected") return;
+    if (this.status !== "connected" || !this.isSasVerified()) return;
     await this.sendMessage({
       type: "DELTA_STATE",
       delta,
@@ -811,13 +767,13 @@ class WebRTCSyncEngine {
   }
 
   public async forceCloneToPeer(state: State, masterDeviceName?: string): Promise<void> {
-    if (this.status !== "connected") return;
+    if (this.status !== "connected" || !this.isSasVerified()) return;
     this.setStatus("syncing");
     try {
       let payloadState = state;
       if (state.notes && state.notes.length > 0) {
         try {
-          const key = await getDeviceKey();
+          const key = await getActiveVaultKey();
           const safeNotes = await Promise.all(
             state.notes.map(async (n) => {
               if (n.blob && n.blob.plain === undefined && (n.blob.d || n.blob.iv)) {
@@ -849,13 +805,13 @@ class WebRTCSyncEngine {
   }
 
   public async broadcastFullState(state: State, filterSeed = true): Promise<void> {
-    if (this.status !== "connected") return;
+    if (this.status !== "connected" || !this.isSasVerified()) return;
     this.setStatus("syncing");
     try {
       let payloadState = state;
       if (state.notes && state.notes.length > 0) {
         try {
-          const key = await getDeviceKey();
+          const key = await getActiveVaultKey();
           const safeNotes = await Promise.all(
             state.notes.map(async (n) => {
               if (n.blob && n.blob.plain === undefined && (n.blob.d || n.blob.iv)) {
@@ -887,57 +843,60 @@ class WebRTCSyncEngine {
   private async handleIncomingMessage(msg: SyncMessage, selfPeer?: SyncPeerInfo) {
     this.lastHeartbeatReceived = Date.now();
 
-    if (msg.type === "SDP_OFFER") {
-      try {
-        if (this.pc) {
-          try { this.pc.close(); } catch {}
-          this.pc = null;
-        }
-        this.pc = new RTCPeerConnection(STUN_SERVERS);
-        this.pc.ondatachannel = (e) => {
-          this.setupChannel(e.channel);
-        };
-        const remoteOffer = JSON.parse(msg.sdpOffer) as RTCSessionDescriptionInit;
-        await this.pc.setRemoteDescription(remoteOffer);
-        const answer = await this.pc.createAnswer();
-        await this.pc.setLocalDescription(answer);
-        await this.waitForAllIceCandidates(this.pc, 1000);
-
-        const replyPeer = selfPeer || this.getLocalPeerInfo();
-        await this.sendRelayMessage({
-          type: "SDP_ANSWER",
-          sdpAnswer: JSON.stringify(this.pc.localDescription),
-          peer: replyPeer,
-        });
-      } catch (e) {
-        console.warn("[Sync] Error answering WebRTC offer on auto-reconnect:", e);
-      }
-      return;
-    }
-
-    if (msg.type === "SDP_ANSWER") {
-      if (this.pc && this.pc.signalingState !== "closed" && !this.pc.currentRemoteDescription) {
-        try {
-          const desc = JSON.parse(msg.sdpAnswer) as RTCSessionDescriptionInit;
-          await this.pc.setRemoteDescription(desc);
-          console.log("[Sync] Remote SDP answer set on Host successfully.");
-        } catch (e) {
-          console.warn("[Sync] Failed to set remote description from SDP answer:", e);
-        }
-      }
-      if (msg.peer) {
-        this.connectedPeer = msg.peer;
-        this.setStatus("connected", msg.peer);
+    if (msg.type === "SAS_APPROVED") {
+      this.peerSasApproved = true;
+      if (this.isSasVerified()) {
+        this.setStatus("connected", this.connectedPeer);
       }
       return;
     }
 
     if (msg.type === "PING") {
-      this.sendMessage({ type: "PONG", timestamp: Date.now() }).catch(() => {});
+      this.sendEncryptedControlMessage({ type: "PONG", timestamp: Date.now() }).catch(() => {});
       return;
     }
 
     if (msg.type === "PONG") {
+      return;
+    }
+
+    if (msg.type === "HANDSHAKE") {
+      this.connectedPeer = msg.peer;
+      const replyPeer = selfPeer || this.getLocalPeerInfo();
+      await this.sendEncryptedControlMessage({
+        type: "HANDSHAKE_ACK",
+        peer: { ...replyPeer, stats: this.getLocalStats() },
+        lastSyncTs: Date.now(),
+      });
+      if (this.isSasVerified()) {
+        this.setStatus("connected", msg.peer);
+      } else {
+        this.setStatus("verifying", msg.peer);
+      }
+      return;
+    }
+
+    if (msg.type === "HANDSHAKE_ACK") {
+      this.connectedPeer = msg.peer;
+      if (this.isSasVerified()) {
+        this.setStatus("connected", msg.peer);
+      } else {
+        this.setStatus("verifying", msg.peer);
+      }
+      return;
+    }
+
+    if (msg.type === "DISCONNECT") {
+      await this.disconnect(false, false);
+      for (const l of this.peerDisconnectListeners) {
+        try { l(); } catch {}
+      }
+      return;
+    }
+
+    // Refuse ALL vault data packets until SAS / QR pin is verified
+    if (!this.isSasVerified()) {
+      console.warn("[Sync] Ignored vault packet prior to SAS verification:", msg.type);
       return;
     }
 
@@ -946,25 +905,6 @@ class WebRTCSyncEngine {
       for (const l of this.roleSelectionListeners) {
         l({ mode: msg.mode, masterDeviceName: masterName });
       }
-      return;
-    }
-
-    if (msg.type === "HANDSHAKE") {
-      this.connectedPeer = msg.peer;
-      this.setStatus("connected", msg.peer);
-
-      const replyPeer = selfPeer || this.getLocalPeerInfo();
-      await this.sendMessage({
-        type: "HANDSHAKE_ACK",
-        peer: { ...replyPeer, stats: this.getLocalStats() },
-        lastSyncTs: Date.now(),
-      });
-      return;
-    }
-
-    if (msg.type === "HANDSHAKE_ACK") {
-      this.connectedPeer = msg.peer;
-      this.setStatus("connected", msg.peer);
       return;
     }
 
@@ -1015,14 +955,6 @@ class WebRTCSyncEngine {
       this.dispatchStateMerge((local) => mergeDelta(local, msg.delta));
       return;
     }
-
-    if (msg.type === "DISCONNECT") {
-      await this.disconnect(false, false);
-      for (const l of this.peerDisconnectListeners) {
-        try { l(); } catch {}
-      }
-      return;
-    }
   }
 
   private dispatchStateMerge(updater: (prev: State) => State) {
@@ -1034,13 +966,12 @@ class WebRTCSyncEngine {
   public async disconnect(notifyPeer: boolean = true, forgetSession: boolean = false): Promise<void> {
     this.stopHeartbeat();
 
-    if (notifyPeer && (this.status === "connected" || this.status === "syncing") && this.outgoingTopic && this.sharedSecret) {
+    if (notifyPeer && (this.status === "connected" || this.status === "syncing" || this.status === "verifying") && this.sessionAesKey) {
       try {
-        await this.sendMessage({
+        await this.sendEncryptedControlMessage({
           type: "DISCONNECT",
           timestamp: Date.now(),
         });
-        // Brief 120ms buffer to ensure packet flushes out of network stack
         await new Promise((r) => setTimeout(r, 120));
       } catch (err) {
         console.warn("[Sync] Error dispatching disconnect packet:", err);
@@ -1062,16 +993,25 @@ class WebRTCSyncEngine {
 
     if (forgetSession && typeof localStorage !== "undefined") {
       try {
-        localStorage.removeItem(SYNC_STORAGE_KEY);
+        localStorage.removeItem(SYNC_LEGACY_KEY);
         localStorage.removeItem("lifelog.sync.masterEstablished");
         localStorage.removeItem("lifelog.sync.masterRole");
         localStorage.removeItem("lifelog.sync.masterDeviceName");
       } catch {}
     }
 
+    this.sessionAesKey = null;
+    this.myKeyPair = null;
+    this.myPubB64 = "";
+    this.activeRoomId = "";
+    this.activeRoomCode = "";
+    this.pairingSaltBytes = null;
+    this.sasCode = null;
+    this.localSasApproved = false;
+    this.peerSasApproved = false;
+    this.qrPinned = false;
     this.outgoingTopic = "";
     this.incomingTopic = "";
-    this.activePin = null;
     this.isHost = false;
     this.transportType = "relay";
     this.processedMessageIds.clear();
@@ -1079,9 +1019,6 @@ class WebRTCSyncEngine {
   }
 }
 
-/**
- * Returns latest timestamp for a session including all pauses, resumes, and manual extensions.
- */
 export function getSessionLatestTs(s: Session): number {
   let ts = s.startedAt;
   if (s.updatedAt) ts = Math.max(ts, s.updatedAt);
@@ -1093,11 +1030,6 @@ export function getSessionLatestTs(s: Session): number {
   return ts;
 }
 
-/**
- * Enforce that across the entire session list, at most ONE session can ever have status "running".
- * The running session with the highest latest timestamp remains running; all other running sessions
- * are cleanly terminated with status "stopped" so secondary devices never display ghost or conflicting timers.
- */
 export function sanitizeSessions(sessions: Session[]): Session[] {
   let latestRunning: Session | null = null;
   let latestRunningTs = -1;
@@ -1127,12 +1059,7 @@ export function sanitizeSessions(sessions: Session[]): Session[] {
   });
 }
 
-/**
- * Merge two full states using Last-Write-Wins (LWW) per entity ID,
- * enforcing deletion tombstones and preserving local device settings.
- */
 export function mergeFullState(local: State, remote: State): State {
-  // 1. Merge tombstones from local and remote
   const mergedDeleted = {
     notes: { ...(local.deleted?.notes ?? {}), ...(remote.deleted?.notes ?? {}) },
     tasks: { ...(local.deleted?.tasks ?? {}), ...(remote.deleted?.tasks ?? {}) },
@@ -1140,7 +1067,6 @@ export function mergeFullState(local: State, remote: State): State {
     habits: { ...(local.deleted?.habits ?? {}), ...(remote.deleted?.habits ?? {}) },
   };
 
-  // 2. Merge entity lists with LWW
   let mergedTasks = mergeList(local.tasks, remote.tasks, (t) => t.doneAt ?? t.createdAt);
   let mergedNotes = mergeList(local.notes, remote.notes, (n) => n.updatedAt ?? n.createdAt);
   let mergedProjects = mergeList(local.projects, remote.projects, (p) => p.createdAt);
@@ -1149,7 +1075,6 @@ export function mergeFullState(local: State, remote: State): State {
     mergeList(local.sessions, remote.sessions, getSessionLatestTs)
   );
 
-  // 3. Apply tombstones: purge any deleted items so they never resurrect
   if (mergedDeleted.notes) {
     mergedNotes = mergedNotes.filter((n) => {
       const delAt = mergedDeleted.notes[n.id];
@@ -1187,7 +1112,6 @@ export function mergeFullState(local: State, remote: State): State {
     }
   }
 
-  // Preserve local device settings (Theme, Layout, Sound, Shortcuts, Mobile Engine)
   return {
     ...local,
     tasks: mergedTasks,
@@ -1202,9 +1126,6 @@ export function mergeFullState(local: State, remote: State): State {
   };
 }
 
-/**
- * Merge incremental delta changes into local state.
- */
 export function mergeDelta(local: State, delta: PartialStateDelta): State {
   let next = { ...local };
 

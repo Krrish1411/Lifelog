@@ -1,8 +1,10 @@
 import React from "react";
+import { motion } from "framer-motion";
 import { LayoutDashboard, ListTodo, Plus, Timer, Grid } from "lucide-react";
 import type { MobileLayoutMode, ViewId } from "../types";
 import { triggerHaptic } from "../utils/native";
 import { scrollToPageTop } from "../utils/scrollLock";
+import { SPRING_SNAPPY } from "../utils/motion";
 
 interface MobileBottomNavProps {
   currentView: ViewId;
@@ -63,7 +65,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             }}
           >
             {currentView === "dashboard" && (
-              <span
+              <motion.span
+                layoutId="mobile-nav-pill"
+                transition={SPRING_SNAPPY}
                 className="absolute inset-0 rounded-full opacity-15"
                 style={{ background: "var(--accent)" }}
               />
@@ -84,7 +88,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             }}
           >
             {currentView === "tasks" && (
-              <span
+              <motion.span
+                layoutId="mobile-nav-pill"
+                transition={SPRING_SNAPPY}
                 className="absolute inset-0 rounded-full opacity-15"
                 style={{ background: "var(--accent)" }}
               />
@@ -123,7 +129,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             }}
           >
             {currentView === "focus" && (
-              <span
+              <motion.span
+                layoutId="mobile-nav-pill"
+                transition={SPRING_SNAPPY}
                 className="absolute inset-0 rounded-full opacity-15"
                 style={{ background: "var(--accent)" }}
               />
@@ -148,7 +156,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             }}
           >
             {(moreOpen || !["dashboard", "tasks", "focus"].includes(currentView)) && (
-              <span
+              <motion.span
+                layoutId="mobile-nav-pill"
+                transition={SPRING_SNAPPY}
                 className="absolute inset-0 rounded-full opacity-15"
                 style={{ background: "var(--accent)" }}
               />
@@ -173,9 +183,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     <nav
       className="fixed bottom-0 inset-x-0 z-40 flex items-center justify-around px-2 pt-2 md:hidden select-none"
       style={{
-        background: "color-mix(in srgb, var(--panel) 94%, transparent)",
-        backdropFilter: "blur(18px)",
-        WebkitBackdropFilter: "blur(18px)",
+        background: "color-mix(in srgb, var(--panel) 94%, var(--bg))",
         borderTop: "1px solid var(--line)",
         boxShadow: "0 -4px 20px -2px rgba(0, 0, 0, 0.25)",
         paddingBottom: "max(12px, var(--safe-bottom, env(safe-area-inset-bottom, 12px)))",
