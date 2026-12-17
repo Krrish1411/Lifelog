@@ -17,7 +17,6 @@ import {
   RefreshCw,
   CalendarDays,
   ListChecks,
-  LayoutTemplate,
 } from "lucide-react";
 import { announce } from "./LiveAnnouncer";
 import { useBodyScrollLock } from "../utils/scrollLock";
@@ -38,7 +37,6 @@ interface CommandPaletteProps {
   onOpenSync?: () => void;
   onOpenDailyNote?: () => void;
   onToggleTheme?: () => void;
-  onToggleUiMode?: () => void;
 }
 
 interface PaletteItem {
@@ -66,7 +64,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onOpenSync,
   onOpenDailyNote,
   onToggleTheme,
-  onToggleUiMode,
 }) => {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -191,22 +188,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           onClose();
           onToggleTheme();
           announce(`Theme switched to ${state.settings.themeMode === "dark" ? "light" : "dark"}`);
-        },
-      });
-    }
-
-    if (onToggleUiMode) {
-      const nextUi = state.settings.uiMode === "classic" ? "Softhour Studio" : "Classic LifeLog";
-      actionList.push({
-        id: "act-ui-mode",
-        group: "actions",
-        title: `Switch UI Mode (Softhour ↔ Classic)`,
-        subtitle: `Switch interface to ${nextUi}`,
-        icon: <LayoutTemplate className="w-4 h-4 text-[var(--accent)]" />,
-        run: () => {
-          onClose();
-          onToggleUiMode();
-          announce(`Interface switched to ${nextUi}`);
         },
       });
     }
@@ -391,7 +372,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onOpenSync,
     onOpenDailyNote,
     onToggleTheme,
-    onToggleUiMode,
   ]);
 
   useEffect(() => {
@@ -452,7 +432,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
-        className="w-full max-w-[580px] rounded-[12px] border border-[var(--line)] bg-[var(--panel)] overflow-hidden flex flex-col max-h-[82%] pop"
+        className="w-full max-w-[580px] rounded-[12px] border border-[var(--line)] bg-[var(--surface-solid)] overflow-hidden flex flex-col max-h-[82%] pop"
         style={{
           boxShadow: "0 20px 50px rgba(0, 0, 0, 0.45)",
         }}

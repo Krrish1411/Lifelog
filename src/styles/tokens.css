@@ -1,153 +1,66 @@
 /* ==========================================================================
-   LifeLog × Softhour Studio — Isolated Theme & 41-Keyframe Motion Engine
-   Scoped strictly to [data-ui-mode="softhour"] for 1-click rollback to Classic.
-   Zero backdrop-filter, zero remote CDNs, WCAG AAA (>= 7:1) ink contrast.
+   LifeLog v2.0.0 — Unified Atmospheric Design Tokens & 41-Keyframe Engine
+   5 WCAG AAA Atmospheric Themes · Pure GPU CSS · Zero CDN
    ========================================================================== */
 
-[data-ui-mode="softhour"] {
+:root,
+:root[data-theme-preset="midnight"] {
+  color-scheme: dark;
   --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
-  --font-ui: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --nav-edge: #ffffffbf;
-  --nav-sheen: #ffffff8c;
-}
+  --font-body: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-[data-ui-mode="softhour"][data-theme="dark"] {
-  --nav-edge: #ffffff1f;
-  --nav-sheen: #ffffff12;
-}
+  --status-bar-height: 0px;
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--status-bar-height, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), 0px);
+  --safe-left: max(env(safe-area-inset-left, 0px), 0px);
+  --safe-right: max(env(safe-area-inset-right, 0px), 0px);
 
-/* 1. Mocha — Warm Daylight Parchment (AAA >= 7:1 primary ink) */
-[data-ui-mode="softhour"][data-softhour-theme="mocha"] {
-  --bg: #f3ebe0;
-  --bg-image: radial-gradient(1200px 700px at 8% -10%, #fbf4ea 0%, transparent 60%),
-    radial-gradient(900px 600px at 100% 0%, #ecdccb 0%, transparent 55%),
-    radial-gradient(900px 700px at 60% 120%, #e8d6c3 0%, transparent 60%);
-  --surface: #fffbf5ee;
-  --surface-2: #f0e4d6ee;
-  --surface-solid: #fbf6ef;
-  --sidebar: #efe5d8;
-  --panel: #fffbf5f2;
-  --panel2: #f0e4d6eb;
-  --line: #6e4e3429;
-  --text: #2c1e16;
-  --ink: #2c1e16;
-  --mut: #543e31;
-  --ink-2: #543e31;
-  --ink-3: #61493b;
-  --accent: #7a4f2f;
-  --on-accent: #fff8f0;
-  --accent-soft: #8b5e3c1f;
-  --ring-body: #b5653d;
-  --ring-mind: #7c5e99;
-  --ring-life: #a67f3a;
-  --ok: #2e5d2b;
-  --warn: #944e19;
-  --danger: #992222;
-  --shadow: 0 1px 2px #50321e0d, 0 8px 24px -6px #50321e1a;
-}
-
-/* 2. Sage — Botanical Calm Light (AAA >= 7:1 primary ink) */
-[data-ui-mode="softhour"][data-softhour-theme="sage"] {
-  --bg: #e9eee4;
-  --bg-image: radial-gradient(1100px 700px at 0% 0%, #f5f8f0 0%, transparent 60%),
-    radial-gradient(900px 600px at 100% 10%, #dbe6d3 0%, transparent 55%),
-    radial-gradient(900px 600px at 50% 120%, #e2eadb 0%, transparent 60%);
-  --surface: #fbfdf8ee;
-  --surface-2: #e2eadcee;
-  --surface-solid: #f7faf3;
-  --sidebar: #e1e8db;
-  --panel: #fbfdf8f2;
-  --panel2: #e2eadceb;
-  --line: #32503729;
-  --text: #1c2920;
-  --ink: #1c2920;
-  --mut: #384c3d;
-  --ink-2: #384c3d;
-  --ink-3: #465b4b;
-  --accent: #355c3c;
-  --on-accent: #f6fbf2;
-  --accent-soft: #557d5c21;
-  --ring-body: #4c7d52;
-  --ring-mind: #536f91;
-  --ring-life: #997436;
-  --ok: #2c5e35;
-  --warn: #8c5919;
-  --danger: #942323;
-  --shadow: 0 1px 2px #1e3c230d, 0 8px 24px -6px #1e3c2317;
-}
-
-/* 3. Blush — Soft Rose Light (AAA >= 7:1 primary ink) */
-[data-ui-mode="softhour"][data-softhour-theme="blush"] {
-  --bg: #f9ebea;
-  --bg-image: radial-gradient(1100px 700px at 5% -5%, #fff6f4 0%, transparent 60%),
-    radial-gradient(900px 600px at 100% 0%, #f6d9df 0%, transparent 55%),
-    radial-gradient(900px 600px at 50% 120%, #f3dde6 0%, transparent 60%);
-  --surface: #fff9f8ee;
-  --surface-2: #f8e0e4e0;
-  --surface-solid: #fff7f6;
-  --sidebar: #f3e0e1;
-  --panel: #fff9f8f2;
-  --panel2: #f8e0e4eb;
-  --line: #8c3c5029;
-  --text: #381c24;
-  --ink: #381c24;
-  --mut: #593541;
-  --ink-2: #593541;
-  --ink-3: #69414e;
-  --accent: #8f2d4b;
-  --on-accent: #fff5f7;
-  --accent-soft: #c8607d1f;
-  --ring-body: #b8516d;
-  --ring-mind: #7b5aa6;
-  --ring-life: #a66c35;
-  --ok: #2c633f;
-  --warn: #944b23;
-  --danger: #961d31;
-  --shadow: 0 1px 2px #78283c0d, 0 8px 24px -6px #78283c17;
-}
-
-/* 4. Midnight — Deep Obsidian Dark (Default Dark, AAA >= 7:1 primary ink) */
-[data-ui-mode="softhour"][data-softhour-theme="midnight"] {
   --bg: #0a0b0e;
   --bg-image: radial-gradient(900px 500px at 10% -10%, #7c9cff24 0%, transparent 60%),
     radial-gradient(800px 600px at 110% 110%, #7c9cff14 0%, transparent 60%);
-  --surface: #14161bf2;
-  --surface-2: #1b1e26f2;
+  --panel: #14161be6;
+  --panel2: #1b1e26cc;
+  --surface: #14161be6;
+  --surface-2: #1b1e26cc;
   --surface-solid: #14161b;
   --sidebar: #0e1015;
-  --panel: #14161bf5;
-  --panel2: #1b1e26eb;
-  --line: #ffffff1a;
+  --line: #ffffff17;
   --text: #f2f3f7;
   --ink: #f2f3f7;
-  --mut: #adb2bf;
-  --ink-2: #b4b7c2;
-  --ink-3: #969aa8;
+  --mut: #a9adba;
+  --ink-2: #a9adba;
+  --ink-3: #8f95a6;
   --accent: #8aa6ff;
   --on-accent: #0a0c14;
   --accent-soft: #8aa6ff24;
+  --ring: color-mix(in oklab, var(--accent) 34%, transparent);
   --ring-body: #ff8a8a;
   --ring-mind: #8aa6ff;
   --ring-life: #7be0b8;
   --ok: #7be0b8;
   --warn: #ffc27a;
   --danger: #ff7a8a;
+  --info: #8aa6ff;
   --shadow: 0 1px 0 #ffffff0d inset, 0 20px 50px -24px #000c;
+  --nav-edge: #ffffff1f;
+  --nav-sheen: #ffffff12;
 }
 
-/* 5. Plum — Atmospheric Dusk Violet Dark (AAA >= 7:1 primary ink) */
-[data-ui-mode="softhour"][data-softhour-theme="plum"] {
+:root[data-theme-preset="plum"] {
+  color-scheme: dark;
   --bg: #150c1e;
   --bg-image: radial-gradient(900px 600px at 15% -5%, #8c46c861 0%, transparent 60%),
     radial-gradient(800px 600px at 95% 10%, #e65aa038 0%, transparent 55%),
     radial-gradient(1000px 700px at 50% 120%, #5a32aa59 0%, transparent 60%);
-  --surface: #22152ff2;
-  --surface-2: #2c1c3df2;
+  --panel: #22152fe6;
+  --panel2: #2c1c3dcc;
+  --surface: #22152fe6;
+  --surface-2: #2c1c3dcc;
   --surface-solid: #22152f;
   --sidebar: #1a0f26;
-  --panel: #22152ff5;
-  --panel2: #2c1c3deb;
-  --line: #ffffff1f;
+  --line: #ffffff1c;
   --text: #f6edff;
   --ink: #f6edff;
   --mut: #d1bee3;
@@ -156,50 +69,156 @@
   --accent: #c99bff;
   --on-accent: #1b0f27;
   --accent-soft: #c99bff29;
+  --ring: color-mix(in oklab, var(--accent) 34%, transparent);
   --ring-body: #ff8fb8;
   --ring-mind: #b896ff;
   --ring-life: #7fd6ff;
   --ok: #8fe3b4;
   --warn: #ffc38f;
   --danger: #ff85a1;
+  --info: #7fd6ff;
   --shadow: 0 1px 0 #ffffff0f inset, 0 20px 50px -20px #0009;
+  --nav-edge: #ffffff1f;
+  --nav-sheen: #ffffff12;
 }
 
-/* Ambient layered canvas background */
-[data-ui-mode="softhour"] body {
+:root[data-theme-preset="mocha"] {
+  color-scheme: light;
+  --bg: #f3ebe0;
+  --bg-image: radial-gradient(1200px 700px at 8% -10%, #fbf4ea 0%, transparent 60%),
+    radial-gradient(900px 600px at 100% 0%, #ecdccb 0%, transparent 55%),
+    radial-gradient(900px 700px at 60% 120%, #e8d6c3 0%, transparent 60%);
+  --panel: #fffbf5d9;
+  --panel2: #f0e4d6cc;
+  --surface: #fffbf5d9;
+  --surface-2: #f0e4d6cc;
+  --surface-solid: #fbf6ef;
+  --sidebar: #efe5d8;
+  --line: #6e4e3426;
+  --text: #2c1e16;
+  --ink: #2c1e16;
+  --mut: #543e31;
+  --ink-2: #543e31;
+  --ink-3: #61493b;
+  --accent: #7a4f2f;
+  --on-accent: #fff8f0;
+  --accent-soft: #8b5e3c1f;
+  --ring: color-mix(in oklab, var(--accent) 30%, transparent);
+  --ring-body: #b5653d;
+  --ring-mind: #7c5e99;
+  --ring-life: #a67f3a;
+  --ok: #2e5d2b;
+  --warn: #944e19;
+  --danger: #992222;
+  --info: #536f91;
+  --shadow: 0 1px 2px #50321e0d, 0 8px 24px -6px #50321e1a;
+  --nav-edge: #ffffffbf;
+  --nav-sheen: #ffffff8c;
+}
+
+:root[data-theme-preset="sage"] {
+  color-scheme: light;
+  --bg: #e9eee4;
+  --bg-image: radial-gradient(1100px 700px at 0% 0%, #f5f8f0 0%, transparent 60%),
+    radial-gradient(900px 600px at 100% 10%, #dbe6d3 0%, transparent 55%),
+    radial-gradient(900px 600px at 50% 120%, #e2eadb 0%, transparent 60%);
+  --panel: #fbfdf8e0;
+  --panel2: #e2eadccc;
+  --surface: #fbfdf8e0;
+  --surface-2: #e2eadccc;
+  --surface-solid: #f7faf3;
+  --sidebar: #e1e8db;
+  --line: #32503726;
+  --text: #1c2920;
+  --ink: #1c2920;
+  --mut: #384c3d;
+  --ink-2: #384c3d;
+  --ink-3: #465b4b;
+  --accent: #3d6644;
+  --on-accent: #f6fbf2;
+  --accent-soft: #557d5c21;
+  --ring: color-mix(in oklab, var(--accent) 30%, transparent);
+  --ring-body: #4c7d52;
+  --ring-mind: #536f91;
+  --ring-life: #997436;
+  --ok: #2c5e35;
+  --warn: #8c5919;
+  --danger: #942323;
+  --info: #536f91;
+  --shadow: 0 1px 2px #1e3c230d, 0 8px 24px -6px #1e3c2317;
+  --nav-edge: #ffffffbf;
+  --nav-sheen: #ffffff8c;
+}
+
+:root[data-theme-preset="blush"] {
+  color-scheme: light;
+  --bg: #f9ebea;
+  --bg-image: radial-gradient(1100px 700px at 5% -5%, #fff6f4 0%, transparent 60%),
+    radial-gradient(900px 600px at 100% 0%, #f6d9df 0%, transparent 55%),
+    radial-gradient(900px 600px at 50% 120%, #f3dde6 0%, transparent 60%);
+  --panel: #fff9f8e0;
+  --panel2: #f8e0e4cc;
+  --surface: #fff9f8e0;
+  --surface-2: #f8e0e4cc;
+  --surface-solid: #fff7f6;
+  --sidebar: #f3e0e1;
+  --line: #8c3c5026;
+  --text: #381c24;
+  --ink: #381c24;
+  --mut: #593541;
+  --ink-2: #593541;
+  --ink-3: #69414e;
+  --accent: #9e3353;
+  --on-accent: #fff5f7;
+  --accent-soft: #c8607d1f;
+  --ring: color-mix(in oklab, var(--accent) 30%, transparent);
+  --ring-body: #b8516d;
+  --ring-mind: #7b5aa6;
+  --ring-life: #a66c35;
+  --ok: #2c633f;
+  --warn: #944b23;
+  --danger: #961d31;
+  --info: #7b5aa6;
+  --shadow: 0 1px 2px #78283c0d, 0 8px 24px -6px #78283c17;
+  --nav-edge: #ffffffbf;
+  --nav-sheen: #ffffff8c;
+}
+
+/* Atmospheric layered canvas background */
+body {
   background-color: var(--bg);
   background-image: var(--bg-image);
   background-attachment: fixed;
   color: var(--text);
 }
 
-/* Editorial serif headings in Softhour mode */
-[data-ui-mode="softhour"] .sf-serif {
+/* Editorial serif headings */
+.sf-serif {
   font-family: var(--font-serif);
   font-weight: 400;
   letter-spacing: -0.015em;
 }
 
 /* Widget containment for 60fps */
-[data-ui-mode="softhour"] .widget-shell > .widget-body {
+.widget-shell > .widget-body {
   contain: layout paint style;
 }
-[data-ui-mode="softhour"] .widget-enter {
+.widget-enter {
   animation: 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards widget-enter;
 }
 
 /* Tactile Liquid-Fill Habit Card */
-[data-ui-mode="softhour"] .habit-tile {
+.habit-tile {
   position: relative;
   overflow: hidden;
   contain: layout paint style;
   transition: transform 0.12s ease, box-shadow 0.2s ease;
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c, var(--accent)) 28%, transparent);
 }
-[data-ui-mode="softhour"] .habit-tile:active {
+.habit-tile:active {
   transform: scale(0.965);
 }
-[data-ui-mode="softhour"] .habit-fill {
+.habit-fill {
   --top: color-mix(in oklab, var(--c, var(--accent)) 46%, var(--surface-solid));
   background: linear-gradient(
     180deg,
@@ -208,7 +227,7 @@
   );
   transition: height 0.55s cubic-bezier(0.2, 1.15, 0.4, 1);
 }
-[data-ui-mode="softhour"][data-theme="dark"] .habit-fill {
+[data-theme="dark"] .habit-fill {
   --top: color-mix(in oklab, var(--c, var(--accent)) 32%, var(--surface-solid));
   background: linear-gradient(
     180deg,
@@ -216,7 +235,7 @@
     color-mix(in oklab, var(--c, var(--accent)) 42%, var(--surface-solid))
   );
 }
-[data-ui-mode="softhour"] .habit-wave {
+.habit-wave {
   width: 200%;
   height: 8px;
   fill: var(--top);
@@ -225,43 +244,43 @@
   bottom: calc(100% - 1px);
   left: 0;
 }
-[data-ui-mode="softhour"] .habit-splash {
+.habit-splash {
   background: radial-gradient(circle, var(--c, var(--accent)) 40%, transparent 72%);
   animation: 0.65s cubic-bezier(0.2, 0.9, 0.3, 1) forwards habit-splash;
 }
-[data-ui-mode="softhour"] .habit-xp {
+.habit-xp {
   color: color-mix(in oklab, var(--c, var(--accent)) 45%, var(--ink));
   animation: 1.3s cubic-bezier(0.2, 0.8, 0.3, 1) forwards habit-xp;
 }
-[data-ui-mode="softhour"] .tree-sway {
+.tree-sway {
   transform-origin: 50% 90%;
   animation: 6s ease-in-out infinite alternate tree-sway;
 }
-[data-ui-mode="softhour"] .nav-land {
+.nav-land {
   animation: 0.36s cubic-bezier(0.2, 1.3, 0.4, 1) nav-land;
 }
 
 /* Focus halo animations */
-[data-ui-mode="softhour"] .sf-breathe-idle {
+.sf-breathe-idle {
   animation: 4.5s ease-in-out infinite breathe-idle;
 }
-[data-ui-mode="softhour"] .sf-timer-pulse {
+.sf-timer-pulse {
   animation: 2.6s cubic-bezier(0.2, 0.8, 0.2, 1) infinite timer-pulse;
 }
 
 /* 3D Shelved Books / Notes Library Card */
-[data-ui-mode="softhour"] .shelved {
+.shelved {
   transform-style: preserve-3d;
   transition: margin 0.45s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
-[data-ui-mode="softhour"] .shelved-3d {
+.shelved-3d {
   transform-style: preserve-3d;
   transform-origin: 0;
   transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.12);
 }
 
 /* ==========================================================================
-   ALL 41 SOFTHOUR AMBIENT WORLD & TACTILE KEYFRAMES (Pure GPU CSS)
+   ALL 41 AMBIENT WORLD & TACTILE KEYFRAMES (Pure GPU CSS)
    ========================================================================== */
 @keyframes lp-cloud { 0% { transform: translate(-14px); } to { transform: translate(22px); } }
 @keyframes lp-tablet { 0% { transform: translateY(56px); } }

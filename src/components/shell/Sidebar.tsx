@@ -1,138 +1,156 @@
 import { memo } from "react";
-import { Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Sun } from "lucide-react";
-import type { ThemeMode, ViewId } from "../../types";
+import { PanelLeftClose, PanelLeftOpen, Pause, Play, Plus, Search, Square } from "lucide-react";
+import type { ViewId } from "../../types";
+import { useApp } from "../../store";
+import { useTimerTick } from "../../context/TimerTickContext";
+import { fmtHMS, sessionSeconds } from "../../utils/core";
+import { playTimerStopSound, playTimerToggleSound } from "../../utils/audio";
+import { dismissRunningTimerNotification, triggerHaptic } from "../../utils/native";
 import { cn } from "../ui";
-import { Logo, ShellClock } from "./ShellChrome";
-import { ALL_NAV, NAV_SECTIONS, prefetchView } from "./viewLoaders";
+import { Logo } from "./ShellChrome";
+import { PRIMARY_NAV, prefetchView } from "./viewLoaders";
 
 interface SidebarProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
   view: ViewId;
-  themeMode: ThemeMode;
   dueToday: number;
   onSelectView: (id: ViewId) => void;
-  onToggleTheme: () => void;
   onOpenPalette: () => void;
   onOpenNewTask: () => void;
+}
+
+function SidebarMiniTimer({ collapsed, onOpenFocus }: { collapsed: boolean; onOpenFocus: () => void }) {
+  const { state, set, toast } = useApp();
+  const tick = useTimerTick();
+  void tick;
+  const running = state.sessions.find((s) => s.status === "running");
+  if (!running) return null;
+
+  const isPaused = running.pauses.length > 0 && running.pauses[running.pauses.length - 1].resumeAt === null;
+  const elapsedSec = sessionSeconds(running);
+  const remainingSec = running.plannedMin ? Math.max(0, running.plannedMin * 60 - elapsedSec) : null;
+  const display = remainingSec !== null ? fmtHMS(remainingSec) : fmtHMS(elapsedSec);
+  const task = state.tasks.find((t) => t.id === running.taskId);
+  const label = running.mode === "break" ? "Break" : task?.title ?? "Focus";
+
+  const togglePause = () => {
+    playTimerToggleSound(!isPaused);
+    triggerHaptic("light");
+    const ts = Date.now();
+    set((s) => ({
+      ...s,
+      sessions: s.sessions.map((x) => {
+        if (x.id !== running.id) return x;
+        if (isPaused) {
+          return {
+            ...x,
+            updatedAt: ts,
+            pauses: x.pauses.map((p, i) => (i === x.pauses.length - 1 ? { ...p, resumeAt: ts } : p)),
+          };
+        }
+        return { ...x, updatedAt: ts, pauses: [...x.pauses, { at: ts, resumeAt: null }] };
+      }),
+    }));
+  };
+
+  const stop = () => {
+    playTimerStopSound();
+    triggerHaptic("medium");
+    const ts = Date.now();
+    set((s) => ({
+      ...s,
+      sessions: s.sessions.map((x) =>
+        x.id === running.id
+          ? {
+              ...x,
+              endedAt: ts,
+              status: "stopped",
+              updatedAt: ts,
+              pauses: x.pauses.map((p) => (p.resumeAt ? p : { ...p, resumeAt: ts })),
+            }
+          : x
+      ),
+    }));
+    dismissRunningTimerNotification();
+    toast("Focus session saved", "ok");
+  };
+
+  if (collapsed) {
+    return (
+      <button
+        type="button"
+        onClick={onOpenFocus}
+        title={`${label} · ${display}`}
+        className="mx-auto flex h-10 w-10 flex-col items-center justify-center rounded-[10px] border border-[var(--accent)] bg-[var(--accent-soft)] font-mono text-[10px] font-bold tabular-nums text-[var(--text)] cursor-pointer"
+      >
+        <span>{display.slice(0, 5)}</span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-2.5">
+      <button
+        type="button"
+        onClick={onOpenFocus}
+        className="flex w-full items-center justify-between gap-2 text-left cursor-pointer"
+      >
+        <span className="flex items-center gap-1.5 min-w-0">
+          <span
+            className="h-2 w-2 rounded-full shrink-0"
+            style={{ background: isPaused ? "var(--warn)" : "var(--ok)" }}
+          />
+          <span className="truncate text-[11.5px] font-semibold text-[var(--text)]">{label}</span>
+        </span>
+        <span className="font-mono text-[12px] font-bold tabular-nums text-[var(--accent)] shrink-0">
+          {display}
+        </span>
+      </button>
+      <div className="mt-2 flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={togglePause}
+          className="flex-1 inline-flex items-center justify-center gap-1 rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] py-1 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--accent)] cursor-pointer"
+        >
+          {isPaused ? <Play size={11} /> : <Pause size={11} />}
+          <span>{isPaused ? "Resume" : "Pause"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={stop}
+          aria-label="Stop focus timer"
+          className="inline-flex items-center justify-center rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-1 text-[11px] font-semibold text-[var(--danger)] hover:border-[var(--danger)] cursor-pointer"
+        >
+          <Square size={11} />
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export const Sidebar = memo(function Sidebar({
   collapsed,
   onToggleCollapse,
   view,
-  themeMode,
   dueToday,
   onSelectView,
-  onToggleTheme,
   onOpenPalette,
   onOpenNewTask,
 }: SidebarProps) {
-  const renderNavBtn = (n: (typeof ALL_NAV)[number]) => {
-    const active = view === n.id;
-    const Icon = n.icon;
-
-    if (collapsed) {
-      return (
-        <button
-          key={n.id}
-          type="button"
-          onClick={() => onSelectView(n.id)}
-          onMouseEnter={() => prefetchView(n.id)}
-          onFocus={() => prefetchView(n.id)}
-          title={n.label}
-          aria-label={n.label}
-          className={cn(
-            "group relative mx-auto flex h-9 w-10 items-center justify-center rounded-[8px] transition-colors cursor-pointer",
-            active ? "bg-[var(--panel2)] text-[var(--text)]" : "text-[var(--mut)] hover:bg-[var(--panel2)] hover:text-[var(--text)]"
-          )}
-        >
-          {active && (
-            <span
-              className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r"
-              style={{ background: "var(--accent)" }}
-            />
-          )}
-          <Icon
-            size={16}
-            strokeWidth={1.75}
-            style={{ color: active ? "var(--accent)" : undefined }}
-          />
-          {n.id === "tasks" && dueToday > 0 && (
-            <span
-              className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-[6px] font-mono text-[9px] font-bold tabular-nums flex items-center justify-center"
-              style={{ background: "var(--accent)", color: "var(--on-accent)" }}
-            >
-              {dueToday}
-            </span>
-          )}
-          <span
-            className="pointer-events-none absolute left-[48px] z-50 hidden whitespace-nowrap rounded-[8px] border px-2 py-1 text-[11px] font-semibold group-hover:block"
-            style={{ background: "var(--panel2)", borderColor: "var(--line)", color: "var(--text)" }}
-          >
-            {n.label}
-          </span>
-        </button>
-      );
-    }
-
-    return (
-      <button
-        key={n.id}
-        type="button"
-        onClick={() => onSelectView(n.id)}
-        onMouseEnter={() => prefetchView(n.id)}
-        onFocus={() => prefetchView(n.id)}
-        className={cn(
-          "relative flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-[13px] font-semibold transition-colors cursor-pointer text-left",
-          active
-            ? "bg-[var(--panel2)] text-[var(--text)]"
-            : "text-[var(--mut)] hover:bg-[var(--panel2)] hover:text-[var(--text)]"
-        )}
-      >
-        {active && (
-          <span
-            className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r"
-            style={{ background: "var(--accent)" }}
-          />
-        )}
-        <Icon
-          size={16}
-          strokeWidth={1.75}
-          className="shrink-0"
-          style={{ color: active ? "var(--accent)" : undefined }}
-        />
-        <span className="truncate flex-1">{n.label}</span>
-        {n.id === "tasks" && dueToday > 0 && (
-          <span
-            className="ml-auto rounded-[6px] px-1.5 py-px font-mono text-[11px] font-bold tabular-nums"
-            style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
-          >
-            {dueToday}
-          </span>
-        )}
-      </button>
-    );
-  };
-
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-40 hidden flex-col border-r md:flex select-none overflow-y-auto overflow-x-hidden scrollbar-none transition-[width] duration-150",
-        collapsed ? "w-[64px] px-2 py-3.5" : "w-[224px] px-3 py-3.5"
+        "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-[var(--line)] bg-[var(--sidebar)] lg:flex select-none overflow-y-auto overflow-x-hidden scrollbar-none transition-[width] duration-150",
+        collapsed ? "w-[64px] px-2 py-3.5" : "w-[216px] px-3 py-3.5"
       )}
-      style={{
-        background: "var(--sidebar, var(--panel))",
-        borderColor: "var(--line)",
-      }}
     >
-      {/* Top Brand Row + Collapse Toggle */}
       <div className={cn("flex items-center", collapsed ? "flex-col gap-2" : "justify-between gap-2 px-0.5")}>
         <Logo small={collapsed} />
         <button
           type="button"
           onClick={onToggleCollapse}
-          className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-transparent text-[var(--mut)] hover:border-[var(--line)] hover:bg-[var(--panel2)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
+          className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-transparent text-[var(--mut)] hover:border-[var(--line)] hover:bg-[var(--panel2)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
@@ -140,92 +158,86 @@ export const Sidebar = memo(function Sidebar({
         </button>
       </div>
 
-      {/* Quick Search / Command Palette Trigger */}
-      <div className="mt-3 pb-2.5 border-b" style={{ borderColor: "var(--line)" }}>
-        {collapsed ? (
-          <button
-            type="button"
-            onClick={onOpenPalette}
-            className="mx-auto flex h-8 w-10 items-center justify-center rounded-[8px] border text-[var(--mut)] hover:border-[var(--accent)] hover:text-[var(--text)] transition-colors cursor-pointer"
-            style={{ borderColor: "var(--line)", background: "var(--panel)" }}
-            title="Search & Command Palette (Ctrl+K)"
-            aria-label="Open command palette"
-          >
-            <Search size={14} strokeWidth={1.75} />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onOpenPalette}
-            className="flex w-full items-center gap-2 rounded-[8px] border px-2.5 h-8 text-[12.5px] font-medium text-[var(--mut)] hover:border-[var(--accent)] hover:text-[var(--text)] transition-colors cursor-pointer"
-            style={{ borderColor: "var(--line)", background: "var(--panel)" }}
-            title="Search & Command Palette (Ctrl+K)"
-          >
-            <Search size={13} strokeWidth={1.75} />
-            <span className="truncate">Search…</span>
-            <kbd
-              className="ml-auto font-mono text-[10px] px-1.5 py-px rounded-[6px] border"
-              style={{ borderColor: "var(--line)", background: "var(--bg)" }}
-            >
-              ⌘K
-            </kbd>
-          </button>
-        )}
+      <div className="mt-3 pb-3 border-b border-[var(--line)]">
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          className={cn(
+            "flex items-center rounded-[10px] border border-[var(--line)] bg-[var(--panel)] text-[var(--mut)] hover:border-[var(--accent)] hover:text-[var(--text)] transition-colors cursor-pointer",
+            collapsed ? "mx-auto h-9 w-10 justify-center" : "w-full gap-2 px-2.5 h-9 text-[12.5px] font-medium"
+          )}
+          title="Quick Capture & Command Palette (Ctrl+K)"
+          aria-label="Open command palette"
+        >
+          <Search size={14} strokeWidth={1.8} />
+          {!collapsed && (
+            <>
+              <span className="truncate">Quick Capture…</span>
+              <kbd className="ml-auto font-mono text-[10px] px-1.5 py-px rounded-[6px] border border-[var(--line)] bg-[var(--panel2)]">
+                ⌘K
+              </kbd>
+            </>
+          )}
+        </button>
       </div>
 
-      {/* Grouped Navigation Sections */}
-      <nav className="mt-2.5 flex flex-1 flex-col gap-3 overflow-y-auto" aria-label="Primary Navigation">
-        {NAV_SECTIONS.map((sec, sIdx) => (
-          <div key={sec.title} className="flex flex-col gap-0.5">
-            {collapsed ? (
-              sIdx > 0 && <div className="mx-auto my-1 w-6 border-b" style={{ borderColor: "var(--line)" }} />
-            ) : (
-              <div
-                className="px-2.5 pt-1 pb-0.5 text-[10.5px] font-semibold uppercase tracking-[0.06em]"
-                style={{ color: "var(--mut)" }}
-              >
-                {sec.title}
-              </div>
-            )}
-            {sec.items.map(renderNavBtn)}
-          </div>
-        ))}
+      <nav className="mt-3 flex flex-1 flex-col gap-1 overflow-y-auto scrollbar-none" aria-label="Primary Navigation">
+        {PRIMARY_NAV.map((n) => {
+          const active = view === n.id || (view === "review" && n.id === "daylog");
+          const Icon = n.icon;
+          return (
+            <button
+              key={n.id}
+              type="button"
+              onClick={() => onSelectView(n.id)}
+              onMouseEnter={() => prefetchView(n.id)}
+              onFocus={() => prefetchView(n.id)}
+              title={collapsed ? n.label : undefined}
+              aria-label={n.label}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "relative flex items-center rounded-[10px] transition-colors cursor-pointer",
+                collapsed ? "mx-auto h-10 w-10 justify-center" : "w-full gap-2.5 px-3 py-2 text-[13px] font-semibold text-left",
+                active
+                  ? "bg-[var(--accent)] text-[var(--on-accent)]"
+                  : "text-[var(--mut)] hover:bg-[var(--panel2)] hover:text-[var(--text)]"
+              )}
+            >
+              <Icon size={16} strokeWidth={1.85} className="shrink-0" />
+              {!collapsed && <span className="truncate flex-1">{n.label}</span>}
+              {n.id === "tasks" && dueToday > 0 && (
+                <span
+                  className={cn(
+                    "font-mono text-[10.5px] font-bold tabular-nums rounded-full",
+                    collapsed
+                      ? "absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 flex items-center justify-center"
+                      : "ml-auto px-1.5 py-px",
+                    active
+                      ? "bg-[var(--on-accent)]/20 text-[var(--on-accent)]"
+                      : "bg-[var(--accent-soft)] text-[var(--accent)]"
+                  )}
+                >
+                  {dueToday}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </nav>
 
-      {/* Bottom Utility Dock: Clock + Theme Toggle + New Task CTA */}
-      <div
-        className={cn(
-          "mt-auto pt-3 border-t flex flex-col gap-2",
-          collapsed && "items-center"
-        )}
-        style={{ borderColor: "var(--line)" }}
-      >
-        <div className={cn("flex items-center", collapsed ? "flex-col gap-2" : "justify-between gap-2 px-1")}>
-          <ShellClock compact={collapsed} />
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="flex h-7 w-7 items-center justify-center rounded-[8px] border transition-colors hover:border-[var(--accent)] hover:text-[var(--text)] cursor-pointer shrink-0"
-            style={{ borderColor: "var(--line)", color: "var(--mut)", background: "var(--panel)" }}
-            title={themeMode === "dark" ? "Switch to Light mode" : "Switch to Dark mode"}
-            aria-label="Toggle theme"
-          >
-            {themeMode === "dark" ? <Sun size={14} strokeWidth={1.75} /> : <Moon size={14} strokeWidth={1.75} />}
-          </button>
-        </div>
-
+      <div className={cn("mt-auto pt-3 border-t border-[var(--line)] flex flex-col gap-2", collapsed && "items-center")}>
+        <SidebarMiniTimer collapsed={collapsed} onOpenFocus={() => onSelectView("focus")} />
         <button
           type="button"
           onClick={onOpenNewTask}
           className={cn(
-            "flex items-center justify-center gap-1.5 rounded-[8px] font-semibold transition-opacity hover:opacity-90 active:scale-[0.98] cursor-pointer",
-            collapsed ? "h-9 w-10" : "h-8 w-full px-3 text-[12.5px]"
+            "flex items-center justify-center gap-1.5 rounded-[10px] bg-[var(--accent)] text-[var(--on-accent)] font-semibold transition-transform active:scale-[0.965] hover:brightness-105 cursor-pointer",
+            collapsed ? "h-10 w-10" : "min-h-[38px] w-full px-3 text-[13px]"
           )}
-          style={{ background: "var(--accent)", color: "var(--on-accent)" }}
           title="New task (Ctrl+N)"
           aria-label="New task"
         >
-          <Plus size={15} strokeWidth={2} />
+          <Plus size={16} strokeWidth={2.2} />
           {!collapsed && <span>New Task</span>}
         </button>
       </div>

@@ -183,7 +183,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
   };
 
   const handleCopySha = () => {
-    const cmd = "sha256sum LifeLog-1.0.0.apk";
+    const cmd = "sha256sum LifeLog-Android.apk";
     if (navigator.clipboard) {
       navigator.clipboard
         .writeText(cmd)
@@ -788,7 +788,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
                       <div className="mt-3.5 sm:mt-4 flex items-center justify-center gap-2.5 sm:gap-3">
                         <button
                           onClick={() => setTimerRunning(!timerRunning)}
-                          className="flex items-center gap-2 rounded-xl px-4 sm:px-5 py-2 sm:py-2.5 text-xs font-bold text-white shadow-md transition-all hover:scale-[1.03] cursor-pointer"
+                          className="flex items-center gap-2 rounded-xl px-4 sm:px-5 py-2 sm:py-2.5 text-xs font-bold text-[var(--on-accent)] shadow-md transition-all hover:scale-[1.03] cursor-pointer"
                           style={{ background: timerRunning ? "var(--warn)" : "var(--accent)" }}
                         >
                           {timerRunning ? <Pause size={14} /> : <Play size={14} />}
@@ -1160,7 +1160,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
                 <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
                   <button
                     onClick={onEnter}
-                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:opacity-90 transition-all cursor-pointer shadow-sm"
+                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs sm:text-sm font-bold text-[var(--on-accent)] hover:opacity-90 transition-all cursor-pointer shadow-sm"
                   >
                     <span>Launch Web App</span>
                     <ArrowRight size={14} />
@@ -1178,7 +1178,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
                 <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel2)]/60 p-4 sm:p-5 space-y-2.5 sm:space-y-3 relative overflow-hidden">
                   <div className="flex items-center justify-between">
-                    <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[var(--accent)] text-white font-mono text-xs font-black flex items-center justify-center">1</span>
+                    <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[var(--accent)] text-[var(--on-accent)] font-mono text-xs font-black flex items-center justify-center">1</span>
                     <span className="text-[11px] sm:text-xs font-mono font-bold text-[var(--text)]/60">Step One</span>
                   </div>
                   <div className="font-display text-sm sm:text-base font-bold text-[var(--text)]">Open in Safari</div>
@@ -1189,7 +1189,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
 
                 <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel2)]/60 p-4 sm:p-5 space-y-2.5 sm:space-y-3 relative overflow-hidden">
                   <div className="flex items-center justify-between">
-                    <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[var(--accent)] text-white font-mono text-xs font-black flex items-center justify-center">2</span>
+                    <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[var(--accent)] text-[var(--on-accent)] font-mono text-xs font-black flex items-center justify-center">2</span>
                     <span className="text-[11px] sm:text-xs font-mono font-bold text-[var(--text)]/60">Step Two</span>
                   </div>
                   <div className="font-display text-sm sm:text-base font-bold text-[var(--text)]">Tap the Share Icon</div>
@@ -1200,7 +1200,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
 
                 <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel2)]/60 p-4 sm:p-5 space-y-2.5 sm:space-y-3 relative overflow-hidden">
                   <div className="flex items-center justify-between">
-                    <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[var(--accent)] text-white font-mono text-xs font-black flex items-center justify-center">3</span>
+                    <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[var(--accent)] text-[var(--on-accent)] font-mono text-xs font-black flex items-center justify-center">3</span>
                     <span className="text-[11px] sm:text-xs font-mono font-bold text-[var(--text)]/60">Step Three</span>
                   </div>
                   <div className="font-display text-sm sm:text-base font-bold text-[var(--text)]">Tap "Add to Home Screen"</div>
@@ -1314,7 +1314,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
                     Verify that the APK you downloaded is bit-for-bit identical to the compiled source and has not been intercepted, tampered with, or modified:
                   </p>
                   <div className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[10px] sm:text-[11px] text-[var(--text)]/90 overflow-hidden">
-                    <code className="truncate mr-2">sha256sum LifeLog-1.0.0.apk</code>
+                    <code className="truncate mr-2">sha256sum LifeLog-Android.apk</code>
                     <button
                       onClick={handleCopySha}
                       className="shrink-0 p-1 text-[var(--accent)] hover:opacity-80 cursor-pointer"
@@ -1408,7 +1408,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
                 <div className="flex items-center gap-2.5 shrink-0 w-full sm:w-auto">
                   <button
                     onClick={handleInstallPwa}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-white hover:opacity-90 transition-all cursor-pointer shadow-sm"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-[var(--on-accent)] hover:opacity-90 transition-all cursor-pointer shadow-sm"
                   >
                     <span>{pwaPrompt ? "Install PWA App" : "Open Sovereign Web App"}</span>
                     <ArrowRight size={15} />
@@ -1542,7 +1542,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
           <div className="rounded-3xl border border-[var(--line)] bg-[var(--panel)] p-5 sm:p-10 shadow-sm space-y-5 sm:space-y-6 transition-all duration-300 hover:border-[var(--accent)]">
             <div className="flex items-center gap-3 sm:gap-4">
               <div
-                className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl flex items-center justify-center text-white font-black text-base sm:text-xl shadow-md shrink-0"
+                className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl flex items-center justify-center text-[var(--on-accent)] font-black text-base sm:text-xl shadow-md shrink-0"
                 style={{ background: "var(--accent)" }}
               >
                 KP

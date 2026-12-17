@@ -134,7 +134,7 @@ const TOUR_SLIDES: Slide[] = [
         desc: "Built as an independent, transparent personal operating system. If you love it, support ongoing development on Buy Me a Coffee!",
       },
     ],
-    tip: "You can revisit this tour or the full Welcome Guide anytime from Settings > General.",
+    tip: "You can revisit this tour or the full Welcome Guide anytime from Settings > About.",
   },
 ];
 
@@ -319,7 +319,7 @@ export function OnboardingTourModal({ open, onClose }: OnboardingTourModalProps)
 
             <button
               onClick={handleNext}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold text-white shadow-md transition-all hover:scale-105 active:scale-95 cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold text-[var(--on-accent)] shadow-md transition-all hover:scale-105 active:scale-95 cursor-pointer"
               style={{ background: "var(--accent)" }}
             >
               {isLast ? (

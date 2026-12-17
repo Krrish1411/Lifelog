@@ -2,7 +2,6 @@ import type { AmbientScene, SofthourTheme } from "../../types";
 import type { LifeRingsScore } from "../../utils/lifeRings";
 import { fmtDateLong, greetingFor } from "../../utils/core";
 import { LifeRingsWidget } from "./LifeRingsWidget";
-import { UiModeSwitchPill } from "./UiModeSwitchPill";
 import { cn } from "../ui";
 
 export const SOFTHOUR_THEME_META: {
@@ -69,7 +68,7 @@ export function AmbientWorldBanner({
 
   return (
     <section
-      className="relative overflow-hidden rounded-[14px] border border-[var(--line)] bg-[var(--panel)] px-4 py-4 sm:px-6 sm:py-5"
+      className="relative overflow-hidden rounded-[16px] border border-[var(--line)] bg-[var(--panel)] px-4 py-4 sm:px-6 sm:py-5"
       style={{ contain: "layout paint style", boxShadow: "var(--shadow)" }}
       data-testid="ambient-world-banner"
     >
@@ -338,8 +337,6 @@ export function AmbientWorldBanner({
                 );
               })}
             </div>
-
-            <UiModeSwitchPill compact />
 
             {onOpenSundayReset && (
               <button

@@ -1,30 +1,32 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   Calendar,
   Check,
   Clock3,
-  FileClock,
   Flame,
   Pin,
   Play,
   Plus,
   RotateCcw,
-  Timer,
+  Sparkles,
   X,
 } from "lucide-react";
-import { LIFE_LOG_PROJECT_ID, type Habit, type SofthourTheme, type ViewId } from "../../types";
-import { useApp } from "../../store";
-import { useMinuteTick } from "../../context/TimerTickContext";
-import { fmtDur, sessionMinutes, todayIso } from "../../utils/core";
-import { computeLifeRings } from "../../utils/lifeRings";
-import { playHabitChime, playTimerToggleSound } from "../../utils/audio";
-import { triggerHaptic } from "../../utils/native";
-import { AmbientWorldBanner, SOFTHOUR_THEME_META } from "./AmbientWorldBanner";
-import { BrainDumpBar } from "./BrainDumpBar";
-import { LiquidHabitTile } from "./LiquidHabitTile";
-import { SundayResetDrawer } from "./SundayResetDrawer";
-import { cn } from "../ui";
+import { LIFE_LOG_PROJECT_ID, type Habit, type SofthourTheme, type ViewId } from "../types";
+import { useApp } from "../store";
+import { useMinuteTick } from "../context/TimerTickContext";
+import { fmtDur, todayIso } from "../utils/core";
+import { computeLifeRings } from "../utils/lifeRings";
+import { playHabitChime, playTimerToggleSound } from "../utils/audio";
+import { triggerHaptic } from "../utils/native";
+import { ActionButton, EmptyState, Surface } from "../ui/primitives";
+import { AmbientWorldBanner, SOFTHOUR_THEME_META } from "../components/softhour/AmbientWorldBanner";
+import { BrainDumpBar } from "../components/softhour/BrainDumpBar";
+import { LiquidHabitTile } from "../components/softhour/LiquidHabitTile";
+import { SundayResetDrawer } from "../components/softhour/SundayResetDrawer";
+import { cn } from "../components/ui";
+
+const MOOD_EMOJIS = ["😌", "🙂", "⚡", "💭", "😴"] as const;
 
 interface TodayRoomProps {
   onNavigate: (view: ViewId) => void;
@@ -39,25 +41,32 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
   const isSunday = new Date().getDay() === 0;
   const activeTheme: SofthourTheme = state.settings.softhourTheme ?? "midnight";
 
+  const existingDayLog = state.dayLogs[today];
+  const [journalDraft, setJournalDraft] = useState(existingDayLog?.mood ?? "");
+
+  useEffect(() => {
+    setJournalDraft(state.dayLogs[today]?.mood ?? "");
+  }, [today, state.dayLogs[today]?.mood]);
+
   const rings = useMemo(
     () => computeLifeRings(state, today),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state, today, minuteTick]
   );
 
-  const todayTasks = useMemo(() => {
+  const { todayTasks, overdueCount } = useMemo(() => {
     const showLifeLog = state.settings.showLifeLogProject !== false;
-    return state.tasks
-      .filter(
-        (t) =>
-          (showLifeLog || t.projectId !== LIFE_LOG_PROJECT_ID) &&
-          ((t.due && t.due <= today) ||
-            t.timeBlocks?.some((b) => b.date === today))
-      )
-      .sort((a, b) => {
-        if (a.done !== b.done) return a.done ? 1 : -1;
-        return (a.dueTime ?? "99:99").localeCompare(b.dueTime ?? "99:99");
-      });
+    const dueOrBlocked = state.tasks.filter(
+      (t) =>
+        (showLifeLog || t.projectId !== LIFE_LOG_PROJECT_ID) &&
+        ((t.due && t.due <= today) || t.timeBlocks?.some((b) => b.date === today))
+    );
+    const overdue = dueOrBlocked.filter((t) => !t.done && t.due && t.due < today).length;
+    dueOrBlocked.sort((a, b) => {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      return (a.dueTime ?? "99:99").localeCompare(b.dueTime ?? "99:99");
+    });
+    return { todayTasks: dueOrBlocked, overdueCount: overdue };
   }, [state.tasks, state.settings.showLifeLogProject, today]);
 
   const timelineBlocks = useMemo(() => {
@@ -151,9 +160,7 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
         }),
       }));
       toast(
-        nowDone
-          ? `“${h.name}” target reached (${nextCount}/${target})`
-          : `“${h.name}” ${nextCount}/${target}`,
+        nowDone ? `“${h.name}” target reached (${nextCount}/${target})` : `“${h.name}” ${nextCount}/${target}`,
         nowDone ? "ok" : "warn"
       );
       return;
@@ -174,31 +181,30 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
         return {
           ...x,
           dailyCounts: nextCounts,
-          completions: nextDone
-            ? [...x.completions, today]
-            : x.completions.filter((d) => d !== today),
+          completions: nextDone ? [...x.completions, today] : x.completions.filter((d) => d !== today),
         };
       }),
     }));
     toast(nextDone ? `“${h.name}” logged today` : `“${h.name}” unchecked`, nextDone ? "ok" : "warn");
   };
 
-  const todayFocusMin = useMemo(
-    () =>
-      state.sessions
-        .filter((s) => s.mode !== "break" && new Date(s.startedAt).toDateString() === new Date().toDateString())
-        .reduce((acc, s) => acc + sessionMinutes(s), 0),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.sessions, minuteTick]
-  );
+  const patchDayLog = (patch: Partial<{ energy: number | null; moodEmoji: string | null; mood: string }>) => {
+    set((s) => {
+      const prev = s.dayLogs[today] ?? { energy: null, moodEmoji: null, mood: "", updatedAt: null };
+      return {
+        ...s,
+        dayLogs: {
+          ...s.dayLogs,
+          [today]: { ...prev, ...patch, updatedAt: Date.now() },
+        },
+      };
+    });
+  };
 
   const pinnedFocus = state.meta.sundayResetFocus;
 
   return (
-    <div
-      className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 pb-8"
-      data-testid="softhour-today-room"
-    >
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 pb-8" data-testid="softhour-today-room">
       <AmbientWorldBanner
         profileName={state.settings.profileName}
         theme={activeTheme}
@@ -215,58 +221,43 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
       />
 
       {pinnedFocus?.text && (
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--line)] bg-[var(--panel)] px-4 py-2.5"
-          data-testid="pinned-weekly-focus"
-        >
+        <Surface padding="sm" className="flex flex-wrap items-center justify-between gap-2" data-testid="pinned-weekly-focus">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <Pin size={13} className="text-[var(--accent)] shrink-0" />
+            <Pin size={14} className="text-[var(--accent)] shrink-0" />
             <span className="text-[12px] font-semibold text-[var(--mut)] shrink-0">Weekly focus:</span>
-            <span className="truncate text-[13px] font-medium text-[var(--text)]">
-              {pinnedFocus.text}
-            </span>
+            <span className="truncate text-[13px] font-medium text-[var(--text)]">{pinnedFocus.text}</span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setResetOpen(true)}
-              className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-1 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--accent)] cursor-pointer"
-            >
+            <ActionButton size="sm" variant="secondary" onClick={() => setResetOpen(true)}>
               Edit
-            </button>
+            </ActionButton>
             <button
               type="button"
-              onClick={() =>
-                set((s) => ({
-                  ...s,
-                  meta: { ...s.meta, sundayResetFocus: null },
-                }))
-              }
+              onClick={() => set((s) => ({ ...s, meta: { ...s.meta, sundayResetFocus: null } }))}
               aria-label="Clear weekly focus"
-              className="rounded-[6px] p-1 text-[var(--mut)] hover:text-[var(--text)] cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[var(--mut)] hover:text-[var(--text)] cursor-pointer"
             >
-              <X size={13} />
+              <X size={14} />
             </button>
           </div>
-        </div>
+        </Surface>
       )}
 
       <BrainDumpBar onNavigate={onNavigate} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-4 items-start">
-        {/* Left Column: Today's Timeline + Tasks */}
-        <div className="flex flex-col gap-4 min-w-0">
-          {/* Today's Scheduled Timeline */}
-          <section
-            className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-4"
-            style={{ contain: "layout paint style", boxShadow: "var(--shadow)" }}
-          >
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Left 7 columns: Today Time Strip + Top Tasks */}
+        <div className="lg:col-span-7 flex flex-col gap-4 min-w-0">
+          <Surface as="section">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
               <div className="flex items-center gap-2">
                 <Clock3 size={15} className="text-[var(--accent)]" />
-                <h2 className="text-[14.5px] font-semibold text-[var(--text)]">
-                  Today&apos;s Timeline
-                </h2>
+                <h2 className="text-[15px] font-semibold text-[var(--text)]">Today Time Strip</h2>
+                {overdueCount > 0 && (
+                  <span className="rounded-full bg-[color-mix(in_oklab,var(--warn)_16%,transparent)] px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-[var(--warn)]">
+                    {overdueCount} overdue
+                  </span>
+                )}
               </div>
               <button
                 type="button"
@@ -278,22 +269,24 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
             </div>
 
             {timelineBlocks.length === 0 ? (
-              <div className="py-5 text-center text-[12.5px] text-[var(--mut)]">
-                No time blocks scheduled today — type <span className="font-mono text-[var(--text)]">“Write notes 6pm 45m”</span> above or schedule on Calendar.
-              </div>
+              <EmptyState
+                title="Open sky on your timeline"
+                description="Block any task directly from Brain Dump or drop items onto the Calendar."
+                className="py-6"
+              />
             ) : (
               <div className="mt-3 flex flex-col gap-2">
                 {timelineBlocks.map((b) => (
                   <div
                     key={b.id}
                     className={cn(
-                      "flex items-center justify-between gap-3 rounded-[9px] border border-[var(--line)] bg-[var(--panel2)] px-3 py-2",
+                      "flex items-center justify-between gap-3 rounded-[12px] border border-[var(--line)] bg-[var(--panel2)] px-3 py-2.5",
                       b.done && "opacity-60"
                     )}
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <span
-                        className="h-6 w-1 rounded-full shrink-0"
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
                         style={{ background: b.color }}
                       />
                       <span className="font-mono tabular-nums text-[12px] font-semibold text-[var(--text)] shrink-0">
@@ -308,44 +301,38 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
                         {fmtDur(b.durationMin)}
                       </span>
                       {!b.done && (
-                        <button
-                          type="button"
+                        <ActionButton
+                          size="sm"
+                          variant="secondary"
                           onClick={() => requestFocus(b.taskId)}
-                          title="Start Focus session"
-                          className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--line)] bg-[var(--panel)] px-2 py-1 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--accent)] cursor-pointer min-h-[32px]"
+                          className="min-h-[34px] px-2.5 text-[11.5px]"
                         >
-                          <Play size={10} /> Focus
-                        </button>
+                          <Play size={11} /> Start Focus
+                        </ActionButton>
                       )}
                     </div>
                   </div>
                 ))}
               </div>
             )}
-          </section>
+          </Surface>
 
-          {/* Today's Tasks */}
-          <section
-            className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-4"
-            style={{ contain: "layout paint style", boxShadow: "var(--shadow)" }}
-          >
+          <Surface as="section">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
               <div className="flex items-center gap-2">
-                <h2 className="text-[14.5px] font-semibold text-[var(--text)]">
-                  Today&apos;s Tasks
-                </h2>
-                <span className="font-mono tabular-nums text-[11px] text-[var(--mut)]">
+                <h2 className="text-[15px] font-semibold text-[var(--text)]">Today&apos;s Top Tasks</h2>
+                <span className="font-mono tabular-nums text-[11.5px] text-[var(--mut)]">
                   {todayTasks.filter((t) => !t.done).length} open
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
+                <ActionButton
+                  size="sm"
+                  variant="secondary"
                   onClick={() => openTaskDialog({ presetDate: today })}
-                  className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--line)] bg-[var(--panel2)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--text)] hover:border-[var(--accent)] cursor-pointer min-h-[34px]"
                 >
-                  <Plus size={12} /> Add Task
-                </button>
+                  <Plus size={13} /> Add Task
+                </ActionButton>
                 <button
                   type="button"
                   onClick={() => onNavigate("tasks")}
@@ -357,18 +344,22 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
             </div>
 
             {todayTasks.length === 0 ? (
-              <div className="py-6 text-center text-[12.5px] text-[var(--mut)]">
-                Zero tasks due today. Use the brain dump above whenever something comes to mind.
-              </div>
+              <EmptyState
+                title="All clear for today"
+                description="Capture a thought in the bar above or add a task whenever something matters."
+                ctaLabel="Add Task"
+                onCta={() => openTaskDialog({ presetDate: today })}
+                className="py-6"
+              />
             ) : (
-              <div className="mt-3 flex flex-col gap-1.5">
+              <div className="mt-3 flex flex-col gap-2">
                 {todayTasks.slice(0, 8).map((t) => {
                   const proj = state.projects.find((p) => p.id === t.projectId);
                   return (
                     <div
                       key={t.id}
                       className={cn(
-                        "flex items-center justify-between gap-2.5 rounded-[9px] border border-[var(--line)] bg-[var(--panel2)] px-3 py-2 transition-colors",
+                        "flex items-center justify-between gap-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--panel2)] px-3 py-2.5 transition-colors",
                         t.done && "opacity-65"
                       )}
                     >
@@ -376,7 +367,7 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
                         type="button"
                         onClick={() => toggleDone(t.id)}
                         aria-label={`Mark ${t.title} ${t.done ? "incomplete" : "complete"}`}
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border cursor-pointer"
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] border cursor-pointer active:scale-[0.94] transition-transform"
                         style={
                           t.done
                             ? { background: "var(--ok)", borderColor: "var(--ok)", color: "var(--on-accent)" }
@@ -391,12 +382,15 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
                         onClick={() => openTaskDialog({ taskId: t.id })}
                         className="flex-1 min-w-0 text-left cursor-pointer"
                       >
-                        <div className={cn("truncate text-[13px] font-medium text-[var(--text)]", t.done && "line-through")}>
+                        <div className={cn("truncate text-[13.5px] font-medium text-[var(--text)]", t.done && "line-through")}>
                           {t.title}
                         </div>
-                        <div className="flex items-center gap-2 text-[10.5px] text-[var(--mut)]">
+                        <div className="flex items-center gap-2 text-[11px] text-[var(--mut)]">
                           {proj && <span>{proj.emoji} {proj.name}</span>}
                           {t.dueTime && <span className="font-mono tabular-nums">{t.dueTime}</span>}
+                          {t.due && t.due < today && !t.done && (
+                            <span className="font-mono text-[var(--warn)]">Overdue</span>
+                          )}
                         </div>
                       </button>
 
@@ -405,9 +399,9 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
                           type="button"
                           onClick={() => requestFocus(t.id)}
                           aria-label={`Focus on ${t.title}`}
-                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] border border-[var(--line)] bg-[var(--panel)] text-[var(--text)] hover:border-[var(--accent)] cursor-pointer"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--line)] bg-[var(--panel)] text-[var(--text)] hover:border-[var(--accent)] cursor-pointer active:scale-[0.965]"
                         >
-                          <Play size={12} />
+                          <Play size={13} />
                         </button>
                       )}
                     </div>
@@ -415,21 +409,16 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
                 })}
               </div>
             )}
-          </section>
+          </Surface>
         </div>
 
-        {/* Right Column: Liquid Habits + Calm Quick Actions */}
-        <div className="flex flex-col gap-4 min-w-0">
-          <section
-            className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-4"
-            style={{ contain: "layout paint style", boxShadow: "var(--shadow)" }}
-          >
+        {/* Right 5 columns: Liquid Habit Tiles + 1-Line Mood & Journal + Sunday Reset */}
+        <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
+          <Surface as="section">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
               <div className="flex items-center gap-2">
                 <Flame size={15} className="text-[var(--ring-body)]" />
-                <h2 className="text-[14.5px] font-semibold text-[var(--text)]">
-                  Habits
-                </h2>
+                <h2 className="text-[15px] font-semibold text-[var(--text)]">Habits</h2>
               </div>
               <button
                 type="button"
@@ -441,62 +430,120 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
             </div>
 
             {activeHabits.length === 0 ? (
-              <div className="py-6 text-center text-[12.5px] text-[var(--mut)]">
-                No habits yet. Type <span className="font-mono text-[var(--text)]">“@habit Drink Water”</span> above to create one.
-              </div>
+              <EmptyState
+                title="No habits tracked yet"
+                description="Type @habit Drink Water in Brain Dump or open Habits to start."
+                className="py-6"
+              />
             ) : (
               <div className="mt-3 grid grid-cols-2 gap-2.5">
-                {activeHabits.map((h) => (
-                  <LiquidHabitTile
-                    key={h.id}
-                    habit={h}
-                    dayIso={today}
-                    onToggle={handleToggleHabit}
-                  />
+                {activeHabits.slice(0, 6).map((h) => (
+                  <LiquidHabitTile key={h.id} habit={h} dayIso={today} onToggle={handleToggleHabit} />
                 ))}
               </div>
             )}
-          </section>
+          </Surface>
 
-          <section
-            className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-4 flex flex-col gap-2.5"
-            style={{ contain: "layout paint style", boxShadow: "var(--shadow)" }}
-          >
-            <div className="text-[12px] font-semibold uppercase tracking-wider text-[var(--mut)]">
-              Quick Check-In
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => onNavigate("focus")}
-                className="flex flex-col items-start gap-1 rounded-[9px] border border-[var(--line)] bg-[var(--panel2)] p-2.5 text-left hover:border-[var(--accent)] cursor-pointer min-h-[58px]"
-              >
-                <Timer size={14} className="text-[var(--ring-mind)]" />
-                <span className="text-[12px] font-semibold text-[var(--text)]">Focus</span>
-                <span className="font-mono text-[10.5px] text-[var(--mut)]">{todayFocusMin}m</span>
-              </button>
+          <Surface as="section" className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[14.5px] font-semibold text-[var(--text)]">Evening Mood &amp; Journal</h2>
               <button
                 type="button"
                 onClick={() => onNavigate("daylog")}
-                className="flex flex-col items-start gap-1 rounded-[9px] border border-[var(--line)] bg-[var(--panel2)] p-2.5 text-left hover:border-[var(--accent)] cursor-pointer min-h-[58px]"
+                className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
               >
-                <FileClock size={14} className="text-[var(--ring-life)]" />
-                <span className="text-[12px] font-semibold text-[var(--text)]">Day Log</span>
-                <span className="font-mono text-[10.5px] text-[var(--mut)]">
-                  {state.dayLogs[today]?.energy ? `${state.dayLogs[today].energy}/5` : "Check in"}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setResetOpen(true)}
-                className="flex flex-col items-start gap-1 rounded-[9px] border border-[var(--line)] bg-[var(--panel2)] p-2.5 text-left hover:border-[var(--accent)] cursor-pointer min-h-[58px]"
-              >
-                <RotateCcw size={14} className="text-[var(--ring-body)]" />
-                <span className="text-[12px] font-semibold text-[var(--text)]">Reset</span>
-                <span className="font-mono text-[10.5px] text-[var(--mut)]">10 min</span>
+                DayLog <ArrowRight size={11} />
               </button>
             </div>
-          </section>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {MOOD_EMOJIS.map((em) => {
+                const selected = existingDayLog?.moodEmoji === em;
+                return (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => patchDayLog({ moodEmoji: selected ? null : em })}
+                    aria-pressed={selected}
+                    className={cn(
+                      "flex h-9 w-9 items-center justify-center rounded-[10px] border text-[16px] cursor-pointer transition-transform active:scale-[0.95]",
+                      selected
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)]"
+                        : "border-[var(--line)] bg-[var(--panel2)] hover:border-[var(--accent)]"
+                    )}
+                  >
+                    {em}
+                  </button>
+                );
+              })}
+              <div className="ml-auto flex items-center gap-1">
+                {[1, 2, 3, 4, 5].map((lv) => {
+                  const active = (existingDayLog?.energy ?? 0) >= lv;
+                  return (
+                    <button
+                      key={lv}
+                      type="button"
+                      onClick={() => patchDayLog({ energy: existingDayLog?.energy === lv ? null : lv })}
+                      aria-label={`Energy ${lv} of 5`}
+                      className={cn(
+                        "h-7 w-5 rounded-[6px] border font-mono text-[11px] font-bold cursor-pointer",
+                        active
+                          ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]"
+                          : "border-[var(--line)] bg-[var(--panel2)] text-[var(--mut)]"
+                      )}
+                    >
+                      {lv}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                patchDayLog({ mood: journalDraft.trim() });
+                toast("Saved to DayLog", "ok");
+              }}
+              className="flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={journalDraft}
+                onChange={(e) => setJournalDraft(e.target.value)}
+                onBlur={() => {
+                  if (journalDraft.trim() !== (existingDayLog?.mood ?? "").trim()) {
+                    patchDayLog({ mood: journalDraft.trim() });
+                  }
+                }}
+                placeholder="1-line reflection saved to DayLog..."
+                className="inp flex-1 min-h-[38px]"
+              />
+              <ActionButton type="submit" size="sm" variant="secondary">
+                Save
+              </ActionButton>
+            </form>
+          </Surface>
+
+          {isSunday && (
+            <Surface
+              as="section"
+              className="flex items-center justify-between gap-3 border-[var(--accent)] bg-[var(--accent-soft)]"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--text)]">
+                  <Sparkles size={14} className="text-[var(--accent)]" />
+                  <span>Sunday Reset Ritual</span>
+                </div>
+                <p className="text-[12px] text-[var(--mut)] mt-0.5">
+                  Reflect on wins, clear carry-overs, and set one calm intention.
+                </p>
+              </div>
+              <ActionButton size="sm" variant="primary" onClick={() => setResetOpen(true)}>
+                <RotateCcw size={13} /> Begin
+              </ActionButton>
+            </Surface>
+          )}
         </div>
       </div>
 

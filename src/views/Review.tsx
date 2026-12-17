@@ -32,7 +32,8 @@ import {
   uid,
   weekStartIso,
 } from "../utils/core";
-import { Btn, Modal, Seg, TextArea } from "../components/ui";
+import { Modal, TextArea } from "../components/ui";
+import { ActionButton, EmptyState, PageHeader, PillTabs, Surface } from "../ui/primitives";
 import { SundayResetDrawer } from "../components/softhour/SundayResetDrawer";
 
 type Period = "this-week" | "last-week" | "this-month" | "last-month";
@@ -53,8 +54,7 @@ export function ReviewView() {
         (t) =>
           !t.done &&
           t.projectId !== LIFE_LOG_PROJECT_ID &&
-          ((t.due && t.due <= today) ||
-            t.timeBlocks?.some((b) => !b.done && b.date && b.date <= today))
+          ((t.due && t.due <= today) || t.timeBlocks?.some((b) => !b.done && b.date && b.date <= today))
       ),
     [state.tasks, today]
   );
@@ -64,28 +64,21 @@ export function ReviewView() {
     const ids = new Set(carryOverTasks.map((t) => t.id));
     set((s) => ({
       ...s,
-      tasks: s.tasks.map((t) => {
-        if (!ids.has(t.id)) return t;
-        return {
-          ...t,
-          due: t.due && t.due <= today ? tomorrow : t.due,
-          timeBlocks: t.timeBlocks?.map((b) =>
-            !b.done && b.date && b.date <= today ? { ...b, date: tomorrow } : b
-          ),
-        };
-      }),
+      tasks: s.tasks.map((t) =>
+        !ids.has(t.id)
+          ? t
+          : {
+              ...t,
+              due: t.due && t.due <= today ? tomorrow : t.due,
+              timeBlocks: t.timeBlocks?.map((b) => (!b.done && b.date && b.date <= today ? { ...b, date: tomorrow } : b)),
+            }
+      ),
     }));
-    toast(
-      `Carried over ${carryOverTasks.length} unfinished task${carryOverTasks.length === 1 ? "" : "s"} to tomorrow (${fmtDayShort(tomorrow)})`,
-      "ok"
-    );
+    toast(`Carried over ${carryOverTasks.length} unfinished task${carryOverTasks.length === 1 ? "" : "s"} to tomorrow (${fmtDayShort(tomorrow)})`, "ok");
   };
 
   const reviewNotes = useMemo(
-    () =>
-      state.notes
-        .filter((n) => n.folderId === "f-reviews" || n.title.startsWith("Review ·"))
-        .sort((a, b) => b.updatedAt - a.updatedAt),
+    () => state.notes.filter((n) => n.folderId === "f-reviews" || n.title.startsWith("Review ·")).sort((a, b) => b.updatedAt - a.updatedAt),
     [state.notes]
   );
 
@@ -128,11 +121,7 @@ export function ReviewView() {
       }
     }
     const sessions = state.sessions.filter(
-      (s) =>
-        s.taskId &&
-        s.mode !== "break" &&
-        isoDate(new Date(s.startedAt)) >= range.from &&
-        isoDate(new Date(s.startedAt)) <= range.to
+      (s) => s.taskId && s.mode !== "break" && isoDate(new Date(s.startedAt)) >= range.from && isoDate(new Date(s.startedAt)) <= range.to
     ).length;
 
     let done = 0;
@@ -160,10 +149,7 @@ export function ReviewView() {
       }
     }
     const top = [...byProject.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
-
-    const energies = days
-      .map((iso) => state.dayLogs[iso]?.energy ?? null)
-      .filter((e): e is number => e != null);
+    const energies = days.map((iso) => state.dayLogs[iso]?.energy ?? null).filter((e): e is number => e != null);
     const avgEnergy = energies.length ? energies.reduce((a, b) => a + b, 0) / energies.length : null;
     const half = Math.floor(energies.length / 2);
     const trend =
@@ -171,10 +157,7 @@ export function ReviewView() {
         ? energies.slice(half).reduce((a, b) => a + b, 0) / Math.max(1, energies.length - half) -
           energies.slice(0, half).reduce((a, b) => a + b, 0) / Math.max(1, half)
         : 0;
-
-    const habits = state.habits
-      .map((h) => ({ h, st: streakStats(h.completions) }))
-      .sort((a, b) => b.st.current - a.st.current);
+    const habits = state.habits.map((h) => ({ h, st: streakStats(h.completions) })).sort((a, b) => b.st.current - a.st.current);
 
     return { total, sessions, withWork, bestDay, bestMin: Math.max(0, bestMin), done, top, avgEnergy, trend, habits };
   }, [state, days, range, minuteTick]);
@@ -193,45 +176,32 @@ export function ReviewView() {
       `— Numbers —`,
       `Focused: ${fmtDur(stats.total)} across ${stats.sessions} sessions on ${stats.withWork}/${days.length} day(s)`,
       `Best day: ${fmtDayShort(stats.bestDay)} (${fmtDur(stats.bestMin)})`,
-      `Completed: ${stats.done} task(s)${
-        stats.top.length
-          ? ` · top project: ${state.projects.find((p) => p.id === stats.top[0][0])?.name ?? "?"}`
-          : ""
-      }`,
-      stats.avgEnergy != null
-        ? `Average energy: ${Math.round(stats.avgEnergy * 10) / 10}/5`
-        : `Average energy: no check-ins`,
+      `Completed: ${stats.done} task(s)${stats.top.length ? ` · top project: ${state.projects.find((p) => p.id === stats.top[0][0])?.name ?? "?"}` : ""}`,
+      stats.avgEnergy != null ? `Average energy: ${Math.round(stats.avgEnergy * 10) / 10}/5` : `Average energy: no check-ins`,
       ``,
       `— Reflections —`,
-      ...QUESTIONS.flatMap((qq) => [
-        `• ${qq.q}`,
-        answers[qq.k]?.trim() ? `  ${answers[qq.k].trim()}` : `  (skipped)`,
-        ``,
-      ]),
+      ...QUESTIONS.flatMap((qq) => [`• ${qq.q}`, answers[qq.k]?.trim() ? `  ${answers[qq.k].trim()}` : `  (skipped)`, ``]),
     ];
     const key = await getActiveVaultKey();
     const folderId = state.folders.find((f) => f.name === "Reviews")?.id ?? null;
     const noteId = uid();
-    set((s) => {
-      const folders = folderId ? s.folders : [...s.folders, { id: "f-reviews", name: "Reviews" }];
-      return {
-        ...s,
-        folders,
-        notes: [
-          {
-            id: noteId,
-            title: `Review · ${fmtDayShort(range.from)} → ${fmtDayShort(range.to)}`,
-            folderId: folderId ?? "f-reviews",
-            createdAt: Date.now(),
-            updatedAt: Date.now(),
-            blob: { plain: "" },
-            daily: false,
-            day: null,
-          },
-          ...s.notes,
-        ],
-      };
-    });
+    set((s) => ({
+      ...s,
+      folders: folderId ? s.folders : [...s.folders, { id: "f-reviews", name: "Reviews" }],
+      notes: [
+        {
+          id: noteId,
+          title: `Review · ${fmtDayShort(range.from)} → ${fmtDayShort(range.to)}`,
+          folderId: folderId ?? "f-reviews",
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+          blob: { plain: "" },
+          daily: false,
+          day: null,
+        },
+        ...s.notes,
+      ],
+    }));
     const blob = await encryptText(key, lines.join("\n"));
     set((s) => ({ ...s, notes: s.notes.map((n) => (n.id === noteId ? { ...n, blob } : n)) }));
     setAnswers({});
@@ -239,103 +209,79 @@ export function ReviewView() {
   };
 
   return (
-    <div className="flex flex-col gap-5 w-full max-w-full min-w-0 overflow-x-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 w-full min-w-0">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-[var(--text)] truncate">
-            Review
-          </h1>
-          <p className="mt-0.5 text-[13px] text-[var(--mut)] truncate">
-            Guided weekly &amp; monthly reflection encrypted directly into your vault.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto overflow-x-auto scrollbar-none py-0.5 min-w-0">
-          <Btn variant="soft" size="sm" onClick={() => setResetDrawerOpen(true)}>
-            <Sparkles size={13} /> 10-Min Sunday Reset
-          </Btn>
-          <Seg
-            options={[
-              { value: "this-week", label: "This week" },
-              { value: "last-week", label: "Last week" },
-              { value: "this-month", label: "This month" },
-              { value: "last-month", label: "Last month" },
-            ]}
-            value={period}
-            onChange={setPeriod}
-            size="sm"
-          />
-        </div>
-      </div>
+    <div className="flex flex-col gap-5 w-full max-w-full min-w-0">
+      <PageHeader
+        eyebrow="Calm retrospective"
+        title="Review"
+        subtitle="Guided weekly & monthly reflection encrypted directly into your vault."
+        actions={
+          <ActionButton variant="secondary" size="sm" onClick={() => setResetDrawerOpen(true)}>
+            <Sparkles size={14} className="text-[var(--accent)]" /> 10-Min Sunday Reset
+          </ActionButton>
+        }
+      />
 
-      {/* Carry-over Hero Strip */}
+      <PillTabs
+        value={period}
+        onChange={setPeriod}
+        ariaLabel="Review period"
+        tabs={[
+          { id: "this-week", label: "This week" },
+          { id: "last-week", label: "Last week" },
+          { id: "this-month", label: "This month" },
+          { id: "last-month", label: "Last month" },
+        ]}
+      />
+
       {carryOverTasks.length > 0 && (
-        <div className="rounded-[16px] border border-[var(--line)] bg-[var(--panel)] flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+        <Surface padding="md" className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-semibold text-[var(--text)]">
               <span className="font-mono tabular-nums text-[var(--accent)]">{carryOverTasks.length}</span>{" "}
               unfinished task{carryOverTasks.length === 1 ? "" : "s"} scheduled for today or earlier
             </div>
             <div className="mt-0.5 text-[12px] text-[var(--mut)]">
-              Move pending due dates and unfinished calendar blocks cleanly to tomorrow (
-              <span className="font-mono tabular-nums">{fmtDayShort(tomorrow)}</span>).
+              Move pending due dates and unfinished calendar blocks cleanly to tomorrow (<span className="font-mono tabular-nums">{fmtDayShort(tomorrow)}</span>).
             </div>
           </div>
-          <Btn variant="primary" size="md" onClick={carryOverToTomorrow}>
-            <ArrowUpRight size={14} strokeWidth={1.75} />
-            Carry over unfinished tasks to tomorrow
-          </Btn>
-        </div>
+          <ActionButton variant="primary" size="md" onClick={carryOverToTomorrow}>
+            <ArrowUpRight size={14} /> Carry over to tomorrow
+          </ActionButton>
+        </Surface>
       )}
 
-      {/* 4 Summary Mono KPIs */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 w-full min-w-0">
-        <InsightCard
-          icon={<Flame size={15} strokeWidth={1.75} />}
-          title="Focused time"
-          big={fmtDur(stats.total)}
-          sub={`${stats.sessions} sessions · ${stats.withWork}/${days.length} active days`}
-        />
-        <InsightCard
-          icon={<Sparkles size={15} strokeWidth={1.75} />}
-          title="Best day"
-          big={stats.bestMin > 0 ? fmtDur(stats.bestMin) : "—"}
-          sub={stats.bestMin > 0 ? fmtDateLong(parseIso(stats.bestDay)) : "no tracked work"}
-        />
-        <InsightCard
-          icon={<CheckCircle2 size={15} strokeWidth={1.75} />}
-          title="Completed"
-          big={String(stats.done)}
-          sub="tasks & recurring check-offs"
-        />
-        <InsightCard
-          icon={
-            stats.trend > 0.2 ? (
-              <TrendingUp size={15} strokeWidth={1.75} />
-            ) : stats.trend < -0.2 ? (
-              <TrendingDown size={15} strokeWidth={1.75} />
-            ) : (
-              <ArrowUpRight size={15} strokeWidth={1.75} />
-            )
-          }
-          title="Energy trend"
-          big={stats.avgEnergy != null ? `${Math.round(stats.avgEnergy * 10) / 10}/5` : "—"}
-          sub={
-            stats.avgEnergy == null
-              ? "no check-ins in range"
-              : stats.trend > 0.2
-              ? "trending up"
-              : stats.trend < -0.2
-              ? "trending down"
-              : "holding steady"
-          }
-          tone={stats.trend < -0.2 ? "warn" : undefined}
-        />
+        {[
+          { icon: Flame, title: "Focused time", big: fmtDur(stats.total), sub: `${stats.sessions} sessions · ${stats.withWork}/${days.length} active days`, warn: false },
+          { icon: Sparkles, title: "Best day", big: stats.bestMin > 0 ? fmtDur(stats.bestMin) : "—", sub: stats.bestMin > 0 ? fmtDateLong(parseIso(stats.bestDay)) : "no tracked work", warn: false },
+          { icon: CheckCircle2, title: "Completed", big: String(stats.done), sub: "tasks & recurring check-offs", warn: false },
+          {
+            icon: stats.trend > 0.2 ? TrendingUp : stats.trend < -0.2 ? TrendingDown : ArrowUpRight,
+            title: "Energy trend",
+            big: stats.avgEnergy != null ? `${Math.round(stats.avgEnergy * 10) / 10}/5` : "—",
+            sub: stats.avgEnergy == null ? "no check-ins in range" : stats.trend > 0.2 ? "trending up" : stats.trend < -0.2 ? "trending down" : "holding steady",
+            warn: stats.trend < -0.2,
+          },
+        ].map((c) => {
+          const Icon = c.icon;
+          return (
+            <Surface key={c.title} padding="md">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--mut)]">
+                <span className="truncate">{c.title}</span>
+                <Icon size={15} style={{ color: c.warn ? "var(--warn)" : "var(--accent)" }} className="shrink-0" />
+              </div>
+              <div className="mt-2 font-mono tabular-nums text-[24px] font-semibold leading-none truncate" style={{ color: c.warn ? "var(--warn)" : "var(--text)" }}>
+                {c.big}
+              </div>
+              <div className="mt-1.5 font-mono tabular-nums text-[11px] text-[var(--mut)] truncate">{c.sub}</div>
+            </Surface>
+          );
+        })}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr] w-full min-w-0">
-        {/* Weekly Numbers & Streaks */}
-        <div className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-4 w-full min-w-0">
-          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--text)] pb-3 border-b border-[var(--line)]">
+        <Surface padding="md">
+          <h2 className="text-[15px] font-semibold text-[var(--text)] pb-3 border-b border-[var(--line)]">
             Where your time went
           </h2>
           {stats.top.length === 0 ? (
@@ -347,13 +293,8 @@ export function ReviewView() {
                 const pct = Math.round((min / Math.max(1, stats.total)) * 100);
                 return (
                   <div key={pid} className="flex items-center gap-3 min-w-0 w-full">
-                    <span className="font-mono tabular-nums text-[12px] font-semibold text-[var(--mut)] shrink-0">
-                      #{i + 1}
-                    </span>
-                    <span
-                      className="h-2.5 w-2.5 rounded-full shrink-0"
-                      style={{ background: p?.color ?? "var(--accent)" }}
-                    />
+                    <span className="font-mono tabular-nums text-[12px] font-semibold text-[var(--mut)] shrink-0">#{i + 1}</span>
+                    <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: p?.color ?? "var(--accent)" }} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between text-[13px] font-medium gap-2">
                         <span className="truncate text-[var(--text)]">{p?.name ?? "Deleted project"}</span>
@@ -362,10 +303,7 @@ export function ReviewView() {
                         </span>
                       </div>
                       <div className="mt-1.5 h-1.5 overflow-hidden rounded-[6px] w-full bg-[var(--panel2)]">
-                        <div
-                          className="h-full rounded-[6px] transition-all duration-300"
-                          style={{ width: `${pct}%`, background: p?.color ?? "var(--accent)" }}
-                        />
+                        <div className="h-full rounded-[6px]" style={{ width: `${pct}%`, background: p?.color ?? "var(--accent)" }} />
                       </div>
                     </div>
                   </div>
@@ -374,43 +312,30 @@ export function ReviewView() {
             </div>
           )}
 
-          <h3 className="mt-6 text-[14px] font-semibold tracking-[-0.01em] text-[var(--text)]">
-            Habit streaks right now
-          </h3>
+          <h3 className="mt-6 text-[14px] font-semibold text-[var(--text)]">Habit streaks right now</h3>
           {stats.habits.length === 0 ? (
             <div className="mt-2 text-[12.5px] text-[var(--mut)]">No habits yet.</div>
           ) : (
             <div className="mt-2.5 flex flex-wrap gap-2 min-w-0">
               {stats.habits.slice(0, 6).map(({ h, st }) => (
-                <span
-                  key={h.id}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1 text-[12px] font-medium text-[var(--text)]"
-                >
+                <span key={h.id} className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1 text-[12px] font-medium text-[var(--text)]">
                   <span className="h-2 w-2 rounded-full shrink-0" style={{ background: h.color }} />
                   <span className="truncate max-w-[140px]">{h.name}</span>
-                  <span className="font-mono tabular-nums font-semibold text-[var(--ok)]">
-                    {st.current}d
-                  </span>
+                  <span className="font-mono tabular-nums font-semibold text-[var(--ok)]">{st.current}d</span>
                 </span>
               ))}
             </div>
           )}
-        </div>
+        </Surface>
 
-        {/* Guided Reflection */}
-        <div className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-4 w-full min-w-0">
+        <Surface padding="md">
           <div className="flex items-center gap-2 pb-3 border-b border-[var(--line)]">
-            <PenLine size={15} strokeWidth={1.75} className="text-[var(--accent)]" />
-            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--text)]">
-              Reflection
-            </h2>
+            <PenLine size={15} className="text-[var(--accent)]" />
+            <h2 className="text-[15px] font-semibold text-[var(--text)]">Reflection</h2>
           </div>
           <div className="mt-3.5 flex flex-col gap-3 w-full min-w-0">
             {QUESTIONS.map((qq) => (
-              <div
-                key={qq.k}
-                className="rounded-[8px] border border-[var(--line)] bg-[var(--bg)] p-3 w-full min-w-0"
-              >
+              <div key={qq.k} className="rounded-[10px] border border-[var(--line)] bg-[var(--bg)] p-3 w-full min-w-0">
                 <div className="text-[13px] font-semibold text-[var(--text)]">{qq.q}</div>
                 <div className="mb-1.5 text-[11px] text-[var(--mut)]">{qq.hint}</div>
                 <TextArea
@@ -421,30 +346,27 @@ export function ReviewView() {
                 />
               </div>
             ))}
-            <Btn variant="primary" size="lg" onClick={saveReview} className="w-full justify-center">
-              <Save size={14} strokeWidth={1.75} /> Save encrypted review
-            </Btn>
+            <ActionButton variant="primary" size="lg" onClick={saveReview} className="w-full justify-center">
+              <Save size={14} /> Save encrypted review
+            </ActionButton>
           </div>
-        </div>
+        </Surface>
       </div>
 
-      {/* Past Reviews */}
-      <div className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-4 w-full min-w-0">
+      <Surface padding="md">
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
           <div className="flex items-center gap-2">
-            <History size={15} strokeWidth={1.75} className="text-[var(--accent)]" />
-            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--text)]">
-              Past reviews
-            </h2>
+            <History size={15} className="text-[var(--accent)]" />
+            <h2 className="text-[15px] font-semibold text-[var(--text)]">Past reviews</h2>
           </div>
-          <span className="font-mono tabular-nums text-[11px] text-[var(--ok)]">
-            {reviewNotes.length} · AES-256
-          </span>
+          <span className="font-mono tabular-nums text-[11px] text-[var(--ok)]">{reviewNotes.length} · AES-256</span>
         </div>
         {reviewNotes.length === 0 ? (
-          <div className="mt-3 text-[12.5px] text-[var(--mut)]">
-            No saved reviews yet. Finish the reflection above to record your first entry.
-          </div>
+          <EmptyState
+            icon={History}
+            title="No saved reviews yet"
+            description="Finish a reflection above or run a 10-Minute Sunday Reset to archive your first entry."
+          />
         ) : (
           <div className="mt-3 flex flex-col gap-2 w-full min-w-0">
             {reviewNotes.map((n) => (
@@ -452,75 +374,30 @@ export function ReviewView() {
                 key={n.id}
                 type="button"
                 onClick={() => openHistory(n)}
-                className="flex items-center justify-between gap-3 rounded-[8px] border border-[var(--line)] bg-[var(--bg)] hover:bg-[var(--panel2)] px-3 py-2.5 text-left transition-colors w-full min-w-0 cursor-pointer"
+                className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--line)] bg-[var(--bg)] hover:bg-[var(--panel2)] px-3 py-2.5 text-left transition-colors w-full min-w-0 cursor-pointer"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <Lock size={13} strokeWidth={1.75} className="shrink-0 text-[var(--ok)]" />
+                  <Lock size={13} className="shrink-0 text-[var(--ok)]" />
                   <span className="truncate text-[13px] font-semibold text-[var(--text)]">{n.title}</span>
                 </div>
                 <span className="font-mono tabular-nums text-[11px] text-[var(--mut)] shrink-0">
-                  {fmtDayShort(isoOf(n.updatedAt))}
+                  {fmtDayShort(isoDate(new Date(n.updatedAt)))}
                 </span>
               </button>
             ))}
           </div>
         )}
-      </div>
+      </Surface>
 
-      {/* History Reader Modal */}
-      <Modal
-        open={!!historyOpen}
-        onClose={() => setHistoryOpen(null)}
-        title={historyOpen?.title ?? "Review"}
-        width={640}
-      >
+      <Modal open={!!historyOpen} onClose={() => setHistoryOpen(null)} title={historyOpen?.title ?? "Review"} width={640}>
         {historyOpen?.text === null ? (
           <div className="py-8 text-center text-[13px] text-[var(--mut)]">Decrypting…</div>
         ) : (
-          <pre className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--text)]">
-            {historyOpen?.text}
-          </pre>
+          <pre className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--text)]">{historyOpen?.text}</pre>
         )}
       </Modal>
 
       <SundayResetDrawer open={resetDrawerOpen} onClose={() => setResetDrawerOpen(false)} />
-    </div>
-  );
-}
-
-function isoOf(ts: number): string {
-  const d = new Date(ts);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function InsightCard({
-  icon,
-  title,
-  big,
-  sub,
-  tone,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  big: string;
-  sub: string;
-  tone?: "warn";
-}) {
-  return (
-    <div className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-4 w-full min-w-0">
-      <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--mut)]">
-        <span className="truncate">{title}</span>
-        <span className="shrink-0" style={{ color: tone === "warn" ? "var(--warn)" : "var(--accent)" }}>
-          {icon}
-        </span>
-      </div>
-      <div
-        className="mt-2 font-mono tabular-nums text-[24px] font-semibold leading-none truncate"
-        style={{ color: tone === "warn" ? "var(--warn)" : "var(--text)" }}
-      >
-        {big}
-      </div>
-      <div className="mt-1.5 font-mono tabular-nums text-[11px] text-[var(--mut)] truncate">{sub}</div>
     </div>
   );
 }

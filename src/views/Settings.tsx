@@ -7,6 +7,7 @@ import { isBrowser, triggerHaptic } from "../utils/native";
 import { fetchRemoteVersionInfo, isNewerVersion } from "../utils/updater";
 import { UpdateModal } from "../components/UpdateModal";
 import { cn } from "../components/ui";
+import { ActionButton, PageHeader, PillTabs, Surface } from "../ui/primitives";
 import { AppearanceTab } from "./settings/AppearanceTab";
 import { SecurityTab } from "./settings/SecurityTab";
 import { DataBackupTab } from "./settings/DataBackupTab";
@@ -121,9 +122,10 @@ export function SettingsView() {
       : viewMode === "expanded";
 
     return (
-      <div
+      <Surface
+        padding="none"
         className={cn(
-          "rounded-[12px] border border-[var(--line)] bg-[var(--panel)] w-full min-w-0 overflow-hidden transition-colors",
+          "w-full min-w-0 overflow-hidden transition-colors",
           span && "lg:col-span-2",
           className
         )}
@@ -140,7 +142,7 @@ export function SettingsView() {
                 {title}
               </span>
               {previewBadge && (
-                <span className="rounded-[6px] border border-[var(--accent)] bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--accent)] shrink-0">
+                <span className="rounded-[8px] border border-[var(--accent)] bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--accent)] shrink-0">
                   {previewBadge}
                 </span>
               )}
@@ -155,60 +157,40 @@ export function SettingsView() {
           <ChevronDown
             size={16}
             strokeWidth={1.75}
-            className={cn("text-[var(--mut)] transition-transform duration-200 shrink-0", isExpanded && "rotate-180 text-[var(--accent)]")}
+            className={cn(
+              "text-[var(--mut)] transition-transform duration-200 shrink-0",
+              isExpanded && "rotate-180 text-[var(--accent)]"
+            )}
           />
         </button>
 
         {isExpanded && <div className="p-4 pt-3 border-t border-[var(--line)]">{body}</div>}
-      </div>
+      </Surface>
     );
   };
 
   return (
     <div className="flex flex-col gap-5 w-full min-w-0">
-      <div>
-        <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-[var(--text)]">Settings</h1>
-        <p className="mt-0.5 text-[13px] text-[var(--mut)]">
-          Personalize themes, vault encryption, device sync, backups, and focus shortcuts.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow={`Vault Preferences · v${currentAppVersion}`}
+        title="Settings"
+        subtitle="Personalize atmospheric themes, vault encryption, device sync, backups, and focus shortcuts."
+      />
 
       <div className="flex flex-col gap-4 w-full min-w-0">
-        {/* Sticky Horizontal Top Tab Strip (reclaims 220px on desktop, smooth scroll on mobile) */}
-        <div className="sticky top-0 z-20 -mx-1 px-1 py-1.5 bg-[var(--bg)] border-b border-[var(--line)]">
-          <nav
-            aria-label="Settings categories"
-            className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5"
-          >
-            {TABS.map((t) => {
-              const active = activeTab === t.id;
-              const Icon = t.icon;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveTab(t.id);
-                    triggerHaptic("light");
-                  }}
-                  className={cn(
-                    "inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 border min-h-[38px]",
-                    active
-                      ? "bg-[var(--accent)] text-[var(--on-accent)] border-transparent shadow-sm"
-                      : "bg-[var(--panel)] text-[var(--mut)] border-[var(--line)] hover:text-[var(--text)] hover:bg-[var(--panel2)]"
-                  )}
-                >
-                  <Icon size={15} strokeWidth={1.8} className="shrink-0" />
-                  <span>{t.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+        <PillTabs
+          sticky
+          ariaLabel="Settings categories"
+          value={activeTab}
+          onChange={(id) => {
+            setActiveTab(id);
+            triggerHaptic("light");
+          }}
+          tabs={TABS}
+        />
 
-        {/* Full-Width Settings Content Stack */}
         <div className="w-full min-w-0 flex flex-col gap-4">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2 rounded-[12px] border border-[var(--line)] bg-[var(--panel)]">
+          <Surface padding="sm" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--mut)]" strokeWidth={1.75} />
               <input
@@ -216,6 +198,7 @@ export function SettingsView() {
                 value={settingsSearch}
                 onChange={(e) => setSettingsSearch(e.target.value)}
                 placeholder="Filter settings (theme, vault, lan, backup, shortcut)..."
+                aria-label="Filter settings"
                 className="w-full pl-9 pr-8 py-1.5 text-[12.5px] bg-transparent border-none text-[var(--text)] placeholder:text-[var(--mut)] focus:outline-none"
               />
               {settingsSearch && (
@@ -230,15 +213,15 @@ export function SettingsView() {
               )}
             </div>
             <div className="flex items-center gap-1.5 shrink-0 justify-end">
-              <button
-                type="button"
+              <ActionButton
+                size="sm"
+                variant="secondary"
                 onClick={() => expandAll(viewMode !== "expanded")}
-                className="px-2.5 py-1 text-[11.5px] font-semibold rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] hover:border-[var(--accent)] text-[var(--text)] transition-colors cursor-pointer"
               >
                 {viewMode === "expanded" ? "Collapse all" : "Expand all"}
-              </button>
+              </ActionButton>
             </div>
-          </div>
+          </Surface>
 
           <div className="grid gap-4 lg:grid-cols-2 w-full min-w-0">
             {activeTab === "appearance" && <AppearanceTab section={section} patch={patch} />}

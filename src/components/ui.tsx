@@ -124,7 +124,7 @@ export function Modal({
             )}
             style={{
               maxWidth: `min(${typeof targetWidth === "number" ? `${targetWidth}px` : targetWidth}, calc(100vw - 24px))`,
-              background: "var(--panel)",
+              background: "var(--surface-solid)",
               borderColor: "var(--line)",
             }}
           >
@@ -372,8 +372,8 @@ export function Select<T extends string = string>({
 
       {open && (
         <div
-          className="absolute z-50 mt-1 max-h-[240px] w-full min-w-[140px] overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--panel)] p-1 shadow-xl animate-in fade-in zoom-in-95 duration-100"
-          style={{ background: "var(--panel)" }}
+          className="absolute z-50 mt-1 max-h-[240px] w-full min-w-[140px] overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface-solid)] p-1 shadow-xl animate-in fade-in zoom-in-95 duration-100"
+          style={{ background: "var(--surface-solid)" }}
         >
           {options.map((opt) => {
             const isSelected = opt.value === value;

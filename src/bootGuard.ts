@@ -9,7 +9,7 @@ if (typeof window !== "undefined") {
     box.style.background = "#090A0E";
     box.style.padding = "32px";
     box.style.fontFamily = "system-ui, sans-serif";
-    box.style.minHeight = "100dvh";
+    box.style.minHeight = "100vh";
     box.style.boxSizing = "border-box";
 
     const heading = document.createElement("h2");

@@ -1,16 +1,19 @@
 # Project Map
 
 ## Tech Stack
-- Frontend: React 18 + TypeScript + Vite 6 + Tailwind CSS v4 + Framer Motion + Dual-Mode UI (`Softhour Studio` & Classic Obsidian Matte / Warm Alabaster, 0 `backdrop-filter`, 0 CDN, 0 telemetry, self-hosted `@fontsource/instrument-serif`)
+- Frontend: React 18 + TypeScript + Vite 6 + Tailwind CSS v4 + Framer Motion + Unified Atmospheric Design System (`Midnight`, `Plum`, `Mocha`, `Sage`, `Blush` with 0 `backdrop-filter`, 0 CDN, 0 telemetry, self-hosted `@fontsource/instrument-serif`)
 - Database: `sql.js` (SQLite WASM + IndexedDB in browser), native SQLite in Electron, Capacitor on Android
 - Testing: Vitest (`vitest run` on Node environment, 10 suites, 43 tests)
 - Packaging: GitHub Pages (web), Electron (`electron/`), Capacitor (`android/`)
 
 ## Folder Structure
 - `src/`: React views, components, store, crypto, P2P sync, SQLite drivers
-  - `src/components/shell/`: Modular shell architecture (`Shell.tsx` coordinator, `Sidebar.tsx`, `TopBar.tsx`, `MiniTimerPill.tsx`, `ZenHome.tsx`, `ShellChrome.tsx`, `ShellOverlays.tsx`, `viewLoaders.ts`)
-  - `src/components/softhour/`: Softhour Studio modules (`TodayRoom`, `AmbientWorldBanner`, `LifeRingsWidget`, `LiquidHabitTile`, `BrainDumpBar`, `SundayResetDrawer`, `UiModeSwitchPill`)
-  - `src/styles/softhour.css`: Scoped `[data-ui-mode="softhour"]` 5-theme AAA stylesheet + 41 pure-CSS GPU `@keyframes`
+  - `src/styles/tokens.css`: Unified 5-theme WCAG AAA design tokens (including `--surface-solid` opaque overlay token) & 41 pure-CSS GPU `@keyframes`
+  - `src/ui/primitives.tsx`: Shared UI primitives (`Surface`, `PageHeader`, `PillTabs`, `SlideDrawer`, `ActionButton`, `EmptyState`)
+  - `src/components/shell/`: Modular shell architecture (`Shell.tsx` coordinator, `Sidebar.tsx`, `TopBar.tsx`, `ShellChrome.tsx`, `ShellOverlays.tsx`, `viewLoaders.ts`) + `MobileBottomNav.tsx`
+  - `src/components/softhour/`: Today Room atmospheric modules (`AmbientWorldBanner`, `LifeRingsWidget`, `LiquidHabitTile`, `BrainDumpBar`, `SundayResetDrawer`)
+  - `src/components/focus/`, `src/components/habits/`, `src/components/reports/`: Modular subviews (`FocusFullStage`, `HabitDialogModal`, `ReportsWidgets`, `ReportsPdfModal`)
+  - `src/views/`: `TodayRoom.tsx` (Today Hub), `Tasks.tsx`, `Calendar.tsx`, `Focus.tsx`, `Habits.tsx`, `Notes.tsx`, `DayLog.tsx`, `Review.tsx`, `Reports.tsx`, `Settings.tsx`, `Welcome.tsx`
   - `src/views/settings/`: Sticky horizontal top pill tab Settings (`Settings.tsx`) & tabs (`AppearanceTab`, `SyncTab`, `SecurityTab`, `DataBackupTab`, `ShortcutsTab`, `AboutTab`, `shared`)
   - `src/services/noticeService.ts`: Opt-in remote Developer Notice checker & dismissal manager
   - `src/utils/autoContrast.ts`: Mathematical WCAG 2.1 AAA luminance & contrast solver with eye-comfort softening
@@ -26,6 +29,6 @@
 
 ## Connections
 - `src/store.tsx` connects UI views (`src/views/*`, lazy-loaded from `src/components/shell/viewLoaders.ts`) with SQLite drivers (`src/db/database.ts` -> `src/db/webSqlite.ts`, Electron IPC, or Capacitor native export).
-- `src/components/Shell.tsx` manages keep-alive cached mounting for core views (`dashboard`, `tasks`, `calendar`, `notes`, `habits`, `focus`), eliminating skeleton reloads and delivering sub-16ms transitions.
+- `src/components/Shell.tsx` manages keep-alive cached mounting for core views (`dashboard` -> `TodayRoom`, `tasks`, `calendar`, `notes`, `habits`, `focus`) and single `SlideDrawer` `More` navigation on mobile, delivering sub-16ms transitions.
 - `src/db/webSqlite.ts` loads `./sql-wasm-browser.wasm` from `public/` and persists binary snapshots to IndexedDB.
 - `src/views/settings/SyncTab.tsx` lets users choose between Off (air-gapped), Same-WiFi LAN (`electron/lanSync.cjs`), or P2P E2EE Relay (`ntfy.sh`).

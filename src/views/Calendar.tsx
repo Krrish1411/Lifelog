@@ -35,7 +35,8 @@ import {
   yToSnappedMinutes,
   type CalendarColumnRect,
 } from "../utils/calendarGeometry";
-import { Btn, Seg, cn } from "../components/ui";
+import { cn } from "../components/ui";
+import { ActionButton, PageHeader, PillTabs, SlideDrawer, Surface } from "../ui/primitives";
 import { EditSessionModal } from "../components/EditSessionModal";
 import { QuickBlockSchedulerModal } from "../components/QuickBlockSchedulerModal";
 
@@ -1351,10 +1352,33 @@ export function CalendarView() {
     );
   };
 
+  const isDraggingFromTray =
+    !!activeDragPreview &&
+    (activeDragPreview.source === "tray-task" || activeDragPreview.source === "tray-subtask");
+
+  const trayDrawer = (
+    <SlideDrawer
+      open={trayOpen || activeDragPreview?.currentZone === "tray"}
+      onClose={() => setTrayOpen(false)}
+      ghostMode={isDraggingFromTray}
+      title="Unscheduled Tasks"
+      subtitle={`${unscheduled.length} ready to block · drag onto calendar`}
+    >
+      <Tray
+        unscheduled={unscheduled}
+        isHot={activeDragPreview?.currentZone === "tray"}
+        onPointerStart={handleTrayPointerDown}
+        justInteractedRef={justInteractedRef}
+        overdueCount={overdueTasks.length}
+        onAutoScheduleOverdue={handleAutoScheduleOverdue}
+      />
+    </SlideDrawer>
+  );
+
   /* ---------------- schedule view ---------------- */
   if (view === "schedule") {
     return (
-      <div className="flex flex-col gap-3 w-full max-w-full overflow-x-hidden">
+      <div className="flex flex-col gap-4 w-full max-w-full overflow-x-hidden">
         <Header
           view={view}
           setView={setView}
@@ -1372,18 +1396,8 @@ export function CalendarView() {
           onToggleTray={() => setTrayOpen((v) => !v)}
           unscheduledCount={unscheduled.length}
         />
-        <div className="flex flex-col lg:flex-row lg:items-start gap-3 w-full min-w-0">
-          {(trayOpen || activeDragPreview?.currentZone === "tray") && (
-            <Tray
-              unscheduled={unscheduled}
-              isHot={activeDragPreview?.currentZone === "tray"}
-              onPointerStart={handleTrayPointerDown}
-              justInteractedRef={justInteractedRef}
-              overdueCount={overdueTasks.length}
-              onAutoScheduleOverdue={handleAutoScheduleOverdue}
-            />
-          )}
-          <div className="flex flex-col gap-2.5 flex-1 min-w-0">
+        {trayDrawer}
+        <div className="flex flex-col gap-2.5 w-full min-w-0">
             {scheduleDays.map((iso) => {
               const blocks = blocksByDay.get(iso) ?? [];
               const allDayItems = allDayByDay.get(iso) ?? [];
@@ -1394,11 +1408,12 @@ export function CalendarView() {
               const totalCount = blocks.length + allDayItems.length;
 
               return (
-                <div
+                <Surface
                   key={iso}
+                  padding="sm"
                   className={cn(
-                    "rounded-[16px] border border-[var(--line)] bg-[var(--panel)] p-3 w-full min-w-0 flex flex-col gap-2 transition-colors",
-                    isToday && "ring-1 ring-[var(--accent)] bg-[var(--accent-soft)]"
+                    "w-full min-w-0 flex flex-col gap-2 transition-colors",
+                    isToday && "border-[var(--accent)] bg-[var(--accent-soft)]"
                   )}
                 >
                 <div
@@ -1431,15 +1446,16 @@ export function CalendarView() {
                       </div>
                     </div>
                   </div>
-                  <Btn
+                  <ActionButton
                     size="sm"
-                    variant="soft"
+                    variant="secondary"
                     onClick={() => openTaskDialog({ presetDate: iso })}
-                    className="!p-1.5 h-7"
+                    className="h-8 px-2"
                     title="Add to this day"
+                    aria-label={`Add task to ${fmtDayShort(iso)}`}
                   >
                     <Plus size={13} />
-                  </Btn>
+                  </ActionButton>
                 </div>
 
                 {totalCount === 0 ? (
@@ -1463,18 +1479,18 @@ export function CalendarView() {
                             openTaskDialog({ taskId: item.taskId });
                           }}
                           className={cn(
-                            "relative flex items-center gap-2.5 p-2 rounded-lg bg-[var(--panel2)] hover:bg-[var(--panel)] cursor-pointer transition-colors w-full min-w-0 border",
+                            "relative flex items-center gap-2.5 p-2 rounded-[10px] bg-[var(--panel2)] hover:bg-[var(--panel)] cursor-pointer transition-colors w-full min-w-0 border",
                             item.done && "opacity-60 bg-[var(--panel)]"
                           )}
                           style={{
                             borderColor: `color-mix(in srgb, ${projColor} 30%, transparent)`,
                           }}
                         >
-                          <div
-                            className="absolute left-1.5 top-1.5 bottom-1.5 w-[3.5px] rounded-full pointer-events-none"
+                          <span
+                            className="h-2 w-2 rounded-full shrink-0"
                             style={{ backgroundColor: projColor }}
                           />
-                          <div className="flex flex-col shrink-0 min-w-[50px] pl-2">
+                          <div className="flex flex-col shrink-0 min-w-[50px]">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-mut">
                               All Day
                             </span>
@@ -1482,7 +1498,7 @@ export function CalendarView() {
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1.5 truncate">
                               {item.done ? (
-                                <Check size={12} className="text-emerald-500 font-bold shrink-0" />
+                                <Check size={12} className="text-[var(--ok)] font-bold shrink-0" />
                               ) : item.isHabit ? (
                                 <span className="text-[11px] shrink-0">🔁</span>
                               ) : item.emoji ? (
@@ -1527,18 +1543,18 @@ export function CalendarView() {
                             openTaskDialog({ taskId: b.taskId });
                           }}
                           className={cn(
-                            "relative flex items-center gap-2.5 p-2 rounded-lg bg-[var(--panel2)] hover:bg-[var(--panel)] cursor-pointer transition-colors w-full min-w-0 border",
+                            "relative flex items-center gap-2.5 p-2 rounded-[10px] bg-[var(--panel2)] hover:bg-[var(--panel)] cursor-pointer transition-colors w-full min-w-0 border",
                             b.done && "opacity-60 bg-[var(--panel)]"
                           )}
                           style={{
                             borderColor: `color-mix(in srgb, ${projColor} 30%, transparent)`,
                           }}
                         >
-                          <div
-                            className="absolute left-1.5 top-1.5 bottom-1.5 w-[3.5px] rounded-full pointer-events-none"
+                          <span
+                            className="h-2 w-2 rounded-full shrink-0"
                             style={{ backgroundColor: projColor }}
                           />
-                          <div className="flex flex-col shrink-0 min-w-[50px] pl-2">
+                          <div className="flex flex-col shrink-0 min-w-[50px]">
                             <span className="text-[11.5px] font-bold tabular-nums">{b.time}</span>
                             <span className="text-[10px] tabular-nums" style={{ color: "var(--mut)" }}>
                               {b.durationMin}m
@@ -1547,7 +1563,7 @@ export function CalendarView() {
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1.5 truncate">
                               {b.done ? (
-                                <Check size={12} className="text-emerald-500 font-bold shrink-0" />
+                                <Check size={12} className="text-[var(--ok)] font-bold shrink-0" />
                               ) : b.isFocusSession ? (
                                 <span className="text-[10px] shrink-0">⚡</span>
                               ) : b.emoji ? (
@@ -1584,10 +1600,9 @@ export function CalendarView() {
                     })}
                   </div>
                 )}
-              </div>
+              </Surface>
             );
           })}
-          </div>
         </div>
         {renderFloatingDragBadge()}
       </div>
@@ -1602,7 +1617,7 @@ export function CalendarView() {
     const selectedDayTracked = tracked.get(selectedDay) ?? 0;
 
     return (
-      <div className="flex flex-col gap-3 w-full max-w-full overflow-x-hidden">
+      <div className="flex flex-col gap-4 w-full max-w-full overflow-x-hidden">
         <Header
           view={view}
           setView={setView}
@@ -1620,19 +1635,9 @@ export function CalendarView() {
           onToggleTray={() => setTrayOpen((v) => !v)}
           unscheduledCount={unscheduled.length}
         />
-        <div className="flex flex-col lg:flex-row lg:items-start gap-3 w-full min-w-0">
-          {(trayOpen || activeDragPreview?.currentZone === "tray") && (
-            <Tray
-              unscheduled={unscheduled}
-              isHot={activeDragPreview?.currentZone === "tray"}
-              onPointerStart={handleTrayPointerDown}
-              justInteractedRef={justInteractedRef}
-              overdueCount={overdueTasks.length}
-              onAutoScheduleOverdue={handleAutoScheduleOverdue}
-            />
-          )}
-          <div className="flex flex-col gap-3 flex-1 min-w-0">
-            <div className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] overflow-hidden w-full min-w-0 p-2">
+        {trayDrawer}
+        <div className="flex flex-col gap-3 w-full min-w-0">
+          <Surface padding="sm" className="overflow-hidden w-full min-w-0">
           <div
             className="grid grid-cols-7 border-b pb-1 mb-1"
             style={{ borderColor: "var(--line)" }}
@@ -1709,16 +1714,16 @@ export function CalendarView() {
               );
             })}
           </div>
-        </div>
+          </Surface>
 
-        <div className="card p-3 flex flex-col gap-2.5 w-full min-w-0">
+        <Surface padding="sm" className="flex flex-col gap-2.5 w-full min-w-0">
           <div
             className="flex items-center justify-between pb-2 border-b"
             style={{ borderColor: "var(--line)" }}
           >
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-[13.5px] font-bold">
+                <h3 className="sf-serif text-[20px] leading-tight">
                   {fmtDateLong(parseIso(selectedDay))}
                 </h3>
                 {selectedDay === today && (
@@ -1732,14 +1737,13 @@ export function CalendarView() {
                 {selectedDayTracked > 0 && ` · ${fmtDur(selectedDayTracked)} tracked`}
               </p>
             </div>
-            <Btn
+            <ActionButton
               size="sm"
               variant="primary"
               onClick={() => openTaskDialog({ presetDate: selectedDay })}
-              className="gap-1 text-[12px]"
             >
               <Plus size={13} /> Add Block
-            </Btn>
+            </ActionButton>
           </div>
 
           {totalSelected === 0 ? (
@@ -1748,14 +1752,13 @@ export function CalendarView() {
               <p className="text-[12.5px] font-semibold text-mut">
                 No blocks scheduled for this day
               </p>
-              <Btn
+              <ActionButton
                 size="sm"
-                variant="soft"
+                variant="secondary"
                 onClick={() => openTaskDialog({ presetDate: selectedDay })}
-                className="gap-1 text-[11.5px]"
               >
                 <Plus size={12} /> Schedule task
-              </Btn>
+              </ActionButton>
             </div>
           ) : (
             <div className="flex flex-col gap-1.5 w-full min-w-0">
@@ -1781,11 +1784,11 @@ export function CalendarView() {
                       borderColor: `color-mix(in srgb, ${projColor} 30%, transparent)`,
                     }}
                   >
-                    <div
-                      className="absolute left-1.5 top-1.5 bottom-1.5 w-[3.5px] rounded-full pointer-events-none"
+                    <span
+                      className="h-2 w-2 rounded-full shrink-0"
                       style={{ backgroundColor: projColor }}
                     />
-                    <div className="flex flex-col shrink-0 min-w-[50px] pl-2">
+                    <div className="flex flex-col shrink-0 min-w-[50px]">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-mut">
                         All Day
                       </span>
@@ -1793,7 +1796,7 @@ export function CalendarView() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 truncate">
                         {item.done ? (
-                          <Check size={12} className="text-emerald-500 font-bold shrink-0" />
+                          <Check size={12} className="text-[var(--ok)] font-bold shrink-0" />
                         ) : item.isHabit ? (
                           <span className="text-[11px] shrink-0">🔁</span>
                         ) : item.emoji ? (
@@ -1833,18 +1836,18 @@ export function CalendarView() {
                       openTaskDialog({ taskId: b.taskId });
                     }}
                     className={cn(
-                      "relative flex items-center gap-2.5 p-2 rounded-lg bg-[var(--panel2)] hover:bg-[var(--panel)] cursor-pointer transition-colors w-full min-w-0 border",
+                      "relative flex items-center gap-2.5 p-2 rounded-[10px] bg-[var(--panel2)] hover:bg-[var(--panel)] cursor-pointer transition-colors w-full min-w-0 border",
                       b.done && "opacity-60 bg-[var(--panel)]"
                     )}
                     style={{
                       borderColor: `color-mix(in srgb, ${projColor} 30%, transparent)`,
                     }}
                   >
-                    <div
-                      className="absolute left-1.5 top-1.5 bottom-1.5 w-[3.5px] rounded-full pointer-events-none"
+                    <span
+                      className="h-2 w-2 rounded-full shrink-0"
                       style={{ backgroundColor: projColor }}
                     />
-                    <div className="flex flex-col shrink-0 min-w-[50px] pl-2">
+                    <div className="flex flex-col shrink-0 min-w-[50px]">
                       <span className="text-[12px] font-bold tabular-nums">{b.time}</span>
                       <span className="text-[10px] tabular-nums" style={{ color: "var(--mut)" }}>
                         {b.durationMin}m
@@ -1853,7 +1856,7 @@ export function CalendarView() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 truncate">
                         {b.done ? (
-                          <Check size={12} className="text-emerald-500 font-bold shrink-0" />
+                          <Check size={12} className="text-[var(--ok)] font-bold shrink-0" />
                         ) : b.isFocusSession ? (
                           <span className="text-[10px] shrink-0">⚡</span>
                         ) : b.emoji ? (
@@ -1882,8 +1885,7 @@ export function CalendarView() {
               })}
             </div>
           )}
-        </div>
-          </div>
+        </Surface>
         </div>
         {renderFloatingDragBadge()}
       </div>
@@ -1892,7 +1894,7 @@ export function CalendarView() {
 
   /* ---------------- day / 3day / week ---------------- */
   return (
-    <div className="flex flex-col gap-3 w-full max-w-full overflow-x-hidden">
+    <div className="flex flex-col gap-4 w-full max-w-full overflow-x-hidden">
       <Header
         view={view}
         setView={setView}
@@ -1910,24 +1912,15 @@ export function CalendarView() {
         onToggleTray={() => setTrayOpen((v) => !v)}
         unscheduledCount={unscheduled.length}
       />
-      <div className="flex flex-col lg:flex-row lg:items-start gap-3 w-full min-w-0">
-        {(trayOpen || activeDragPreview?.currentZone === "tray") && (
-          <Tray
-            unscheduled={unscheduled}
-            isHot={activeDragPreview?.currentZone === "tray"}
-            onPointerStart={handleTrayPointerDown}
-            justInteractedRef={justInteractedRef}
-            overdueCount={overdueTasks.length}
-            onAutoScheduleOverdue={handleAutoScheduleOverdue}
-          />
-        )}
-
+      {trayDrawer}
+      <div className="flex flex-col w-full min-w-0">
         <div
           ref={timelineScrollerRef}
           className={cn(
-            "rounded-[12px] border border-[var(--line)] bg-[var(--panel)] flex-1 min-w-0 max-h-[calc(100vh-210px)] sm:max-h-[calc(100vh-175px)] overflow-y-auto scrollbar-none",
+            "rounded-[16px] border border-[var(--line)] bg-[var(--panel)] w-full min-w-0 max-h-[calc(100vh-210px)] sm:max-h-[calc(100vh-175px)] overflow-y-auto scrollbar-none",
             view === "day" ? "overflow-x-hidden" : "overflow-x-auto"
           )}
+          style={{ boxShadow: "var(--shadow)" }}
         >
           <div
             className={cn(
@@ -2080,8 +2073,8 @@ export function CalendarView() {
                         }}
                         title={`${item.title}${item.isHabit ? " (Habit)" : " (All Day)"}${item.done ? " [DONE]" : ""}`}
                       >
-                        <div
-                          className="w-[3px] self-stretch rounded-full shrink-0 -my-0.5 -ml-1"
+                        <span
+                          className="h-2 w-2 rounded-full shrink-0"
                           style={{ backgroundColor: projColor }}
                         />
                         {item.done ? (
@@ -2413,23 +2406,21 @@ export function CalendarView() {
                             </div>
                           )}
 
-                          {/* 3px vertical project color stripe */}
-                          <div
-                            className="absolute left-0 top-0 bottom-0 w-[3px] pointer-events-none"
-                            style={{ backgroundColor: projColor }}
-                          />
-
-                          <div className="flex flex-col h-full pl-2.5 pr-1.5 py-0.5 overflow-hidden leading-tight">
+                          <div className="flex flex-col h-full px-2 py-0.5 overflow-hidden leading-tight">
                             {b.isContinuation && (
                               <span className="font-mono text-[9px] uppercase tracking-wider text-[var(--mut)] truncate">
                                 Continued from yesterday
                               </span>
                             )}
-                            <div className="flex items-center gap-1 min-w-0">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className="h-2 w-2 rounded-full shrink-0"
+                                style={{ backgroundColor: projColor }}
+                              />
                               {b.done ? (
-                                <Check size={11} className="text-[#10B981] font-bold shrink-0" />
+                                <Check size={11} className="text-[var(--ok)] font-bold shrink-0" />
                               ) : b.isFocusSession ? (
-                                <span className="text-[10px] shrink-0 text-[#10B981] font-mono">●</span>
+                                <span className="text-[10px] shrink-0 text-[var(--ok)] font-mono">●</span>
                               ) : b.blockId ? (
                                 <Layers size={10} className="text-[var(--accent)] shrink-0" />
                               ) : null}
@@ -2619,100 +2610,83 @@ function Header({
   unscheduledCount: number;
 }) {
   return (
-    <div className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] px-3 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 w-full">
-      <div className="flex items-center gap-2.5 flex-wrap">
-        <button
-          type="button"
-          onClick={onToday}
-          className={cn(
-            "px-3 py-1.5 rounded-[8px] text-[12px] font-semibold border transition-colors cursor-pointer",
-            isTodayActive
-              ? "bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)]"
-              : "bg-[var(--panel2)] hover:bg-[var(--bg)] text-[var(--text)] border-[var(--line)]"
-          )}
-          title="Jump to Today"
-        >
-          Today
-        </button>
-
-        <div className="flex items-center gap-1 bg-[var(--panel2)] px-1.5 py-1 rounded-[8px] border border-[var(--line)]">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="p-1 rounded-[6px] hover:bg-[var(--panel)] text-[var(--mut)] hover:text-[var(--text)] transition-colors cursor-pointer"
-            title="Previous"
-            aria-label="Previous"
-          >
-            <ChevronLeft size={15} />
-          </button>
-          <h2 className="font-sans text-[13.5px] sm:text-[14.5px] font-semibold tracking-[-0.02em] text-[var(--text)] px-1.5 select-none min-w-0 truncate text-center">
-            {label}
-          </h2>
-          <button
-            type="button"
-            onClick={() => navigate(1)}
-            className="p-1 rounded-[6px] hover:bg-[var(--panel)] text-[var(--mut)] hover:text-[var(--text)] transition-colors cursor-pointer"
-            title="Next"
-            aria-label="Next"
-          >
-            <ChevronRight size={15} />
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2 text-[11px] font-medium flex-wrap" style={{ color: "var(--mut)" }}>
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] border text-[10.5px] font-semibold",
-              busyNow
-                ? "bg-[#FF4D3D]/10 text-[#FF4D3D] border-[#FF4D3D]/30"
-                : "bg-[#10B981]/10 text-[#10B981] border-[#10B981]/30"
-            )}
-          >
+    <div className="flex flex-col gap-3 w-full">
+      <PageHeader
+        eyebrow={
+          <span className="inline-flex items-center gap-2 font-mono tabular-nums">
             <span
-              className={cn(
-                "w-1.5 h-1.5 rounded-full shrink-0",
-                busyNow ? "bg-[#FF4D3D]" : "bg-[#10B981]"
-              )}
-            />
-            {busyNow ? `Busy · ${busyNow}` : "Free now"}
+              className="inline-flex items-center gap-1.5 font-semibold"
+              style={{ color: busyNow ? "var(--danger)" : "var(--ok)" }}
+            >
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ background: busyNow ? "var(--danger)" : "var(--ok)" }}
+              />
+              {busyNow ? `Busy · ${busyNow}` : "Free now"}
+            </span>
+            <span>·</span>
+            <span>Planned {fmtDur(plannedMin || 0)} / Logged {fmtDur(loggedMin || 0)}</span>
           </span>
+        }
+        title={label}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <ActionButton
+              variant={isTodayActive ? "primary" : "secondary"}
+              size="sm"
+              onClick={onToday}
+              title="Jump to Today"
+            >
+              Today
+            </ActionButton>
+            <div className="inline-flex items-center gap-0.5 rounded-[10px] border border-[var(--line)] bg-[var(--panel2)] p-0.5">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--mut)] hover:bg-[var(--panel)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                title="Previous"
+                aria-label="Previous"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(1)}
+                className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--mut)] hover:bg-[var(--panel)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                title="Next"
+                aria-label="Next"
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
+            <ActionButton
+              variant={trayOpen ? "primary" : "secondary"}
+              size="sm"
+              onClick={onToggleTray}
+              data-testid="calendar-tasks-drawer-toggle"
+              aria-expanded={trayOpen}
+              title="Toggle Unscheduled Tasks Drawer (T)"
+            >
+              <Inbox size={14} />
+              <span>Tasks</span>
+              <span className="font-mono text-[11px] opacity-85">({unscheduledCount})</span>
+            </ActionButton>
+          </div>
+        }
+      />
 
-          <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-2.5 py-0.5 text-[10.5px] font-mono tabular-nums text-[var(--text)]">
-            Planned {fmtDur(plannedMin || 0)} / Logged {fmtDur(loggedMin || 0)}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2 ml-auto sm:ml-0 flex-wrap">
-        <button
-          type="button"
-          onClick={onToggleTray}
-          data-testid="calendar-tasks-drawer-toggle"
-          aria-expanded={trayOpen}
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0",
-            trayOpen
-              ? "bg-[var(--accent)] text-[var(--on-accent)] border-transparent"
-              : "bg-[var(--panel)] text-[var(--text)] border-[var(--line)] hover:bg-[var(--panel2)]"
-          )}
-          title="Toggle Unscheduled Tasks Drawer (T)"
-        >
-          <Inbox size={14} />
-          <span>Tasks</span>
-          <span className="font-mono text-[11px] opacity-80">{unscheduledCount}</span>
-        </button>
-        <Seg
-          options={[
-            { value: "schedule", label: "Schedule" },
-            { value: "day", label: "Day" },
-            { value: "3day", label: "3D" },
-            { value: "week", label: "Week" },
-            { value: "month", label: "Month" },
-          ]}
-          value={view}
-          onChange={setView}
-        />
-      </div>
+      <PillTabs<CalView>
+        ariaLabel="Calendar views"
+        value={view}
+        onChange={setView}
+        tabs={[
+          { id: "schedule", label: "Schedule" },
+          { id: "day", label: "Day" },
+          { id: "3day", label: "3D" },
+          { id: "week", label: "Week" },
+          { id: "month", label: "Month" },
+        ]}
+      />
     </div>
   );
 }
@@ -2758,42 +2732,32 @@ function Tray({
   };
 
   return (
-    <aside
+    <div
       data-calendar-tray="true"
       className={cn(
-        "rounded-[16px] border border-[var(--line)] bg-[var(--panel)] flex flex-col gap-2.5 p-3 w-full lg:w-[270px] shrink-0 lg:sticky lg:top-[20px] lg:max-h-[calc(100vh-185px)] lg:overflow-y-auto transition-colors",
-        isHot && "ring-2 ring-[var(--accent)] bg-[var(--accent-soft)]"
+        "flex flex-col gap-3 w-full transition-colors",
+        isHot && "rounded-[12px] p-2 ring-2 ring-[var(--accent)] bg-[var(--accent-soft)]"
       )}
     >
       <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <span
-            className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em]"
-            style={{ color: isHot ? "var(--accent)" : "var(--mut)" }}
-          >
-            <Inbox size={13} /> {isHot ? "Release to unblock" : "Unscheduled"}
-          </span>
-          <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel)] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[var(--mut)]">
-            {unscheduled.length}
-          </span>
-        </div>
         {!!overdueCount && overdueCount > 0 && onAutoScheduleOverdue && (
-          <button
-            type="button"
+          <ActionButton
+            variant="secondary"
+            size="sm"
             onClick={onAutoScheduleOverdue}
-            className="w-full justify-center rounded-[8px] border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)] cursor-pointer flex items-center gap-1.5 transition-colors"
+            className="w-full justify-center border-[var(--accent)]/40 text-[var(--accent)]"
             title="Auto-place overdue tasks into today's open time slots"
           >
             <span>Auto-schedule overdue ({overdueCount})</span>
-          </button>
+          </ActionButton>
         )}
       </div>
       {unscheduled.length === 0 && !isHot && (
-        <span className="text-[11.5px] leading-relaxed" style={{ color: "var(--mut)" }}>
+        <span className="text-[12.5px] leading-relaxed" style={{ color: "var(--mut)" }}>
           Everything is scheduled. Drag a block here to unblock time.
         </span>
       )}
-      <div className="flex flex-row lg:flex-col flex-wrap lg:flex-nowrap gap-1.5">
+      <div className="flex flex-col gap-1.5">
       {unscheduled.map((item, idx) => {
         const p = state.projects.find((x) => x.id === item.projectId);
         const hasSubtasks = !!item.subtasks && item.subtasks.length > 0;
@@ -2888,6 +2852,6 @@ function Tray({
         );
       })}
       </div>
-    </aside>
+    </div>
   );
 }

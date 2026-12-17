@@ -18,15 +18,17 @@ import { requestDailyNote } from "../../utils/nav";
 import { Btn, Modal, TextInput } from "../ui";
 import { LiveAnnouncer } from "../LiveAnnouncer";
 import { MobileBottomNav } from "../MobileBottomNav";
-import { MobileMoreSheet } from "../MobileMoreSheet";
+import { ActionButton, SlideDrawer } from "../../ui/primitives";
 import {
   CommandPalette,
   DeveloperNoticeModal,
+  MORE_SHEET_NAV,
   OnboardingTourModal,
   SupportCoffeeModal,
   SyncDialog,
   TaskDialog,
   UpdateModal,
+  prefetchView,
 } from "./viewLoaders";
 
 function useLazyMount(open: boolean): boolean {
@@ -42,16 +44,12 @@ export function ShellOverlays({
   closeGreeting,
   paletteOpen,
   setPaletteOpen,
-  drawerOpen,
-  onCloseDrawer,
   onToggleTheme,
 }: {
   greeting: boolean;
   closeGreeting: () => void;
   paletteOpen: boolean;
   setPaletteOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  drawerOpen?: boolean;
-  onCloseDrawer?: () => void;
   onToggleTheme: () => void;
 }) {
   const {
@@ -298,10 +296,6 @@ export function ShellOverlays({
         setMoreSheetOpen(false);
         return true;
       }
-      if (drawerOpen) {
-        onCloseDrawer?.();
-        return true;
-      }
       if (greeting) {
         closeGreeting();
         return true;
@@ -328,8 +322,6 @@ export function ShellOverlays({
     closeGreeting,
     resolveConfirm,
     setPaletteOpen,
-    drawerOpen,
-    onCloseDrawer,
   ]);
 
   useEffect(() => setConfirmText(""), [confirmReq]);
@@ -664,19 +656,6 @@ export function ShellOverlays({
               setView("notes");
             }}
             onToggleTheme={onToggleTheme}
-            onToggleUiMode={() => {
-              const nextMode = state.settings.uiMode === "classic" ? "softhour" : "classic";
-              set((s) => ({
-                ...s,
-                settings: { ...s.settings, uiMode: nextMode },
-              }));
-              toast(
-                nextMode === "softhour"
-                  ? "Switched to Softhour Studio"
-                  : "Switched to Classic LifeLog UI",
-                "ok"
-              );
-            }}
           />
         </Suspense>
       )}
@@ -770,7 +749,7 @@ export function ShellOverlays({
           </div>
 
           <div className="mt-2 pt-3 border-t border-[var(--line)] flex items-center justify-between">
-            <span className="text-[11.5px] text-[var(--mut)]">Discover all 5 engines & architecture</span>
+            <span className="text-[11.5px] text-[var(--mut)]">Explore workspaces, privacy vault & shortcuts</span>
             <Btn
               variant="soft"
               size="sm"
@@ -811,21 +790,73 @@ export function ShellOverlays({
           setView(v);
           window.location.hash = v;
         }}
-        onOpenNewTask={() => openTaskDialog()}
         onOpenMore={() => setMoreSheetOpen((o) => !o)}
         moreOpen={moreSheetOpen}
-        mobileLayout={state.settings.mobileLayout ?? "classic"}
       />
 
-      <MobileMoreSheet
+      <SlideDrawer
         open={moreSheetOpen}
         onClose={() => setMoreSheetOpen(false)}
-        currentView={view}
-        onSelectView={(v) => {
-          setView(v);
-          window.location.hash = v;
-        }}
-      />
+        title="LifeLog Hub"
+        subtitle="More workspaces & tools"
+      >
+        <div className="grid grid-cols-1 gap-2">
+          {MORE_SHEET_NAV.map((item) => {
+            const Icon = item.icon;
+            const active = view === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  triggerHaptic("light");
+                  setView(item.id);
+                  window.location.hash = item.id;
+                  setMoreSheetOpen(false);
+                }}
+                onMouseEnter={() => prefetchView(item.id)}
+                className={
+                  active
+                    ? "flex items-center gap-3 rounded-[12px] border border-[var(--accent)] bg-[var(--accent-soft)] px-3.5 py-3 text-left cursor-pointer"
+                    : "flex items-center gap-3 rounded-[12px] border border-[var(--line)] bg-[var(--panel2)] px-3.5 py-3 text-left hover:border-[var(--accent)] cursor-pointer"
+                }
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--line)] bg-[var(--panel)] text-[var(--accent)] shrink-0">
+                  <Icon size={18} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13.5px] font-semibold text-[var(--text)]">
+                    {item.label}
+                  </span>
+                  <span className="block text-[11.5px] text-[var(--mut)] truncate">
+                    {item.desc}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+          <div className="mt-2 grid grid-cols-2 gap-2 pt-2 border-t border-[var(--line)]">
+            <ActionButton
+              variant="secondary"
+              onClick={() => {
+                onToggleTheme();
+                setMoreSheetOpen(false);
+              }}
+            >
+              Switch Theme
+            </ActionButton>
+            <ActionButton
+              variant="primary"
+              onClick={() => {
+                setMoreSheetOpen(false);
+                openTaskDialog();
+              }}
+            >
+              New Task
+            </ActionButton>
+          </div>
+        </div>
+      </SlideDrawer>
     </>
   );
 }

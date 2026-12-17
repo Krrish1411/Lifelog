@@ -1,22 +1,15 @@
 {
-  "version": "1.2.0",
+  "version": "2.0.0",
   "releaseDate": "2026-12-17",
   "minRequiredVersion": "1.0.0",
   "changelog": [
-    "✨ Softhour Studio Dual-Mode UI: 1-click toggle between Softhour Studio (5 AAA themes: Mocha, Sage, Blush, Midnight, Plum) and Classic Obsidian Matte",
-    "🌅 Living World Ambient Scenes & Life Rings: Pure-CSS Aurora, Lanterns, Meadow, Campfire & Fireflies scenes plus real-time Body, Mind & Life rings",
-    "💧 Tactile Liquid Habit Tiles & Offline Brain Dump: Tap habits for liquid wave fill feedback and capture @note, @habit, @log, or timed tasks straight from Today Room",
-    "🧘 10-Minute Sunday Reset & Auto Focus Logging: Guided weekly review with Monday carry-over and automatic Day Log session tracking",
-    "🧹 Single-Sidebar Canvas & Android IME Polish: Sticky top Settings tabs, collapsible Calendar Tasks drawer (shortcut T), zero card left-border stripes, and Capacitor 8 SystemBars CSS insets handling",
-    "📱 Android Notification Stability & Zero Spam: Eliminated repeated 10-second re-posting to stop notification history spam (no more 5-7 duplicates per minute) and flickering; Android OS Chronometer counts down/up natively in hardware",
-    "👆 Swipe-to-Dismiss Notifications: Made active timer notifications fully dismissable (ongoing: false, autoCancel: true) so you can swipe away the notification from your shade whenever you want",
-    "🎨 Inter Normal Universal Default Font: Imported Inter (weights 400, 500, 600, 700) and set it as the universal default typeface across the entire app for clean, crisp legibility",
-    "⚡ Calendar-Day Startup Update Check: Checks for updates exactly once on the first app launch of each calendar day, consuming < 1 KB of data (< 30 KB/month) and skipping subsequent opens",
-    "🎯 Mandatory Task Binding: No focus session (Pomodoro, Countdown, Flow) can start without choosing a task in both Focus view and desktop Timer Popout",
-    "✨ Clean UI & Dedicated Session Editor: Removed distracting link/change chips from Day Log and Focus; added compact edit modal in Today's Focus Log and Calendar to adjust duration and start/end times",
-    "📅 Google Calendar Side-by-Side Columns: Overlapping tasks cleanly split side-by-side (| Task 1 | Task 2 |) across the full width of the day column",
-    "⏱️ Uncapped Focus Overtime Tracking: Sessions never freeze at target time; live overtime counter (+MM:SS) tracks true elapsed time with dedicated 'Finish' button",
-    "📐 Accurate Duration Drag & 15m Resizing: Dragging from tray or grid previews the exact task duration height; bottom-edge handles allow 15-minute duration resizing"
+    "✨ Unified v2.0.0 Clean-Slate Design: Single atmospheric design system across all 10 workspaces with Instrument Serif display typography, Inter UI, and JetBrains Mono metrics",
+    "🎨 5 WCAG AAA Atmospheric Themes: Midnight, Plum, Mocha, Sage & Blush with live contrast verification and zero dual-mode UI toggles",
+    "🌅 Living World Ambient Scenes & Life Rings: Pure-CSS Aurora, Lanterns, Meadow, Campfire & Fireflies scenes plus Body, Mind & Life rings",
+    "💧 Tactile Liquid Habit Tiles & Offline Brain Dump: Wave-fill habit feedback, Body/Mind/Life ring filter tabs, and offline NLP task/note/habit/log routing",
+    "📅 Single-Sidebar Calendar, Tasks & Notes: Collapsible SlideDrawers for calendar backlog (shortcut T) and mobile notes tree with zero nested sidebars",
+    "🧘 10-Minute Sunday Reset & Encrypted Reviews: Guided weekly reflection, Monday carry-over hero, and automatic Day Log focus tracking",
+    "🔒 Zero-Cloud Local Vault: SQLite WASM + AES-256-GCM encryption, Same-WiFi LAN Direct Sync, and P2P E2EE Relay with 0 hidden network calls"
   ],
   "downloads": {
     "windows": "https://github.com/Krrish1411/Lifelog-Releases/releases/latest/download/LifeLog-Windows-Setup.exe",
