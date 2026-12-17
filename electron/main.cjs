@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage } = 
 const path = require('path');
 const fs = require('fs');
 const dbManager = require('./db.cjs');
+const lanSync = require('./lanSync.cjs');
 
 let mainWindow = null;
 let popoutWindow = null;
@@ -581,6 +582,28 @@ ipcMain.handle('lifelog:db-import-backup', async () => {
   }
 });
 
+// ---------------- Same-WiFi LAN Sync IPC Handlers ----------------
+
+ipcMain.handle('lifelog:lan-sync-start', async () => {
+  return lanSync.startLanSync();
+});
+
+ipcMain.handle('lifelog:lan-sync-stop', async () => {
+  return lanSync.stopLanSync();
+});
+
+ipcMain.handle('lifelog:lan-sync-status', async () => {
+  return lanSync.getLanStatus();
+});
+
+ipcMain.handle('lifelog:lan-sync-push-delta', async (_event, payload) => {
+  return lanSync.pushDelta(payload);
+});
+
+ipcMain.handle('lifelog:lan-sync-pull-incoming', async () => {
+  return lanSync.pullIncoming();
+});
+
 // ---------------- App Lifecycle ----------------
 
 app.whenReady().then(() => {
@@ -603,6 +626,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  lanSync.stopLanSync().catch(() => {});
 });
 
 app.on('window-all-closed', () => {

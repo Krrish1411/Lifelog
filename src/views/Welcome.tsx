@@ -376,47 +376,18 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
         WebkitOverflowScrolling: "touch",
       }}
     >
-      {/* Ambient Liquid Mesh Background Glows (Optimized blur sizes for smooth mobile 120Hz) */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden select-none z-0">
-        <div
-          className="absolute -top-[15%] -left-[10%] h-[350px] w-[350px] sm:h-[550px] sm:w-[650px] rounded-full blur-[80px] sm:blur-[130px] opacity-25 dark:opacity-20 animate-pulse"
-          style={{
-            background: "radial-gradient(circle, var(--accent) 0%, transparent 70%)",
-            animationDuration: "9s",
-          }}
-        />
-        <div
-          className="absolute -top-[10%] -right-[10%] h-[350px] w-[350px] sm:h-[600px] sm:w-[700px] rounded-full blur-[80px] sm:blur-[140px] opacity-20 dark:opacity-15"
-          style={{
-            background: "radial-gradient(circle, rgba(6, 182, 212, 0.4) 0%, rgba(59, 130, 246, 0.2) 50%, transparent 70%)",
-          }}
-        />
-        <div
-          className="absolute bottom-[-15%] left-[20%] h-[350px] w-[350px] sm:h-[500px] sm:w-[700px] rounded-full blur-[90px] sm:blur-[150px] opacity-20 dark:opacity-15"
-          style={{
-            background: "radial-gradient(circle, rgba(245, 158, 11, 0.3) 0%, rgba(139, 92, 246, 0.18) 50%, transparent 70%)",
-          }}
-        />
-        <div
-          className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05]"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 1px 1px, var(--text) 1px, transparent 0)",
-            backgroundSize: "32px 32px",
-          }}
-        />
-      </div>
+      <div className="pointer-events-none fixed inset-0 overflow-hidden select-none z-0" />
 
       {/* Top Header Navigation Bar (Mobile Native Optimized) */}
       <header
-        className="sticky top-0 z-50 w-full border-b border-[var(--line)] bg-[var(--panel)] select-none transition-colors shadow-xs"
+        className="sticky top-0 z-50 w-full border-b border-[var(--line)] bg-[var(--panel)] select-none transition-colors shadow-xs overflow-x-hidden"
         style={{ paddingTop: "var(--safe-top, 0px)" }}
       >
-        <div className="w-full flex items-center justify-between px-3 sm:px-8 md:px-12 py-2.5 sm:py-3 gap-2">
+        <div className="mx-auto max-w-7xl w-full flex items-center justify-between px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 gap-2">
           {/* Brand Logo & Version Badge */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 min-w-0">
             <div className="relative flex items-center justify-center shrink-0">
-              <svg width={28} height={28} viewBox="0 0 32 32" aria-hidden className="shrink-0 sm:w-[32px] sm:h-[32px]">
+              <svg width={28} height={28} viewBox="0 0 32 32" aria-hidden className="shrink-0 sm:w-[30px] sm:h-[30px]">
                 <rect width="32" height="32" rx="9" fill="var(--panel2)" stroke="var(--line)" />
                 <circle
                   cx="16"
@@ -431,98 +402,89 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
                 />
                 <circle cx="16" cy="16" r="3" fill="var(--accent)" />
               </svg>
-              <div className="absolute -top-0.5 -right-0.5 w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[var(--ok)] ring-2 ring-[var(--panel)] animate-pulse" />
+              <div className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[var(--ok)] ring-2 ring-[var(--panel)]" />
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <span className="font-display text-lg sm:text-2xl font-black tracking-tight text-[var(--text)]">
+            <div className="flex items-center gap-1.5">
+              <span className="font-display text-lg sm:text-xl font-black tracking-tight text-[var(--text)]">
                 LifeLog
               </span>
-              <span className="hidden sm:inline-flex rounded-full border border-[var(--line)] bg-[var(--panel2)] px-2.5 py-0.5 text-xs font-mono font-bold tracking-wide text-[var(--accent)]">
-                v{APP_VERSION} Sovereign
+              <span className="hidden sm:inline-flex rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-0.5 text-[11px] font-mono font-bold tracking-wide text-[var(--accent)] whitespace-nowrap">
+                v{APP_VERSION}
               </span>
               <a
                 href="https://github.com/Krrish1411/Lifelog"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden sm:inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors"
+                className="hidden 2xl:inline-flex items-center gap-1 rounded-[6px] border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors whitespace-nowrap"
                 title="100% Free & Open Source on GitHub (MIT License)"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 <span>Open Source</span>
               </a>
-              <span className="sm:hidden rounded-full border border-[var(--line)] bg-[var(--panel2)] px-1.5 py-0.5 text-[10px] font-mono font-bold text-[var(--accent)]">
+              <span className="sm:hidden rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-1.5 py-0.5 text-[10px] font-mono font-bold text-[var(--accent)]">
                 v{APP_VERSION}
               </span>
             </div>
           </div>
 
           {/* Center Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-6">
+          <nav className="hidden lg:flex items-center gap-4 xl:gap-5 min-w-0">
             <a
               href="#interactive-demo"
               onClick={(e) => scrollToSection(e, "interactive-demo")}
-              className="text-sm font-bold text-[var(--text)]/75 hover:text-[var(--accent)] transition-colors cursor-pointer"
+              className="text-[13px] font-semibold text-[var(--text)]/75 hover:text-[var(--accent)] transition-colors cursor-pointer whitespace-nowrap"
             >
-              Live Sandbox
+              Sandbox
             </a>
             <a
               href="#pillars"
               onClick={(e) => scrollToSection(e, "pillars")}
-              className="text-sm font-bold text-[var(--text)]/75 hover:text-[var(--accent)] transition-colors cursor-pointer"
+              className="text-[13px] font-semibold text-[var(--text)]/75 hover:text-[var(--accent)] transition-colors cursor-pointer whitespace-nowrap"
             >
-              Capabilities
+              Features
             </a>
             <a
               href="#comparison"
               onClick={(e) => scrollToSection(e, "comparison")}
-              className="text-sm font-bold text-[var(--text)]/75 hover:text-[var(--accent)] transition-colors cursor-pointer"
+              className="text-[13px] font-semibold text-[var(--text)]/75 hover:text-[var(--accent)] transition-colors cursor-pointer whitespace-nowrap"
             >
               Why LifeLog
             </a>
             <a
               href="#downloads"
               onClick={(e) => scrollToSection(e, "downloads")}
-              className="text-sm font-bold text-[var(--text)]/75 hover:text-[var(--accent)] transition-colors cursor-pointer"
+              className="text-[13px] font-semibold text-[var(--text)]/75 hover:text-[var(--accent)] transition-colors cursor-pointer whitespace-nowrap"
             >
               Downloads
             </a>
             <a
-              href="https://github.com/Krrish1411/Lifelog"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-sm font-bold text-[var(--text)]/75 hover:text-[var(--accent)] transition-colors cursor-pointer"
-            >
-              <span>Source Code</span>
-              <ExternalLink size={12} />
-            </a>
-            <a
               href="#philosophy"
               onClick={(e) => scrollToSection(e, "philosophy")}
-              className="text-sm font-bold text-[var(--text)]/75 hover:text-[var(--accent)] transition-colors cursor-pointer"
+              className="hidden xl:inline text-[13px] font-semibold text-[var(--text)]/75 hover:text-[var(--accent)] transition-colors cursor-pointer whitespace-nowrap"
             >
               Philosophy
             </a>
           </nav>
 
           {/* Right Action Items: Dark Mode Toggle + GitHub + Buy Me a Coffee + Launch */}
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Dark / Light Mode Toggle Button */}
             <button
               onClick={handleToggleTheme}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--panel2)] p-2 sm:px-3 sm:py-1.5 text-xs font-bold text-[var(--text)] transition-all hover:scale-[1.03] active:scale-[0.97] shadow-xs cursor-pointer"
+              className="flex items-center justify-center gap-1.5 rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] p-2 sm:px-2.5 sm:py-1.5 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent)] cursor-pointer"
               title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
               aria-label="Toggle theme mode"
             >
               {isDark ? (
                 <>
-                  <Sun size={15} className="text-amber-400 shrink-0" />
-                  <span className="hidden sm:inline uppercase tracking-wider font-extrabold text-[11px]">Light</span>
+                  <Sun size={14} className="text-amber-400 shrink-0" />
+                  <span className="hidden xl:inline uppercase tracking-wider font-bold text-[10.5px]">Light</span>
                 </>
               ) : (
                 <>
-                  <Moon size={15} className="text-indigo-600 shrink-0" />
-                  <span className="hidden sm:inline uppercase tracking-wider font-extrabold text-[11px]">Dark</span>
+                  <Moon size={14} className="text-indigo-600 shrink-0" />
+                  <span className="hidden xl:inline uppercase tracking-wider font-bold text-[10.5px]">Dark</span>
                 </>
               )}
             </button>
@@ -532,13 +494,13 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
               href="https://github.com/Krrish1411/Lifelog"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--panel2)] p-2 sm:px-3 sm:py-1.5 text-xs font-bold text-[var(--text)] transition-all hover:scale-[1.03] active:scale-[0.97] shadow-xs cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] p-2 sm:px-2.5 sm:py-1.5 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent)] cursor-pointer"
               title="View full source code & star on GitHub"
             >
               <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
                 <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
               </svg>
-              <span className="hidden md:inline font-bold">GitHub</span>
+              <span className="hidden md:inline font-semibold">GitHub</span>
             </a>
 
             {/* Official Buy Me a Coffee Button */}
@@ -546,7 +508,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
               href="https://buymeacoffee.com/Krrish1411"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl p-2 sm:px-3 sm:py-1.5 text-xs sm:text-sm font-bold shadow-xs transition-all hover:scale-[1.03] active:scale-[0.97] border border-black/80 shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-[8px] p-2 sm:px-2.5 sm:py-1.5 text-xs font-bold transition-opacity hover:opacity-90 border border-black/80 shrink-0 cursor-pointer whitespace-nowrap"
               style={{
                 background: "#FFDD00",
                 color: "#000000",
@@ -557,13 +519,13 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
                 <path d="M20 8h-1V6c0-1.1-.9-2-2-2H3c-1.1 0-2 .9-2 2v10c0 2.2 1.8 4 4 4h10c2.2 0 4-1.8 4-4v-2h1c1.7 0 3-1.3 3-3s-1.3-3-3-3zm-3 8c0 1.1-.9 2-2 2H5c-1.1 0-2-.9-2-2V6h14v10zm3-4h-1v-2h1c.6 0 1 .4 1 1s-.4 1-1 1z" fill="#000000"/>
                 <path d="M6 9h2v4H6zm4 0h2v4h-2zm4 0h2v4h-2z" fill="#ffffff"/>
               </svg>
-              <span className="hidden sm:inline font-bold tracking-tight">Buy me a coffee</span>
+              <span className="hidden lg:inline font-bold tracking-tight">Coffee</span>
             </a>
 
             {/* Primary Launch Action */}
             <button
               onClick={onEnter}
-              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-xl px-2.5 sm:px-4 py-1.5 text-xs sm:text-sm font-bold text-[var(--on-accent)] shadow-md shadow-[var(--accent)]/25 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-[8px] px-3 sm:px-4 py-1.5 text-xs sm:text-[13px] font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 cursor-pointer whitespace-nowrap shrink-0"
               style={{ background: "var(--accent)" }}
             >
               <span className="sm:hidden">{canDismiss ? "Launch" : "Enter"}</span>

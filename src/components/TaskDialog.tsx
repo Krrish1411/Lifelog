@@ -39,6 +39,8 @@ import {
 import { parseNaturalLanguageTask } from "../utils/nlp";
 import { Btn, ColorPicker, EmojiPicker, Labeled, Modal, Seg, Select, TagInput, TextInput, TextArea, Toggle, cn } from "./ui";
 import { MentionAutocomplete } from "./MentionAutocomplete";
+import { useBodyScrollLock } from "../utils/scrollLock";
+import { useEscapeLayer } from "../utils/motion";
 
 const defaultRec = (dueIso: string): Recurrence => {
   const wd = dueIso ? (parseIso(dueIso).getDay() + 6) % 7 : 0;
@@ -57,6 +59,10 @@ export function TaskDialog() {
   const app = useApp();
   const { state, taskDialog, closeTaskDialog, set, toast, confirm } = app;
   const editing = taskDialog.taskId ? state.tasks.find((t) => t.id === taskDialog.taskId) : undefined;
+  const [newCatModal, setNewCatModal] = useState(false);
+
+  useBodyScrollLock(taskDialog.open);
+  useEscapeLayer(taskDialog.open && !newCatModal, closeTaskDialog);
 
   const [title, setTitle] = useState("");
   const [projectId, setProjectId] = useState("");
@@ -89,7 +95,6 @@ export function TaskDialog() {
   const [splitChunkMin, setSplitChunkMin] = useState<number>(120);
 
   // Custom Category State
-  const [newCatModal, setNewCatModal] = useState(false);
   const [newCatEmoji, setNewCatEmoji] = useState("✨");
   const [newCatName, setNewCatName] = useState("");
   const [newCatType, setNewCatType] = useState<LifeLogCategory["type"]>("routine");
@@ -437,34 +442,62 @@ export function TaskDialog() {
 
   return (
     <>
-      <Modal
-      open={taskDialog.open}
-      onClose={closeTaskDialog}
-      title={editing ? "Edit task" : "New task"}
-      width={680}
-      footer={
-        <>
-          {editing && (
-            <Btn variant="danger" onClick={del} className="mr-auto">
-              <Trash2 size={13} /> Delete
-            </Btn>
-          )}
-          <Btn variant="ghost" onClick={closeTaskDialog}>Cancel</Btn>
-          <Btn variant="primary" onClick={save} disabled={saving}>
-            {saving ? "Encrypting…" : editing ? "Save changes" : "Create task"}
-          </Btn>
-        </>
-      }
-    >
-      <div
-        className="flex flex-col gap-4"
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement)) {
-            e.preventDefault();
-            save();
-          }
-        }}
-      >
+      {taskDialog.open && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end md:items-stretch justify-end overscroll-contain"
+          role="dialog"
+          aria-modal="true"
+          aria-label={editing ? "Edit task" : "New task"}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) closeTaskDialog();
+          }}
+        >
+          {/* Dimmed backdrop */}
+          <div
+            className="fixed inset-0 bg-black/60"
+            onClick={closeTaskDialog}
+            aria-hidden="true"
+          />
+
+          {/* Right Slide-Over Inspector (desktop) / Bottom Sheet (mobile) */}
+          <aside
+            className="relative z-10 flex w-full md:w-[400px] max-h-[90dvh] md:max-h-full md:h-full flex-col rounded-t-[12px] md:rounded-none border-t md:border-t-0 md:border-l border-[var(--line)] bg-[var(--panel)] overflow-hidden"
+            style={{
+              paddingTop: "env(safe-area-inset-top, 0px)",
+              paddingBottom: "env(safe-area-inset-bottom, 0px)",
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-3.5 shrink-0">
+              <div className="min-w-0">
+                <h2 className="font-sans text-[15px] font-semibold tracking-[-0.02em] text-[var(--text)] truncate">
+                  {editing ? "Edit task" : "New task"}
+                </h2>
+                <p className="text-[11px] font-mono tabular-nums text-[var(--mut)] mt-0.5">
+                  {editing ? `ID ${editing.id.slice(0, 6)}` : "Task inspector"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeTaskDialog}
+                className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] text-[var(--mut)] hover:text-[var(--text)] cursor-pointer transition-colors"
+                aria-label="Close inspector"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {/* Scrollable Body */}
+            <div
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 flex flex-col gap-4"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement)) {
+                  e.preventDefault();
+                  save();
+                }
+              }}
+            >
         {/* Title & Natural Language Detection */}
         <div>
           <Labeled label="Title">
@@ -530,12 +563,12 @@ export function TaskDialog() {
         </div>
 
         {projectId === LIFE_LOG_PROJECT_ID ? (
-          <div className="rounded-2xl border p-3.5 sm:p-4 space-y-3.5 glass-regular" style={{ borderColor: "var(--line)" }}>
+          <div className="rounded-[8px] border p-3.5 space-y-3.5 bg-[var(--panel2)]" style={{ borderColor: "var(--line)" }}>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)] flex items-center gap-1.5">
-                <span>🌊</span> Life Stream Activity Category
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--accent)] flex items-center gap-1.5">
+                <Clock size={12} /> Life Stream category
               </span>
-              <span className="text-[11px] text-[var(--mut)]">Auto-tracked in Life Balance report</span>
+              <span className="text-[11px] text-[var(--mut)]">Auto-tracked</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1200,12 +1233,27 @@ export function TaskDialog() {
         </div>
 
         {editing?.done && editing.doneAt && (
-          <div className="chip self-start" style={{ color: "var(--ok)" }}>
+          <div className="inline-flex items-center gap-1.5 self-start rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-2.5 py-1 text-[11px] font-mono tabular-nums" style={{ color: "var(--ok)" }}>
             <CalendarDays size={11} /> Completed {new Date(editing.doneAt).toLocaleString()}
           </div>
         )}
-      </div>
-    </Modal>
+            </div>
+
+            {/* Sticky Footer */}
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--line)] bg-[var(--panel)] px-4 py-3 shrink-0">
+              {editing && (
+                <Btn variant="danger" size="sm" onClick={del} className="mr-auto">
+                  <Trash2 size={13} /> Delete
+                </Btn>
+              )}
+              <Btn variant="ghost" size="sm" onClick={closeTaskDialog}>Cancel</Btn>
+              <Btn variant="primary" size="sm" onClick={save} disabled={saving}>
+                {saving ? "Encrypting…" : editing ? "Save changes" : "Create task"}
+              </Btn>
+            </div>
+          </aside>
+        </div>
+      )}
 
     {/* Custom Category Modal */}
     <Modal

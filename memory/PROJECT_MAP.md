@@ -1,22 +1,22 @@
 # Project Map
 
 ## Tech Stack
-- Frontend: React 18 + TypeScript + Vite 6 + Tailwind CSS v4 + Framer Motion (Obsidian Matte & Warm Alabaster solid surfaces, 0 CDN, 0 telemetry)
+- Frontend: React 18 + TypeScript + Vite 6 + Tailwind CSS v4 + Framer Motion (Obsidian Matte & Warm Alabaster solid matte tokens, 0 blur/gradients, 0 CDN, 0 telemetry)
 - Database: `sql.js` (SQLite WASM + IndexedDB in browser), native SQLite in Electron, Capacitor on Android
 - Testing: Vitest (`vitest run` on Node environment, 8 suites, 35 tests)
 - Packaging: GitHub Pages (web), Electron (`electron/`), Capacitor (`android/`)
 
 ## Folder Structure
 - `src/`: React views, components, store, crypto, P2P sync, SQLite drivers
-  - `src/components/shell/`: Modular shell architecture (`Shell.tsx` coordinator, `Sidebar.tsx`, `TopBar.tsx`, `MiniTimerPill.tsx`, `ZenHome.tsx`, `ShellOverlays.tsx`, `viewLoaders.ts`)
-  - `src/views/settings/`: Modular Settings tabs (`AppearanceTab`, `SyncTab`, `SecurityTab`, `DataBackupTab`, `ShortcutsTab`, `AboutTab`, `shared`)
+  - `src/components/shell/`: Modular shell architecture (`Shell.tsx` coordinator, `Sidebar.tsx`, `TopBar.tsx`, `MiniTimerPill.tsx`, `ZenHome.tsx`, `ShellChrome.tsx`, `ShellOverlays.tsx`, `viewLoaders.ts`)
+  - `src/views/settings/`: 2-column category rail Settings (`Settings.tsx`) & tabs (`AppearanceTab`, `SyncTab`, `SecurityTab`, `DataBackupTab`, `ShortcutsTab`, `AboutTab`, `shared`)
   - `src/services/noticeService.ts`: Opt-in remote Developer Notice checker & dismissal manager
   - `src/utils/autoContrast.ts`: Mathematical WCAG 2.1 AAA luminance & contrast solver with eye-comfort softening
   - `src/sync/lanSyncClient.ts`: Same-WiFi direct LAN sync client (pairing, token auth, ECDH P-256 + AES-256-GCM)
   - `src/utils/motion.ts`: Spring presets, route/modal variants, `useEscapeLayer` LIFO Escape stack
   - `src/__tests__/`: Vitest unit tests (`syncCrypto`, `autoContrast`, `noticeService`, `calendarGeometry`, `calendarSync`, `habitStreaks`, `cascadeDelete`, `recurringTasks`)
 - `public/`: Static assets (`notice.json`, `sql-wasm-browser.wasm`, `sql-wasm.wasm`, `manifest.json`, `sw.js`, icons)
-- `electron/`: Desktop main/preload/db files + `lanSync.cjs` (ephemeral local HTTP/WebSocket sync server using built-in `http` + `crypto`)
+- `electron/`: Desktop main/preload/db files + `lanSync.cjs` (ephemeral local HTTP/ECDH P-256/AES-256-GCM sync server using built-in `http` + `crypto`)
 - `android/`: Capacitor Android project (`MainActivity.java` edge-to-edge insets, ProGuard rules)
 - `.github/workflows/`: GitHub Actions (Pages deploy on `main`, Android APK + Linux Electron on `v*` tags with SHA256SUMS, daily cleanup)
 - `scripts/`: `cleanup-storage.py` and helper scripts

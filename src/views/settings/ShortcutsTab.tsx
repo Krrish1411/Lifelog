@@ -276,10 +276,10 @@ export function ShortcutsTab({
               <span>Single-key shortcuts (Ctrl+K, 1-9, Space, Ctrl+N) are tuned for desktop physical keyboards. On mobile, touch navigation &amp; bottom bar are used.</span>
             </div>
 
-            <div className="hidden sm:flex items-center justify-between p-3 rounded-2xl glass-clear border" style={{ borderColor: "var(--line)" }}>
+            <div className="hidden sm:flex items-center justify-between p-3 rounded-[8px] bg-[var(--bg)] border border-[var(--line)]">
               <div className="flex items-center gap-2.5">
-                <span className="font-mono text-xs font-bold bg-[var(--panel2)] px-2 py-0.5 rounded-lg border border-[var(--line)]">Ctrl + K</span>
-                <span className="text-[12.5px] font-bold">Universal Command Palette</span>
+                <span className="font-mono text-xs font-semibold bg-[var(--panel2)] px-2 py-0.5 rounded-[6px] border border-[var(--line)]">Ctrl + K</span>
+                <span className="text-[12.5px] font-semibold">Universal Command Palette</span>
               </div>
               <span className="text-[11px] font-medium text-[var(--mut)]">Always active</span>
             </div>
@@ -290,10 +290,9 @@ export function ShortcutsTab({
                 return (
                   <div
                     key={sa.action}
-                    className="flex items-center justify-between rounded-xl border px-3 py-2 bg-[var(--panel2)]"
-                    style={{ borderColor: "var(--line)" }}
+                    className="flex items-center justify-between rounded-[8px] border border-[var(--line)] px-3 py-2 bg-[var(--bg)]"
                   >
-                    <span className="text-[12.5px] font-bold truncate pr-2">{sa.label}</span>
+                    <span className="text-[12.5px] font-semibold truncate pr-2">{sa.label}</span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <input
                         type="text"
@@ -313,7 +312,7 @@ export function ShortcutsTab({
                         }}
                         onChange={() => {}}
                         title="Click and press any key to remap"
-                        className="w-16 text-center font-mono text-[12px] font-bold py-1 px-1.5 rounded-lg border border-[var(--line)] bg-[var(--panel)] text-[var(--accent)] cursor-pointer focus:ring-2 focus:ring-[var(--accent)]"
+                        className="w-16 text-center font-mono text-[12px] font-semibold py-1 px-1.5 rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] text-[var(--accent)] cursor-pointer focus:border-[var(--accent)] outline-none"
                       />
                     </div>
                   </div>

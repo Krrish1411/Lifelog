@@ -857,15 +857,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   if (!value) {
     return (
       <div className="fixed inset-0 flex flex-col items-center justify-center gap-5" style={{ background: "var(--bg)" }}>
-        <div className="relative h-16 w-16">
+        <div className="relative h-14 w-14">
           <div
-            className="absolute inset-0 rounded-full"
-            style={{
-              background: "conic-gradient(var(--accent) 0deg 250deg, transparent 250deg)",
-              WebkitMask: "radial-gradient(farthest-side, transparent 62%, black 64%)",
-              mask: "radial-gradient(farthest-side, transparent 62%, black 64%)",
-              animation: "spin 1.1s linear infinite",
-            }}
+            className="h-14 w-14 rounded-full border-[3px] border-[var(--line)] border-t-[var(--accent)]"
+            style={{ animation: "spin 0.9s linear infinite" }}
           />
         </div>
         <div className="text-center">

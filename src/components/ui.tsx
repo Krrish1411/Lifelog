@@ -19,7 +19,7 @@ interface BtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 export function Btn({ variant = "soft", size = "md", className, style, ...rest }: BtnProps) {
   const base: React.CSSProperties = {
-    borderRadius: 10,
+    borderRadius: 8,
     fontWeight: 650,
     display: "inline-flex",
     alignItems: "center",
@@ -119,14 +119,13 @@ export function Modal({
             animate="animate"
             exit="exit"
             className={cn(
-              "w-full rounded-2xl border flex flex-col overflow-hidden shadow-2xl",
+              "w-full rounded-[12px] border flex flex-col overflow-hidden",
               compact ? "max-h-[85dvh] my-auto" : "max-h-[90dvh]"
             )}
             style={{
               maxWidth: `min(${typeof targetWidth === "number" ? `${targetWidth}px` : targetWidth}, calc(100vw - 24px))`,
               background: "var(--panel)",
               borderColor: "var(--line)",
-              boxShadow: "0 20px 50px rgba(0, 0, 0, 0.35)",
             }}
           >
             <div

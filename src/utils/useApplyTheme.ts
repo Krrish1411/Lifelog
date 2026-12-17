@@ -50,8 +50,8 @@ export function useApplyTheme(s: Settings) {
     root.dataset.theme = mode;
     root.dataset.comfort = comfort;
     root.dataset.density = s.compactDensity ? "compact" : "comfortable";
-    root.dataset.engine = s.layout ?? "glass";
-    root.dataset.mobileEngine = s.mobileLayout ?? "classic";
+    root.dataset.engine = "planify";
+    root.dataset.mobileEngine = "classic";
     root.style.background = palette.bg;
     root.style.color = palette.text;
     document.body.style.background = palette.bg;

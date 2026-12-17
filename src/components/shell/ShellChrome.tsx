@@ -25,14 +25,20 @@ export const ShellClock = memo(function ShellClock({ compact = false }: { compac
     );
   }
 
+  const shortDate = now.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+
   return (
-    <div className="flex items-baseline gap-2.5 select-none">
-      <span className="font-mono text-[17px] font-semibold tnum" style={{ color: "var(--text)" }}>
+    <div className="flex flex-col leading-tight select-none min-w-0">
+      <span className="font-mono text-[15px] font-semibold tnum whitespace-nowrap" style={{ color: "var(--text)" }}>
         {p(now.getHours())}:{p(now.getMinutes())}
         <span style={{ color: "var(--mut)" }}>:{p(now.getSeconds())}</span>
       </span>
-      <span className="text-[12px] font-semibold" style={{ color: "var(--mut)" }}>
-        {fmtDateLong(now)}
+      <span className="text-[11px] font-medium whitespace-nowrap truncate" style={{ color: "var(--mut)" }}>
+        {shortDate}
       </span>
     </div>
   );
@@ -58,12 +64,9 @@ export const Logo = memo(function Logo({ small = false }: { small?: boolean }) {
       </svg>
       {!small && (
         <div className="leading-none">
-          <div className="font-display text-[16px] font-bold tracking-tight">LifeLog</div>
-          <div
-            className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em]"
-            style={{ color: "var(--mut)" }}
-          >
-            your day, remembered
+          <div className="font-display text-[15.5px] font-bold tracking-tight">LifeLog</div>
+          <div className="mt-1 font-mono text-[10.5px] font-medium text-[var(--ok)] whitespace-nowrap">
+            Local · AES-256
           </div>
         </div>
       )}

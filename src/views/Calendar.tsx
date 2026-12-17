@@ -1346,34 +1346,33 @@ export function CalendarView() {
           plannedMin={todayPlannedMin}
           loggedMin={todayLoggedMin}
         />
-        <Tray
-          unscheduled={unscheduled}
-          isHot={activeDragPreview?.currentZone === "tray"}
-          onPointerStart={handleTrayPointerDown}
-          justInteractedRef={justInteractedRef}
-          overdueCount={overdueTasks.length}
-          onAutoScheduleOverdue={handleAutoScheduleOverdue}
-        />
-        <div className="flex flex-col gap-3 w-full min-w-0">
-          {scheduleDays.map((iso) => {
-            const blocks = blocksByDay.get(iso) ?? [];
-            const allDayItems = allDayByDay.get(iso) ?? [];
-            const isToday = iso === today;
-            const minTracked = tracked.get(iso) ?? 0;
-            const d = parseIso(iso);
-            const dayNum = d.getDate();
-            const totalCount = blocks.length + allDayItems.length;
+        <div className="flex flex-col lg:flex-row lg:items-start gap-3 w-full min-w-0">
+          <Tray
+            unscheduled={unscheduled}
+            isHot={activeDragPreview?.currentZone === "tray"}
+            onPointerStart={handleTrayPointerDown}
+            justInteractedRef={justInteractedRef}
+            overdueCount={overdueTasks.length}
+            onAutoScheduleOverdue={handleAutoScheduleOverdue}
+          />
+          <div className="flex flex-col gap-2.5 flex-1 min-w-0">
+            {scheduleDays.map((iso) => {
+              const blocks = blocksByDay.get(iso) ?? [];
+              const allDayItems = allDayByDay.get(iso) ?? [];
+              const isToday = iso === today;
+              const minTracked = tracked.get(iso) ?? 0;
+              const d = parseIso(iso);
+              const dayNum = d.getDate();
+              const totalCount = blocks.length + allDayItems.length;
 
-            return (
-              <div
-                key={iso}
-                className={cn(
-                  "card p-3 w-full min-w-0 flex flex-col gap-2 transition-all",
-                  isToday
-                    ? "!border-[var(--accent)] border-[1.5px] border-l-[5px] !border-l-[var(--accent)] shadow-md shadow-[var(--accent)]/15"
-                    : ""
-                )}
-              >
+              return (
+                <div
+                  key={iso}
+                  className={cn(
+                    "rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-3 w-full min-w-0 flex flex-col gap-2 transition-colors",
+                    isToday && "border-l-[3px] border-l-[var(--accent)]"
+                  )}
+                >
                 <div
                   className="flex items-center justify-between pb-1.5 border-b"
                   style={{ borderColor: "var(--line)" }}
@@ -1560,6 +1559,7 @@ export function CalendarView() {
               </div>
             );
           })}
+          </div>
         </div>
         {renderFloatingDragBadge()}
       </div>
@@ -1589,16 +1589,17 @@ export function CalendarView() {
           plannedMin={todayPlannedMin}
           loggedMin={todayLoggedMin}
         />
-        <Tray
-          unscheduled={unscheduled}
-          isHot={activeDragPreview?.currentZone === "tray"}
-          onPointerStart={handleTrayPointerDown}
-          justInteractedRef={justInteractedRef}
-          overdueCount={overdueTasks.length}
-          onAutoScheduleOverdue={handleAutoScheduleOverdue}
-        />
-
-        <div className="card overflow-hidden w-full min-w-0 p-2">
+        <div className="flex flex-col lg:flex-row lg:items-start gap-3 w-full min-w-0">
+          <Tray
+            unscheduled={unscheduled}
+            isHot={activeDragPreview?.currentZone === "tray"}
+            onPointerStart={handleTrayPointerDown}
+            justInteractedRef={justInteractedRef}
+            overdueCount={overdueTasks.length}
+            onAutoScheduleOverdue={handleAutoScheduleOverdue}
+          />
+          <div className="flex flex-col gap-3 flex-1 min-w-0">
+            <div className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] overflow-hidden w-full min-w-0 p-2">
           <div
             className="grid grid-cols-7 border-b pb-1 mb-1"
             style={{ borderColor: "var(--line)" }}
@@ -1849,6 +1850,8 @@ export function CalendarView() {
             </div>
           )}
         </div>
+          </div>
+        </div>
         {renderFloatingDragBadge()}
       </div>
     );
@@ -1871,28 +1874,29 @@ export function CalendarView() {
         plannedMin={todayPlannedMin}
         loggedMin={todayLoggedMin}
       />
-      <Tray
-        unscheduled={unscheduled}
-        isHot={activeDragPreview?.currentZone === "tray"}
-        onPointerStart={handleTrayPointerDown}
-        justInteractedRef={justInteractedRef}
-        overdueCount={overdueTasks.length}
-        onAutoScheduleOverdue={handleAutoScheduleOverdue}
-      />
+      <div className="flex flex-col lg:flex-row lg:items-start gap-3 w-full min-w-0">
+        <Tray
+          unscheduled={unscheduled}
+          isHot={activeDragPreview?.currentZone === "tray"}
+          onPointerStart={handleTrayPointerDown}
+          justInteractedRef={justInteractedRef}
+          overdueCount={overdueTasks.length}
+          onAutoScheduleOverdue={handleAutoScheduleOverdue}
+        />
 
-      <div
-        ref={timelineScrollerRef}
-        className={cn(
-          "card w-full max-w-full max-h-[calc(100dvh-220px)] sm:max-h-[calc(100dvh-200px)] overflow-y-auto scrollbar-none",
-          view === "day" ? "overflow-x-hidden" : "overflow-x-auto"
-        )}
-      >
         <div
+          ref={timelineScrollerRef}
           className={cn(
-            "flex flex-col w-full",
-            view === "day" ? "min-w-0" : view === "3day" ? "min-w-[480px]" : "min-w-[640px]"
+            "rounded-[12px] border border-[var(--line)] bg-[var(--panel)] flex-1 min-w-0 max-h-[calc(100dvh-220px)] sm:max-h-[calc(100dvh-185px)] overflow-y-auto scrollbar-none",
+            view === "day" ? "overflow-x-hidden" : "overflow-x-auto"
           )}
         >
+          <div
+            className={cn(
+              "flex flex-col w-full",
+              view === "day" ? "min-w-0" : view === "3day" ? "min-w-[480px]" : "min-w-[640px]"
+            )}
+          >
           {/* 1. Day headers row */}
           <div
             className="sticky top-0 z-30 flex border-b bg-[var(--panel)] shadow-sm"
@@ -2068,21 +2072,21 @@ export function CalendarView() {
           {/* 3. Hourly Grid */}
           <div className="flex w-full">
             <div
-              className="relative w-[50px] shrink-0 border-r"
+              className="relative w-[52px] shrink-0 border-r bg-[var(--panel)]"
               style={{ borderColor: "var(--line)", height: GRID_H }}
             >
               {Array.from({ length: H1 - H0 }, (_, i) => (
                 <div
                   key={i}
-                  className="absolute right-1.5 text-[10px] font-bold tabular-nums"
-                  style={{ top: i * HOUR_H - 6, color: "var(--mut)" }}
+                  className="absolute right-1.5 font-mono text-[11px] font-medium tabular-nums"
+                  style={{ top: i * HOUR_H - 7, color: "var(--mut)" }}
                 >
                   {String(H0 + i).padStart(2, "0")}:00
                 </div>
               ))}
               {nowMin >= H0 * 60 && nowMin <= H1 * 60 && (
                 <div
-                  className="absolute right-1 z-30 px-1 py-0.5 rounded text-[9px] font-bold text-white bg-red-500 shadow-sm font-mono tabular-nums leading-none"
+                  className="absolute right-1 z-30 px-1 py-0.5 rounded-[4px] text-[10px] font-semibold text-white bg-[#FF4D3D] font-mono tabular-nums leading-none"
                   style={{ top: ((nowMin - H0 * 60) / 60) * HOUR_H - 7 }}
                 >
                   {minToTime(nowMin)}
@@ -2152,13 +2156,13 @@ export function CalendarView() {
                     {Array.from({ length: (H1 - H0) * 2 }, (_, i) => (
                       <div
                         key={i}
-                        className="absolute left-0 right-0 border-t pointer-events-none"
+                        className={cn(
+                          "absolute left-0 right-0 border-t pointer-events-none",
+                          i % 2 !== 0 && "opacity-40"
+                        )}
                         style={{
                           top: i * (HOUR_H / 2),
-                          borderColor:
-                            i % 2 === 0
-                              ? "var(--line)"
-                              : "color-mix(in srgb, var(--line) 45%, transparent)",
+                          borderColor: "var(--line)",
                         }}
                       />
                     ))}
@@ -2168,8 +2172,8 @@ export function CalendarView() {
                         className="pointer-events-none absolute left-0 right-0 z-30 flex items-center"
                         style={{ top: ((nowMin - H0 * 60) / 60) * HOUR_H }}
                       >
-                        <div className="h-2.5 w-2.5 rounded-full bg-red-500 shadow-md -ml-1.5 ring-2 ring-red-400/40 shrink-0" />
-                        <div className="h-[2px] flex-1 bg-red-500 shadow-sm" />
+                        <div className="h-2 w-2 rounded-full bg-[#FF4D3D] -ml-1 shrink-0" />
+                        <div className="h-[2px] flex-1 bg-[#FF4D3D]" />
                       </div>
                     )}
 
@@ -2305,8 +2309,9 @@ export function CalendarView() {
                             }
                           }}
                           className={cn(
-                            "group absolute z-[5] overflow-hidden rounded-md border text-[11px] select-none",
-                            b.done && "opacity-75",
+                            "group absolute z-[5] overflow-hidden rounded-[8px] border text-[11px] select-none transition-colors",
+                            b.isContinuation && "border-t-2 border-t-dashed",
+                            b.done && "opacity-70",
                             isMovingThis && "opacity-35"
                           )}
                           style={{
@@ -2319,14 +2324,13 @@ export function CalendarView() {
                               ? "color-mix(in srgb, var(--ok) 14%, var(--panel2))"
                               : b.done
                               ? "color-mix(in srgb, var(--ok) 10%, var(--panel2))"
-                              : `color-mix(in srgb, ${projColor} ${b.snoozed ? 10 : 18}%, var(--panel2))`,
+                              : `color-mix(in srgb, ${projColor} ${b.snoozed ? 10 : 16}%, var(--panel2))`,
                             borderColor: b.isFocusSession
-                              ? "color-mix(in srgb, var(--ok) 35%, transparent)"
+                              ? "color-mix(in srgb, var(--ok) 40%, var(--line))"
                               : b.done
-                              ? "color-mix(in srgb, var(--ok) 30%, transparent)"
-                              : `color-mix(in srgb, ${projColor} 32%, transparent)`,
+                              ? "color-mix(in srgb, var(--ok) 35%, var(--line))"
+                              : `color-mix(in srgb, ${projColor} 38%, var(--line))`,
                             cursor: canDragOrResize ? "grab" : "pointer",
-                            boxShadow: "0 1px 4px rgba(0,0,0,0.12)",
                           }}
                           title={`${b.title}${b.label ? ` · ${b.label}` : ""} (${displayDuration}m)${
                             b.done ? " [COMPLETED]" : ""
@@ -2367,29 +2371,34 @@ export function CalendarView() {
                               className="absolute top-0 left-0 right-0 h-2.5 cursor-ns-resize flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20 hover:bg-black/10 dark:hover:bg-white/10"
                               title="Drag top edge to adjust start time (15m increments)"
                             >
-                              <div className="w-5 h-0.5 rounded-full bg-white/60 dark:bg-white/40 shadow-sm" />
+                              <div className="w-5 h-0.5 rounded-full bg-white/60 dark:bg-white/40" />
                             </div>
                           )}
 
-                          {/* 3.5px vertical accent bar */}
+                          {/* 3px vertical project color stripe */}
                           <div
-                            className="absolute left-1 top-1 bottom-1 w-[3.5px] rounded-full pointer-events-none"
+                            className="absolute left-0 top-0 bottom-0 w-[3px] pointer-events-none"
                             style={{ backgroundColor: projColor }}
                           />
 
-                          <div className="flex flex-col h-full pl-3 pr-1 py-0.5 overflow-hidden leading-tight">
+                          <div className="flex flex-col h-full pl-2.5 pr-1.5 py-0.5 overflow-hidden leading-tight">
+                            {b.isContinuation && (
+                              <span className="font-mono text-[9px] uppercase tracking-wider text-[var(--mut)] truncate">
+                                Continued from yesterday
+                              </span>
+                            )}
                             <div className="flex items-center gap-1 min-w-0">
                               {b.done ? (
-                                <Check size={11} className="text-emerald-500 font-bold shrink-0" />
+                                <Check size={11} className="text-[#10B981] font-bold shrink-0" />
                               ) : b.isFocusSession ? (
-                                <span className="text-[10px] shrink-0">⚡</span>
+                                <span className="text-[10px] shrink-0 text-[#10B981] font-mono">●</span>
                               ) : b.blockId ? (
-                                <Layers size={10} className="text-accent shrink-0" />
+                                <Layers size={10} className="text-[var(--accent)] shrink-0" />
                               ) : null}
                               <span
                                 className={cn(
-                                  "truncate font-bold text-[11px] text-[var(--text)]",
-                                  b.done && "line-through opacity-70"
+                                  "truncate font-semibold text-[11px] text-[var(--text)]",
+                                  b.done && "line-through opacity-65"
                                 )}
                               >
                                 {b.emoji ? `${b.emoji} ` : ""}
@@ -2397,11 +2406,11 @@ export function CalendarView() {
                               </span>
                             </div>
 
-                            {b.label && (
-                              <div className="text-[9.5px] font-medium text-accent truncate opacity-90">
+                            {b.label && !b.isContinuation && (
+                              <div className="text-[9.5px] font-medium text-[var(--accent)] truncate opacity-90">
                                 {b.label}
                                 {b.pauses && b.pauses.length > 0 && (
-                                  <span className="ml-1 text-[9px] text-[var(--warn)]">
+                                  <span className="ml-1 font-mono text-[9px] text-[var(--warn)]">
                                     ({b.pauses.length} {b.pauses.length === 1 ? "pause" : "pauses"})
                                   </span>
                                 )}
@@ -2410,7 +2419,7 @@ export function CalendarView() {
 
                             {h >= 34 && (
                               <div
-                                className="tabular-nums text-[9.5px] font-semibold mt-auto truncate"
+                                className="font-mono tabular-nums text-[9.5px] font-medium mt-auto truncate"
                                 style={{ color: "var(--mut)" }}
                               >
                                 {minToTime(displayStartMin)}–{minToTime(displayStartMin + displayDuration)} · {fmtDur(displayDuration)}
@@ -2492,10 +2501,11 @@ export function CalendarView() {
               </div>
             ))}
           </div>
+          </div>
         </div>
       </div>
 
-      <div className="text-[11.5px] font-semibold" style={{ color: "var(--mut)" }}>
+      <div className="text-[11.5px] font-medium" style={{ color: "var(--mut)" }}>
         Drag tasks, subtasks, or habits onto any slot · drag edges to resize (Esc to cancel) · click empty slot to schedule
       </div>
 
@@ -2565,65 +2575,65 @@ function Header({
   loggedMin?: number;
 }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 w-full">
+    <div className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] px-3 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 w-full">
       <div className="flex items-center gap-2.5 flex-wrap">
         <button
           type="button"
           onClick={onToday}
           className={cn(
-            "px-3 py-1.5 rounded-xl text-[12.5px] font-bold border transition-all active:scale-95 shadow-sm cursor-pointer",
+            "px-3 py-1.5 rounded-[8px] text-[12px] font-semibold border transition-colors cursor-pointer",
             isTodayActive
-              ? "bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)] shadow-sm"
-              : "bg-[var(--panel2)] hover:bg-[var(--panel)] text-[var(--text)] border-[var(--line)]"
+              ? "bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)]"
+              : "bg-[var(--panel2)] hover:bg-[var(--bg)] text-[var(--text)] border-[var(--line)]"
           )}
           title="Jump to Today"
         >
           Today
         </button>
 
-        <div className="flex items-center gap-1.5 bg-[var(--panel2)] px-2 py-1 rounded-xl border border-[var(--line)] shadow-sm">
+        <div className="flex items-center gap-1 bg-[var(--panel2)] px-1.5 py-1 rounded-[8px] border border-[var(--line)]">
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="p-1 rounded-lg hover:bg-[var(--panel)] text-mut hover:text-[var(--text)] transition-colors active:scale-95 cursor-pointer"
+            className="p-1 rounded-[6px] hover:bg-[var(--panel)] text-[var(--mut)] hover:text-[var(--text)] transition-colors cursor-pointer"
             title="Previous"
             aria-label="Previous"
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={15} />
           </button>
-          <h2 className="text-[13.5px] sm:text-[14.5px] font-bold tracking-tight text-[var(--text)] px-1 sm:px-2 select-none min-w-0 truncate text-center">
+          <h2 className="font-sans text-[13.5px] sm:text-[14.5px] font-semibold tracking-[-0.02em] text-[var(--text)] px-1.5 select-none min-w-0 truncate text-center">
             {label}
           </h2>
           <button
             type="button"
             onClick={() => navigate(1)}
-            className="p-1 rounded-lg hover:bg-[var(--panel)] text-mut hover:text-[var(--text)] transition-colors active:scale-95 cursor-pointer"
+            className="p-1 rounded-[6px] hover:bg-[var(--panel)] text-[var(--mut)] hover:text-[var(--text)] transition-colors cursor-pointer"
             title="Next"
             aria-label="Next"
           >
-            <ChevronRight size={16} />
+            <ChevronRight size={15} />
           </button>
         </div>
 
         <div className="flex items-center gap-2 text-[11px] font-medium flex-wrap" style={{ color: "var(--mut)" }}>
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold tracking-wide",
+              "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] border text-[10.5px] font-semibold",
               busyNow
-                ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/25"
-                : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"
+                ? "bg-[#FF4D3D]/10 text-[#FF4D3D] border-[#FF4D3D]/30"
+                : "bg-[#10B981]/10 text-[#10B981] border-[#10B981]/30"
             )}
           >
             <span
               className={cn(
                 "w-1.5 h-1.5 rounded-full shrink-0",
-                busyNow ? "bg-red-500 animate-pulse" : "bg-emerald-500"
+                busyNow ? "bg-[#FF4D3D]" : "bg-[#10B981]"
               )}
             />
             {busyNow ? `Busy · ${busyNow}` : "Free now"}
           </span>
 
-          <span className="chip !py-0.5 text-[10.5px] font-mono tnum">
+          <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-2.5 py-0.5 text-[10.5px] font-mono tabular-nums text-[var(--text)]">
             Planned {fmtDur(plannedMin || 0)} / Logged {fmtDur(loggedMin || 0)}
           </span>
         </div>
@@ -2687,36 +2697,42 @@ function Tray({
   };
 
   return (
-    <div
+    <aside
       data-calendar-tray="true"
       className={cn(
-        "card flex flex-wrap items-center gap-2 p-2.5 w-full max-w-full transition-all",
+        "rounded-[12px] border border-[var(--line)] bg-[var(--sidebar)] flex flex-col gap-2.5 p-3 w-full lg:w-[250px] shrink-0 lg:sticky lg:top-[20px] lg:max-h-[calc(100dvh-185px)] lg:overflow-y-auto transition-colors",
         isHot && "ring-2 ring-[var(--accent)] bg-[var(--accent-soft)]"
       )}
     >
-      <div className="flex items-center gap-2 flex-wrap">
-        <span
-          className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider transition-colors"
-          style={{ color: isHot ? "var(--accent)" : "var(--mut)" }}
-        >
-          <Inbox size={13} /> {isHot ? "Release to unblock time & return task" : `Drag to schedule (${unscheduled.length})`}
-        </span>
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em]"
+            style={{ color: isHot ? "var(--accent)" : "var(--mut)" }}
+          >
+            <Inbox size={13} /> {isHot ? "Release to unblock" : "Unscheduled"}
+          </span>
+          <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel)] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[var(--mut)]">
+            {unscheduled.length}
+          </span>
+        </div>
         {!!overdueCount && overdueCount > 0 && onAutoScheduleOverdue && (
           <button
             type="button"
             onClick={onAutoScheduleOverdue}
-            className="chip !py-0.5 !px-2 text-[10.5px] font-bold text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer flex items-center gap-1 active:scale-95 transition-all"
+            className="w-full justify-center rounded-[8px] border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)] cursor-pointer flex items-center gap-1.5 transition-colors"
             title="Auto-place overdue tasks into today's open time slots"
           >
-            <span>⚡ Auto-Schedule Overdue ({overdueCount})</span>
+            <span>Auto-schedule overdue ({overdueCount})</span>
           </button>
         )}
       </div>
       {unscheduled.length === 0 && !isHot && (
-        <span className="text-[12px] font-semibold" style={{ color: "var(--mut)" }}>
-          Everything is scheduled — drag blocks here to unblock time.
+        <span className="text-[11.5px] leading-relaxed" style={{ color: "var(--mut)" }}>
+          Everything is scheduled. Drag a block here to unblock time.
         </span>
       )}
+      <div className="flex flex-row lg:flex-col flex-wrap lg:flex-nowrap gap-1.5">
       {unscheduled.map((item, idx) => {
         const p = state.projects.find((x) => x.id === item.projectId);
         const hasSubtasks = !!item.subtasks && item.subtasks.length > 0;
@@ -2725,7 +2741,7 @@ function Tray({
         return (
           <div
             key={item.blockId ? `${item.taskId}-${item.blockId}` : `${item.taskId}-${idx}`}
-            className="flex items-center gap-1 flex-wrap"
+            className="flex flex-col gap-1"
           >
             <div
               onPointerDown={(e) =>
@@ -2744,20 +2760,20 @@ function Tray({
                 if (justInteractedRef.current) return;
                 openTaskDialog({ taskId: item.taskId });
               }}
-              className="chip shrink-0 !py-1 transition-transform hover:scale-[1.03] select-none"
+              className="flex items-center gap-1.5 rounded-[8px] border bg-[var(--panel)] px-2.5 py-1.5 text-[11.5px] font-medium hover:bg-[var(--panel2)] transition-colors select-none cursor-grab"
               style={{
                 touchAction: "none",
-                borderColor: `color-mix(in srgb, ${p?.color ?? "var(--accent)"} 55%, var(--line))`,
-                cursor: "grab",
+                borderColor: `color-mix(in srgb, ${p?.color ?? "var(--accent)"} 45%, var(--line))`,
               }}
               title={`${item.title}${item.label ? ` · ${item.label}` : ""} (${item.durationMin}m) — drag onto calendar`}
             >
-              <span className="h-[8px] w-[8px] rounded-full" style={{ background: p?.color }} />
-              {item.emoji ? `${item.emoji} ` : ""}
-              <span>{item.title}</span>
-              {item.label && <span className="text-accent">[{item.label}]</span>}
-              <span className="tabular-nums" style={{ color: "var(--mut)" }}>
-                · {item.durationMin}m
+              <span className="h-2 w-2 rounded-full shrink-0" style={{ background: p?.color || "var(--accent)" }} />
+              <span className="truncate flex-1 min-w-0">
+                {item.emoji ? `${item.emoji} ` : ""}{item.title}
+              </span>
+              {item.label && <span className="text-[10px] text-[var(--accent)] shrink-0">[{item.label}]</span>}
+              <span className="font-mono text-[10px] tabular-nums shrink-0" style={{ color: "var(--mut)" }}>
+                {item.durationMin}m
               </span>
               {hasSubtasks && (
                 <button
@@ -2810,6 +2826,7 @@ function Tray({
           </div>
         );
       })}
-    </div>
+      </div>
+    </aside>
   );
 }

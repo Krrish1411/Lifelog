@@ -196,12 +196,11 @@ export function OnboardingTourModal({ open, onClose }: OnboardingTourModalProps)
           color: "var(--text)",
         }}
       >
-        {/* Top ambient banner */}
+        {/* Top matte header */}
         <div
-          className="relative px-6 pt-6 pb-4 border-b flex items-start justify-between"
+          className="relative px-6 pt-6 pb-4 border-b flex items-start justify-between bg-[var(--panel2)]"
           style={{
             borderColor: "var(--line)",
-            background: `radial-gradient(circle at top left, ${slide.accentColor}18, transparent 70%)`,
           }}
         >
           <div className="flex items-center gap-3">

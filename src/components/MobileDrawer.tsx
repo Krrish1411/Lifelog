@@ -254,10 +254,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
 
       {/* Drawer content panel */}
       <aside
-        className={cn(
-          "relative z-10 flex h-full w-[290px] max-w-[85vw] flex-col border-r shadow-2xl transition-transform animate-in slide-in-from-left duration-250 select-none overscroll-contain",
-          state.settings.layout === "glass" ? "glass-regular" : "bg-[var(--panel)]"
-        )}
+        className="relative z-10 flex h-full w-[290px] max-w-[85vw] flex-col border-r bg-[var(--panel)] transition-transform animate-in slide-in-from-left duration-250 select-none overscroll-contain"
         style={{
           borderColor: "var(--line)",
           paddingTop: "max(calc(var(--safe-top) + 8px), 16px)",

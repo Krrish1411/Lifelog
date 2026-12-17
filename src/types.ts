@@ -333,7 +333,7 @@ export const REPORT_WIDGETS: { key: string; label: string; desc: string }[] = [
 ];
 
 export const DEFAULT_SETTINGS: Settings = {
-  layout: "glass",
+  layout: "planify",
   mobileLayout: "classic",
   themeMode: "dark",
   accent: "#FF4D3D",

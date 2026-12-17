@@ -24,4 +24,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   dbWipeAll: () => ipcRenderer.invoke('lifelog:db-wipe-all'),
   dbExportBackup: () => ipcRenderer.invoke('lifelog:db-export-backup'),
   dbImportBackup: () => ipcRenderer.invoke('lifelog:db-import-backup'),
+
+  // Same-WiFi Direct LAN Sync IPC
+  lanSyncStart: () => ipcRenderer.invoke('lifelog:lan-sync-start'),
+  lanSyncStop: () => ipcRenderer.invoke('lifelog:lan-sync-stop'),
+  lanSyncStatus: () => ipcRenderer.invoke('lifelog:lan-sync-status'),
+  lanSyncPushDelta: (payload) => ipcRenderer.invoke('lifelog:lan-sync-push-delta', payload),
+  lanSyncPullIncoming: () => ipcRenderer.invoke('lifelog:lan-sync-pull-incoming'),
 });

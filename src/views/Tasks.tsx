@@ -69,11 +69,11 @@ import {
 import { announce } from "../components/LiveAnnouncer";
 import { triggerHaptic } from "../utils/native";
 
-const PRIORITY_META: Record<Priority, { label: string; color: string; icon: string }> = {
-  urgent: { label: "Urgent", color: "#d66853", icon: "🔴" },
-  high: { label: "High", color: "#e0b457", icon: "🟠" },
-  medium: { label: "Medium", color: "#6fbf8e", icon: "🟡" },
-  low: { label: "Low", color: "#8b93a5", icon: "⚪" },
+const PRIORITY_META: Record<Priority, { label: string; color: string }> = {
+  urgent: { label: "Urgent", color: "#FF4D3D" },
+  high: { label: "High", color: "#F59E0B" },
+  medium: { label: "Medium", color: "#3B82F6" },
+  low: { label: "Low", color: "#64748B" },
 };
 const PRIORITY_ORDER: Priority[] = ["urgent", "high", "medium", "low"];
 
@@ -603,11 +603,11 @@ export function TasksView({
     if (sel === "today") return "Today";
     if (sel === "all") return "All tasks";
     if ("project" in sel) {
-      if (sel.project === LIFE_LOG_PROJECT_ID) return "🌊 Life Log · Whole Day & Routine Tracker";
+      if (sel.project === LIFE_LOG_PROJECT_ID) return "Life Log · Whole-day tracker";
       return state.projects.find((p) => p.id === sel.project)?.name ?? "Project";
     }
-    if ("tag" in sel) return sel.tag;
-    return PRIORITY_META[sel.priority].label;
+    if ("tag" in sel) return `#${sel.tag}`;
+    return `${PRIORITY_META[sel.priority].label} priority`;
   }, [sel, state.projects]);
 
   /* ---------------- reordering actions ---------------- */
@@ -933,29 +933,20 @@ export function TasksView({
   const activeTag =
     typeof sel === "object" && "tag" in sel ? sel.tag : null;
 
-  const isGlass = state.settings.layout === "glass";
-
   return (
-    <div className="flex w-full max-w-full items-start gap-4">
-      {/* Desktop Docked Sidebar (hidden on mobile, visible on lg+) */}
-      <aside
-        className={cn(
-          "hidden lg:flex w-[240px] xl:w-[260px] shrink-0 self-start flex-col sticky rounded-2xl border border-[var(--line)] bg-[var(--panel)] shadow-xs select-none overflow-hidden",
-          isGlass
-            ? "top-[calc(72px+var(--safe-top,0px))] h-[calc(100dvh-92px-var(--safe-top,0px)-var(--safe-bottom,0px))]"
-            : "top-[calc(20px+var(--safe-top,0px))] h-[calc(100dvh-40px-var(--safe-top,0px)-var(--safe-bottom,0px))]"
-        )}
-      >
-        <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-3.5 pr-2">
+    <div className="flex w-full max-w-full items-start gap-5">
+      {/* Desktop Docked Sub-Sidebar (hidden on mobile, visible on lg+) */}
+      <aside className="hidden lg:flex w-[220px] shrink-0 self-start flex-col sticky top-[calc(20px+var(--safe-top,0px))] h-[calc(100dvh-40px-var(--safe-top,0px)-var(--safe-bottom,0px))] rounded-[12px] border border-[var(--line)] bg-[var(--sidebar)] select-none overflow-hidden">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-4">
           {/* Smart Views */}
           <div className="flex flex-col gap-0.5">
-            <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: "var(--mut)" }}>
-              Smart Views
+            <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.08em]" style={{ color: "var(--mut)" }}>
+              Views
             </div>
             {[
               { id: "today", label: "Today", icon: CalendarPlus, count: todayCount },
               { id: "inbox", label: "Inbox", icon: Inbox, count: inboxCount },
-              { id: "all", label: "All Tasks", icon: ListChecks, count: allCount },
+              { id: "all", label: "All tasks", icon: ListChecks, count: allCount },
             ].map((sv) => {
               const active = typeof sel === "string" && sel === sv.id;
               const Icon = sv.icon;
@@ -968,18 +959,18 @@ export function TasksView({
                     setSel(sv.id as SmartView);
                   }}
                   className={cn(
-                    "flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[12.5px] font-bold transition-all cursor-pointer text-left",
+                    "flex items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer text-left",
                     active
-                      ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                      ? "bg-[var(--accent-soft)] text-[var(--accent)] font-semibold"
                       : "text-[var(--text)] hover:bg-[var(--panel2)]"
                   )}
                 >
-                  <Icon size={15} className={active ? "text-[var(--accent)]" : "text-[var(--mut)]"} />
+                  <Icon size={14} strokeWidth={1.75} className={active ? "text-[var(--accent)]" : "text-[var(--mut)]"} />
                   <span className="flex-1 truncate">{sv.label}</span>
                   {sv.count > 0 && (
                     <span
                       className={cn(
-                        "rounded-full px-1.5 py-0.2 font-mono text-[10.5px] font-bold tnum shrink-0",
+                        "rounded-[6px] px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums shrink-0",
                         active ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--panel2)] text-[var(--mut)]"
                       )}
                     >
@@ -992,21 +983,21 @@ export function TasksView({
           </div>
 
           {/* Projects */}
-          <div className="flex flex-col gap-0.5 border-t pt-2.5" style={{ borderColor: "var(--line)" }}>
+          <div className="flex flex-col gap-0.5 border-t pt-3" style={{ borderColor: "var(--line)" }}>
             <div className="flex items-center justify-between px-2 py-1">
-              <span className="text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: "var(--mut)" }}>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.08em]" style={{ color: "var(--mut)" }}>
                 Projects
               </span>
               <button
                 type="button"
                 onClick={() => openProject(null)}
-                className="text-[11px] font-bold text-[var(--accent)] hover:opacity-80 cursor-pointer"
+                className="text-[var(--mut)] hover:text-[var(--accent)] cursor-pointer p-0.5 rounded-[6px]"
                 title="Add project"
               >
-                <Plus size={13} />
+                <Plus size={13} strokeWidth={1.75} />
               </button>
             </div>
-            <div className="flex flex-col gap-0.5 max-h-[220px] overflow-y-auto pr-0.5">
+            <div className="flex flex-col gap-0.5 max-h-[220px] overflow-y-auto">
               {visibleProjects.length === 0 && (
                 <div className="px-2 py-1 text-[11px] text-[var(--mut)]">No projects yet</div>
               )}
@@ -1022,20 +1013,16 @@ export function TasksView({
                       setSel({ project: p.id });
                     }}
                     className={cn(
-                      "flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[12.5px] font-bold transition-all cursor-pointer text-left group",
+                      "flex items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer text-left group",
                       active
-                        ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                        ? "bg-[var(--accent-soft)] text-[var(--accent)] font-semibold"
                         : "text-[var(--text)] hover:bg-[var(--panel2)]"
                     )}
                   >
-                    {p.id === LIFE_LOG_PROJECT_ID ? (
-                      <span className="text-xs shrink-0">🌊</span>
-                    ) : (
-                      <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: p.color || "#4fa3a5" }} />
-                    )}
+                    <span className="h-2 w-2 rounded-full shrink-0" style={{ background: p.color || "#3B82F6" }} />
                     <span className="flex-1 truncate">{p.name}</span>
                     {pCount > 0 && (
-                      <span className="text-[10.5px] text-[var(--mut)] tnum">{pCount}</span>
+                      <span className="font-mono text-[10.5px] text-[var(--mut)] tabular-nums">{pCount}</span>
                     )}
                   </button>
                 );
@@ -1045,8 +1032,8 @@ export function TasksView({
 
           {/* Tags */}
           {allTags.length > 0 && (
-            <div className="flex flex-col gap-0.5 border-t pt-2.5" style={{ borderColor: "var(--line)" }}>
-              <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: "var(--mut)" }}>
+            <div className="flex flex-col gap-1 border-t pt-3" style={{ borderColor: "var(--line)" }}>
+              <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em]" style={{ color: "var(--mut)" }}>
                 Tags
               </div>
               <div className="flex flex-wrap gap-1 px-1 max-h-[140px] overflow-y-auto">
@@ -1063,15 +1050,15 @@ export function TasksView({
                         setSel({ tag });
                       }}
                       className={cn(
-                        "flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition-all cursor-pointer",
+                        "flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
                         active
-                          ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                          : "border border-[var(--line)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--panel2)]"
+                          ? "bg-[var(--accent)] text-[var(--on-accent)] font-semibold"
+                          : "border border-[var(--line)] bg-[var(--panel)] text-[var(--text)] hover:bg-[var(--panel2)]"
                       )}
                     >
                       <span className="h-1.5 w-1.5 rounded-full" style={{ background: active ? "#ffffff" : tagColor }} />
                       <span>#{tag}</span>
-                      <span className="text-[9.5px] opacity-70 tnum">{count}</span>
+                      <span className="font-mono text-[9.5px] opacity-75 tabular-nums">{count}</span>
                     </button>
                   );
                 })}
@@ -1080,8 +1067,8 @@ export function TasksView({
           )}
 
           {/* Priority */}
-          <div className="flex flex-col gap-0.5 border-t pt-2.5" style={{ borderColor: "var(--line)" }}>
-            <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: "var(--mut)" }}>
+          <div className="flex flex-col gap-0.5 border-t pt-3" style={{ borderColor: "var(--line)" }}>
+            <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em]" style={{ color: "var(--mut)" }}>
               Priority
             </div>
             {PRIORITY_ORDER.map((pr) => {
@@ -1097,15 +1084,15 @@ export function TasksView({
                     setSel({ priority: pr });
                   }}
                   className={cn(
-                    "flex items-center gap-2 rounded-xl px-2.5 py-1 text-[12px] font-bold transition-all cursor-pointer text-left",
+                    "flex items-center gap-2 rounded-[8px] px-2.5 py-1 text-[12px] font-medium transition-colors cursor-pointer text-left",
                     active
-                      ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                      ? "bg-[var(--accent-soft)] text-[var(--accent)] font-semibold"
                       : "text-[var(--text)] hover:bg-[var(--panel2)]"
                   )}
                 >
                   <span className="h-2 w-2 rounded-full shrink-0" style={{ background: meta.color }} />
                   <span className="flex-1 truncate">{meta.label}</span>
-                  {count > 0 && <span className="text-[10px] text-[var(--mut)] tnum">{count}</span>}
+                  {count > 0 && <span className="font-mono text-[10px] text-[var(--mut)] tabular-nums">{count}</span>}
                 </button>
               );
             })}
@@ -1113,9 +1100,9 @@ export function TasksView({
         </div>
 
         {/* Bottom Docked Quick Stats */}
-        <div className="p-3 border-t border-[var(--line)] bg-[var(--panel2)]/40 shrink-0 flex items-center justify-between text-[11px] font-semibold text-[var(--mut)]">
+        <div className="p-3 border-t border-[var(--line)] bg-[var(--panel)] shrink-0 flex items-center justify-between text-[11px] font-mono tabular-nums text-[var(--mut)]">
           <span>{allCount} active · {todayCount} today</span>
-          <span className="font-mono text-[10px] opacity-75">{fmtDayShort(today)}</span>
+          <span className="text-[10px]">{fmtDayShort(today)}</span>
         </div>
       </aside>
 
@@ -1141,7 +1128,7 @@ export function TasksView({
               )}
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="font-display text-[20px] sm:text-[24px] font-bold tracking-tight truncate">
+                <h1 className="font-sans text-[22px] sm:text-[24px] font-semibold tracking-[-0.02em] truncate">
                   {selTitle}
                 </h1>
                 {activeProject && (
@@ -1149,7 +1136,7 @@ export function TasksView({
                     <button
                       type="button"
                       onClick={() => openProject(activeProject)}
-                      className="p-1.5 rounded-lg text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)] transition-colors cursor-pointer"
+                      className="p-1.5 rounded-[6px] text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)] transition-colors cursor-pointer"
                       title="Edit project"
                       aria-label="Edit project"
                     >
@@ -1158,7 +1145,7 @@ export function TasksView({
                     <button
                       type="button"
                       onClick={() => deleteProject(activeProject)}
-                      className="p-1.5 rounded-lg text-[var(--mut)] hover:text-[var(--danger)] hover:bg-[var(--panel2)] transition-colors cursor-pointer"
+                      className="p-1.5 rounded-[6px] text-[var(--mut)] hover:text-[var(--danger)] hover:bg-[var(--panel2)] transition-colors cursor-pointer"
                       title="Delete project"
                       aria-label="Delete project"
                     >
@@ -1171,7 +1158,7 @@ export function TasksView({
                     <button
                       type="button"
                       onClick={() => openTagMgr(activeTag)}
-                      className="p-1.5 rounded-lg text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)] transition-colors cursor-pointer"
+                      className="p-1.5 rounded-[6px] text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)] transition-colors cursor-pointer"
                       title="Edit tag"
                       aria-label="Edit tag"
                     >
@@ -1180,7 +1167,7 @@ export function TasksView({
                     <button
                       type="button"
                       onClick={() => deleteTag(activeTag)}
-                      className="p-1.5 rounded-lg text-[var(--mut)] hover:text-[var(--danger)] hover:bg-[var(--panel2)] transition-colors cursor-pointer"
+                      className="p-1.5 rounded-[6px] text-[var(--mut)] hover:text-[var(--danger)] hover:bg-[var(--panel2)] transition-colors cursor-pointer"
                       title="Delete tag"
                       aria-label="Delete tag"
                     >
@@ -1189,20 +1176,20 @@ export function TasksView({
                   </div>
                 )}
               </div>
-              <p className="text-[12px] font-semibold" style={{ color: "var(--mut)" }}>
+              <p className="text-[12px] font-mono tabular-nums" style={{ color: "var(--mut)" }}>
                 {list.length} open · {completed.length} completed
               </p>
             </div>
           </div>
 
           {/* Sort selector for mobile */}
-          <div className="flex items-center gap-0.5 bg-[var(--panel2)] p-0.5 rounded-xl border border-[var(--line)] text-xs shrink-0 sm:hidden">
+          <div className="flex items-center gap-0.5 bg-[var(--panel2)] p-0.5 rounded-[8px] border border-[var(--line)] text-xs shrink-0 sm:hidden">
             {(["manual", "due", "priority"] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setSortMode(m)}
-                className="px-2 py-0.5 rounded-[9px] font-bold whitespace-nowrap transition-all cursor-pointer text-[11px]"
+                className="px-2 py-0.5 rounded-[6px] font-semibold whitespace-nowrap transition-colors cursor-pointer text-[11px]"
                 style={
                   sortMode === m
                     ? { background: "var(--accent)", color: "var(--on-accent)" }
@@ -1216,14 +1203,14 @@ export function TasksView({
         </div>
           <div className="flex items-center gap-2 w-full sm:w-auto">
             {/* Sort selector for desktop */}
-            <div className="hidden sm:flex items-center gap-0.5 bg-[var(--panel2)] p-0.5 rounded-xl border border-[var(--line)] text-xs shrink-0">
-              <ArrowUpDown size={12} className="text-[var(--color-mut)] mx-1" />
+            <div className="hidden sm:flex items-center gap-0.5 bg-[var(--panel2)] p-0.5 rounded-[8px] border border-[var(--line)] text-xs shrink-0">
+              <ArrowUpDown size={12} className="text-[var(--mut)] mx-1" />
               {(["manual", "due", "priority"] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => setSortMode(m)}
-                  className="px-2.5 py-1 rounded-[9px] font-bold whitespace-nowrap transition-all cursor-pointer text-xs"
+                  className="px-2.5 py-1 rounded-[6px] font-semibold whitespace-nowrap transition-colors cursor-pointer text-xs"
                   style={
                     sortMode === m
                       ? { background: "var(--accent)", color: "var(--on-accent)" }
@@ -1248,7 +1235,7 @@ export function TasksView({
               }
               className="shrink-0"
             >
-              <Plus size={13} /> <span>Task</span>
+              <Plus size={13} /> <span>New task</span>
             </Btn>
           </div>
         </div>
@@ -1257,19 +1244,19 @@ export function TasksView({
         {!isLifeLog && (
           <form
             onSubmit={handleQuickAddSubmit}
-            className="mt-3 rounded-2xl border p-2.5 bg-[var(--panel)] flex flex-col gap-2"
+            className="mt-2 rounded-[8px] border px-3 py-2.5 bg-[var(--panel)] flex flex-col gap-2"
             style={{ borderColor: "var(--line)" }}
           >
             <div className="flex items-center gap-2">
-              <Zap size={14} className="text-[var(--accent)] shrink-0 ml-1" />
+              <Zap size={14} className="text-[var(--accent)] shrink-0" strokeWidth={1.75} />
               <input
                 ref={quickInputRef}
                 type="text"
                 value={quickInput}
                 onChange={(e) => setQuickInput(e.target.value)}
-                placeholder="Quick add: Draft spec tomorrow at 2pm for 45m +Work #docs !high (Press 'N')"
+                placeholder="Quick add: Draft spec tomorrow at 2pm for 45m +Work #docs !high (N)"
                 aria-label="Quick add task with natural language"
-                className="flex-1 min-w-0 bg-transparent border-none outline-none text-[13px] font-semibold text-[var(--text)] placeholder:text-[var(--mut)]/60"
+                className="flex-1 min-w-0 bg-transparent border-none outline-none text-[13px] font-medium text-[var(--text)] placeholder:text-[var(--mut)]/65"
               />
               {quickInput.trim() && (
                 <Btn type="submit" size="sm" variant="primary" className="shrink-0">
@@ -1284,35 +1271,35 @@ export function TasksView({
                 parsedQuick.project ||
                 parsedQuick.priority ||
                 (parsedQuick.tags && parsedQuick.tags.length > 0)) && (
-                <div className="flex flex-wrap items-center gap-1.5 pl-6 text-[10.5px]">
-                  <span className="font-bold text-[var(--mut)]">Parsed:</span>
+                <div className="flex flex-wrap items-center gap-1.5 pl-6 text-[10.5px] font-mono tabular-nums">
+                  <span className="font-sans font-semibold text-[var(--mut)]">Parsed:</span>
                   {parsedQuick.due && (
-                    <span className="chip !py-0.5 text-[10px] font-bold text-[var(--accent)]">
+                    <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--accent)] inline-flex items-center gap-1">
                       <Calendar size={10} /> {parsedQuick.due === today ? "Today" : fmtDayShort(parsedQuick.due)}
                     </span>
                   )}
                   {parsedQuick.dueTime && (
-                    <span className="chip !py-0.5 text-[10px] font-mono font-bold text-sky-500">
+                    <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--info)] inline-flex items-center gap-1">
                       <Clock size={10} /> {parsedQuick.dueTime}
                     </span>
                   )}
                   {parsedQuick.durationMin && (
-                    <span className="chip !py-0.5 text-[10px] font-mono font-bold">
+                    <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--text)]">
                       {fmtDur(parsedQuick.durationMin)}
                     </span>
                   )}
                   {parsedQuick.project && (
-                    <span className="chip !py-0.5 text-[10px] font-bold text-emerald-500">
+                    <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--ok)]">
                       +{parsedQuick.project}
                     </span>
                   )}
                   {parsedQuick.priority && (
-                    <span className="chip !py-0.5 text-[10px] font-bold text-amber-500">
+                    <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--warn)]">
                       !{parsedQuick.priority}
                     </span>
                   )}
                   {parsedQuick.tags?.map((tg) => (
-                    <span key={tg} className="chip !py-0.5 text-[10px] font-semibold">
+                    <span key={tg} className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-0.5 text-[10.5px] text-[var(--mut)]">
                       #{tg}
                     </span>
                   ))}
@@ -1797,20 +1784,20 @@ export function TasksView({
 
           {/* Projected Today's Habits Section */}
           {sel === "today" && state.settings.showHabitsInTasks !== false && state.habits.filter((h) => !h.archived).length > 0 && (
-            <div className="mb-4 space-y-2">
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--mut)]">
-                  <Flame size={13} className="text-[var(--accent)]" />
+            <div className="mb-3 space-y-2">
+              <div className="flex items-center justify-between px-0.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mut)]">
+                  <Flame size={13} className="text-[var(--ok)]" />
                   <span>
-                    Today's Habits & Daily Targets ({state.habits.filter((h) => !h.archived && h.completions.includes(today)).length}/{state.habits.filter((h) => !h.archived).length})
+                    Today's habits ({state.habits.filter((h) => !h.archived && h.completions.includes(today)).length}/{state.habits.filter((h) => !h.archived).length})
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setView("habits")}
-                  className="text-[11px] font-bold text-[var(--accent)] hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                 >
-                  View All
+                  Open Habits
                 </button>
               </div>
 
@@ -1834,7 +1821,7 @@ export function TasksView({
                           if (state.settings.soundFeedback !== false) {
                             playHabitChime();
                           }
-                          toast(`“${h.name}” completed today! 🔥 ${streak + 1}d streak`, "ok");
+                          toast(`“${h.name}” completed today (${streak + 1}d streak)`, "ok");
                         } else {
                           if (state.settings.soundFeedback !== false) {
                             playTimerToggleSound(true);
@@ -1843,26 +1830,26 @@ export function TasksView({
                         }
                       }}
                       className={cn(
-                        "flex items-center justify-between p-3 rounded-2xl border transition-all cursor-pointer select-none",
+                        "flex items-center justify-between px-3 py-2.5 rounded-[8px] border transition-colors cursor-pointer select-none",
                         isDone
-                          ? "border-emerald-500/30 bg-emerald-500/10 text-[var(--text)]"
-                          : "border-[var(--line)] bg-[var(--panel)] hover:border-[var(--accent)]/50 text-[var(--text)]"
+                          ? "border-[#10B981]/35 bg-[#10B981]/10 text-[var(--text)]"
+                          : "border-[var(--line)] bg-[var(--panel)] hover:bg-[var(--panel2)] text-[var(--text)]"
                       )}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <button
                           type="button"
                           className={cn(
-                            "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all",
+                            "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] border transition-colors",
                             isDone
-                              ? "border-emerald-500 bg-emerald-500 text-white"
-                              : "border-[var(--line)] bg-[var(--panel2)] hover:border-[var(--accent)]"
+                              ? "border-[#10B981] bg-[#10B981] text-white"
+                              : "border-[var(--line)] bg-[var(--panel2)]"
                           )}
                         >
-                          {isDone && <Check size={12} strokeWidth={3} />}
+                          {isDone && <Check size={11} strokeWidth={3} />}
                         </button>
                         <div className="truncate">
-                          <div className={cn("text-xs font-bold truncate", isDone && "line-through opacity-70")}>
+                          <div className={cn("text-[12.5px] font-medium truncate", isDone && "line-through opacity-65")}>
                             <span className="mr-1.5">{h.emoji}</span>
                             <span>{h.name}</span>
                           </div>
@@ -1871,13 +1858,14 @@ export function TasksView({
 
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span
-                          className="chip !py-0.5 text-[10.5px] font-mono font-bold"
+                          className="rounded-[6px] border px-1.5 py-0.5 text-[10.5px] font-mono tabular-nums font-semibold inline-flex items-center gap-1"
                           style={{
-                            color: isDone ? "var(--ok)" : "var(--accent)",
-                            borderColor: isDone ? "rgba(16, 185, 129, 0.3)" : "var(--line)",
+                            color: isDone ? "var(--ok)" : "var(--mut)",
+                            borderColor: isDone ? "rgba(16, 185, 129, 0.35)" : "var(--line)",
+                            background: "var(--panel2)",
                           }}
                         >
-                          <Flame size={10} className={isDone ? "text-emerald-500" : "text-[var(--accent)]"} />
+                          <Flame size={10} className={isDone ? "text-[#10B981]" : "text-[var(--accent)]"} />
                           {streak}d
                         </span>
                       </div>
@@ -2298,18 +2286,18 @@ function TaskCard({
         onDragEndTask?.();
       }}
       className={cn(
-        "card card-hover overflow-hidden group/card transition-all duration-150 relative w-full min-w-0",
+        "rounded-[8px] border border-[var(--line)] bg-[var(--panel)] hover:bg-[var(--panel2)] overflow-hidden group/card transition-colors duration-150 relative w-full min-w-0",
         isSelected && "ring-2 ring-[var(--accent)] border-[var(--accent)]",
-        isDragging && "opacity-40 scale-[0.98] ring-2 ring-[var(--accent)] shadow-md"
+        isDragging && "opacity-40 ring-2 ring-[var(--accent)]"
       )}
-      style={done ? { opacity: 0.92 } : undefined}
+      style={done ? { opacity: 0.88 } : undefined}
     >
       {/* completion strip */}
       {done && (
         <div
-          className="flex items-center gap-2 px-3 py-1.5 text-[11px] font-bold"
+          className="flex items-center gap-2 px-3 py-1.5 text-[11px] font-mono tabular-nums font-medium border-b border-[var(--line)]"
           style={{
-            background: "color-mix(in srgb, var(--ok) 14%, transparent)",
+            background: "color-mix(in srgb, var(--ok) 12%, var(--panel))",
             color: "var(--ok)",
           }}
         >
@@ -2317,21 +2305,21 @@ function TaskCard({
           {fmtClock(completedAt!)}
           <button
             onClick={onToggle}
-            className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition-all hover:opacity-75"
+            className="ml-auto inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 font-sans font-semibold transition-opacity hover:opacity-75"
             style={{ cursor: "pointer", color: "var(--mut)" }}
           >
             <RotateCcw size={11} /> Reopen
           </button>
         </div>
       )}
-      <div className="flex flex-col p-2.5 sm:p-3 gap-1.5 w-full max-w-full min-w-0">
+      <div className="flex flex-col px-3 py-2.5 gap-1.5 w-full max-w-full min-w-0">
         {/* Row 1: Left Checkbox + Middle Title (full width) + Right Actions */}
         <div className="flex items-start gap-2.5 w-full min-w-0">
           {/* Reordering in manual mode */}
           {!done && sortMode === "manual" && (
             <div className="flex items-center gap-0.5 shrink-0 pt-0.5">
               <div
-                className="cursor-grab active:cursor-grabbing p-1 rounded text-[var(--color-mut)] hover:text-accent hover:bg-[var(--panel2)] transition-opacity opacity-0 group-hover/card:opacity-100 shrink-0 hidden md:block"
+                className="cursor-grab active:cursor-grabbing p-1 rounded-[6px] text-[var(--mut)] hover:text-[var(--accent)] hover:bg-[var(--panel2)] transition-opacity opacity-0 group-hover/card:opacity-100 shrink-0 hidden md:block"
                 title="Drag to reorder task"
               >
                 <GripVertical size={13} />
@@ -2346,7 +2334,7 @@ function TaskCard({
                       triggerHaptic("light");
                       onMove("up");
                     }}
-                    className="p-0.5 rounded text-[var(--color-mut)] active:text-[var(--accent)] active:bg-[var(--panel2)] disabled:opacity-15 cursor-pointer"
+                    className="p-0.5 rounded text-[var(--mut)] active:text-[var(--accent)] disabled:opacity-15 cursor-pointer"
                     title="Move up"
                     aria-label="Move task up"
                   >
@@ -2360,7 +2348,7 @@ function TaskCard({
                       triggerHaptic("light");
                       onMove("down");
                     }}
-                    className="p-0.5 rounded text-[var(--color-mut)] active:text-[var(--accent)] active:bg-[var(--panel2)] disabled:opacity-15 cursor-pointer"
+                    className="p-0.5 rounded text-[var(--mut)] active:text-[var(--accent)] disabled:opacity-15 cursor-pointer"
                     title="Move down"
                     aria-label="Move task down"
                   >
@@ -2371,13 +2359,13 @@ function TaskCard({
             </div>
           )}
 
-          {/* Circular Priority Checkbox or Sleep Status Icon */}
+          {/* Priority 6px Square-Rounded Checkbox or Sleep Icon */}
           {isSleep ? (
             <div
-              className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-400 pt-0.5"
+              className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] bg-indigo-500/15 text-indigo-400 mt-0.5"
               title="Logged Sleep Entry"
             >
-              <Moon size={12} className="shrink-0" />
+              <Moon size={11} className="shrink-0" />
             </div>
           ) : (
             <div className="flex items-center justify-center shrink-0 pt-0.5">
@@ -2389,9 +2377,7 @@ function TaskCard({
                   triggerHaptic("medium");
                   onToggle();
                 }}
-                className={cn(
-                  "group/check relative flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border-[2px] transition-colors hover:scale-105"
-                )}
+                className="group/check relative flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] border-[1.75px] transition-colors"
                 style={{
                   borderColor: done ? "var(--ok)" : PRIORITY_META[t.priority]?.color ?? "var(--accent)",
                   background: done ? "var(--ok)" : "transparent",
@@ -2402,18 +2388,11 @@ function TaskCard({
                 aria-label="Toggle done"
               >
                 {done ? (
-                  <motion.span
-                    initial={{ scale: 0.6 }}
-                    animate={{ scale: [0.6, 1.15, 1] }}
-                    transition={{ duration: 0.2 }}
-                    className="flex items-center justify-center"
-                  >
-                    <Check size={11} strokeWidth={3} style={{ color: "var(--on-accent)" }} />
-                  </motion.span>
+                  <Check size={11} strokeWidth={3} style={{ color: "var(--on-accent)" }} />
                 ) : (
                   <Check
                     size={10}
-                    strokeWidth={2.8}
+                    strokeWidth={2.75}
                     className="opacity-0 group-hover/check:opacity-80 transition-opacity"
                     style={{ color: PRIORITY_META[t.priority]?.color ?? "var(--accent)" }}
                   />
@@ -2422,14 +2401,14 @@ function TaskCard({
             </div>
           )}
 
-          {/* Full-width Title Area: multiline, clear typography */}
+          {/* Full-width Title Area */}
           <div className="min-w-0 flex-1 cursor-pointer" onClick={onEdit}>
             <div className="flex items-start gap-1.5">
-              {t.emoji && <span className="text-[14px] shrink-0">{t.emoji}</span>}
+              {t.emoji && <span className="text-[13.5px] shrink-0">{t.emoji}</span>}
               <p
                 className={cn(
-                  "text-[13.5px] sm:text-[14px] font-semibold leading-snug break-words text-[var(--text)]",
-                  done && "line-through opacity-60"
+                  "text-[13.5px] sm:text-[14px] font-medium leading-snug break-words text-[var(--text)]",
+                  done && "line-through opacity-55"
                 )}
               >
                 {t.title}
@@ -2445,11 +2424,11 @@ function TaskCard({
                 e.stopPropagation();
                 onEdit();
               }}
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--mut)] hover:bg-[var(--panel2)] hover:text-[var(--text)] active:scale-90 cursor-pointer transition-colors"
+              className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--mut)] hover:bg-[var(--panel2)] hover:text-[var(--text)] cursor-pointer transition-colors"
               aria-label="Edit task"
               title="Edit task"
             >
-              <Pencil size={13} />
+              <Pencil size={13} strokeWidth={1.75} />
             </button>
             {!done && !isSleep && !isLifeLogItem && (
               <button
@@ -2458,8 +2437,8 @@ function TaskCard({
                   e.stopPropagation();
                   onFocus();
                 }}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--accent)] bg-[var(--accent-soft)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)] transition-all active:scale-90 cursor-pointer"
-                title="Start focus session (Pomodoro)"
+                className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--accent)] bg-[var(--accent-soft)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)] transition-colors cursor-pointer"
+                title="Start focus session"
                 aria-label="Start focus"
               >
                 <Play size={12} fill="currentColor" />
@@ -2545,17 +2524,18 @@ function TaskCard({
               {/* Priority chip */}
               {t.priority === "urgent" ? (
                 <span
-                  className="chip !py-0.5 text-[10px]"
-                  style={{ color: "var(--danger)", borderColor: "var(--danger)" }}
+                  className="chip !py-0.5 text-[10px] font-semibold"
+                  style={{ color: "#FF4D3D", borderColor: "rgba(255, 77, 61, 0.4)" }}
                 >
-                  <Zap size={9} /> urgent
+                  <Zap size={9} /> Urgent
                 </span>
               ) : (
                 <span
-                  className="chip !py-0.5 text-[10px]"
+                  className="chip !py-0.5 text-[10px] inline-flex items-center gap-1"
                   style={{ color: PRIORITY_META[t.priority].color }}
                 >
-                  {PRIORITY_META[t.priority].icon} {PRIORITY_META[t.priority].label}
+                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: PRIORITY_META[t.priority].color }} />
+                  {PRIORITY_META[t.priority].label}
                 </span>
               )}
             </>
@@ -2662,23 +2642,23 @@ function TaskCard({
       {/* subtask chain */}
       {chainOpen && (
         <div
-          className="border-t px-3 py-2.5"
+          className="border-t pl-6 pr-3 py-2.5"
           style={{
             borderColor: "var(--line)",
-            background: "color-mix(in srgb, var(--bg) 55%, var(--panel))",
+            background: "var(--bg)",
           }}
         >
-          <div className="chain flex flex-col gap-1">
+          <div className="chain flex flex-col gap-1 border-l border-[var(--line)] pl-3">
             {t.subtasks.map((s) => (
               <div
                 key={s.id}
-                className="chain-item group flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--panel2)]"
+                className="chain-item group flex items-center gap-2 rounded-[6px] px-2 py-1 transition-colors hover:bg-[var(--panel2)]"
               >
                 <motion.button
                   type="button"
                   whileTap={{ scale: 0.9 }}
                   onClick={() => toggleSub(s.id)}
-                  className="group/subcheck flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors hover:scale-110"
+                  className="group/subcheck flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-[5px] border-[1.5px] transition-colors"
                   style={{
                     borderColor: s.done ? "var(--ok)" : "var(--line)",
                     background: s.done ? "var(--ok)" : "transparent",
@@ -2687,14 +2667,7 @@ function TaskCard({
                   aria-label="Toggle subtask"
                 >
                   {s.done ? (
-                    <motion.span
-                      initial={{ scale: 0.6 }}
-                      animate={{ scale: [0.6, 1.15, 1] }}
-                      transition={{ duration: 0.2 }}
-                      className="flex items-center justify-center"
-                    >
-                      <Check size={9} strokeWidth={3} style={{ color: "var(--on-accent)" }} />
-                    </motion.span>
+                    <Check size={9} strokeWidth={3} style={{ color: "var(--on-accent)" }} />
                   ) : (
                     <Check size={8} strokeWidth={2.5} className="opacity-0 group-hover/subcheck:opacity-60 text-[var(--mut)]" />
                   )}

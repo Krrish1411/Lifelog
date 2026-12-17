@@ -242,29 +242,31 @@ export function HabitsView() {
   const ringOffset = ringC * (1 - ringPct / 100);
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Header with Today Completion Ring & Weekly Adherence */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      {/* Hero Progress Header */}
+      <div className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-[24px] font-bold tracking-tight">Habits</h1>
-          <p className="text-[13px] font-semibold" style={{ color: "var(--mut)" }}>
+          <h1 className="font-sans text-[22px] sm:text-[24px] font-semibold tracking-[-0.02em] text-[var(--text)]">
+            Habits
+          </h1>
+          <p className="text-[13px] mt-0.5" style={{ color: "var(--mut)" }}>
             Schedule days & times · rest days never break your streak
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-3">
           {todaySummary.scheduledCount > 0 && (
             <div
-              className="flex items-center gap-3 rounded-2xl border px-3.5 py-2"
-              style={{ borderColor: "var(--line)", background: "var(--panel)" }}
+              className="flex items-center gap-3 rounded-[8px] border px-3.5 py-2"
+              style={{ borderColor: "var(--line)", background: "var(--panel2)" }}
             >
-              <svg width="44" height="44" viewBox="0 0 44 44" className="shrink-0 -rotate-90">
+              <svg width="42" height="42" viewBox="0 0 44 44" className="shrink-0 -rotate-90">
                 <circle
                   cx="22"
                   cy="22"
                   r={ringR}
                   fill="none"
-                  stroke="var(--panel2)"
+                  stroke="var(--line)"
                   strokeWidth="4.5"
                 />
                 <circle
@@ -272,7 +274,7 @@ export function HabitsView() {
                   cy="22"
                   r={ringR}
                   fill="none"
-                  stroke="var(--accent)"
+                  stroke="#10B981"
                   strokeWidth="4.5"
                   strokeLinecap="round"
                   strokeDasharray={ringC}
@@ -281,11 +283,11 @@ export function HabitsView() {
                 />
               </svg>
               <div className="leading-tight">
-                <div className="text-[13px] font-bold tabular-nums">
-                  {todaySummary.doneToday}/{todaySummary.scheduledCount} done today
+                <div className="font-mono text-[13px] font-semibold tabular-nums text-[var(--text)]">
+                  {todaySummary.doneToday}/{todaySummary.scheduledCount} · {ringPct}%
                 </div>
-                <div className="text-[11px] font-semibold tabular-nums" style={{ color: "var(--mut)" }}>
-                  {todaySummary.adherence}% 7-day adherence
+                <div className="font-mono text-[11px] tabular-nums" style={{ color: "var(--mut)" }}>
+                  {todaySummary.adherence}% 7d adherence
                 </div>
               </div>
             </div>
@@ -298,12 +300,12 @@ export function HabitsView() {
               onClick={() => setShowArchived((v) => !v)}
             >
               <Archive size={13} />
-              <span>{showArchived ? "Hide Archived" : `Archived (${archivedCount})`}</span>
+              <span>{showArchived ? "Hide archived" : `Archived (${archivedCount})`}</span>
             </Btn>
           )}
 
           <Btn variant="primary" onClick={() => openDialog(null)}>
-            <Plus size={13} /> Habit
+            <Plus size={13} /> New habit
           </Btn>
         </div>
       </div>
@@ -322,7 +324,7 @@ export function HabitsView() {
         </div>
       )}
 
-      <div className="stagger flex flex-col gap-4">
+      <div className="stagger grid grid-cols-1 lg:grid-cols-2 gap-4">
         {visibleHabits.map((h) => {
           const st = streakStats(h.completions, h);
           const doneToday = h.completions.includes(today);
@@ -333,6 +335,9 @@ export function HabitsView() {
           const proj = h.linkedProjectId
             ? state.projects.find((p) => p.id === h.linkedProjectId)
             : null;
+          const multiR = 14;
+          const multiC = 2 * Math.PI * multiR;
+          const multiPct = target > 1 ? Math.min(1, todayCount / target) : doneToday ? 1 : 0;
 
           const freqLabel =
             h.frequency === "weekdays"
@@ -344,121 +349,101 @@ export function HabitsView() {
           return (
             <div
               key={h.id}
-              className={cn("card card-hover overflow-hidden", h.archived && "opacity-70")}
+              className={cn(
+                "rounded-[12px] border border-[var(--line)] bg-[var(--panel)] overflow-hidden flex flex-col justify-between",
+                h.archived && "opacity-70"
+              )}
             >
               <div
-                className="flex flex-wrap items-center gap-3 px-4 py-3"
+                className="flex flex-wrap items-start gap-3 px-4 py-3.5"
                 style={{ borderBottom: "1px solid var(--line)" }}
               >
                 <span
-                  className="flex h-10 w-10 items-center justify-center rounded-xl text-[19px]"
-                  style={{ background: `color-mix(in srgb, ${h.color} 20%, transparent)` }}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] text-[17px]"
                 >
                   {h.emoji}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-display text-[15.5px] font-bold tracking-tight">
+                    <span className="font-sans text-[15px] font-semibold tracking-[-0.02em] text-[var(--text)] truncate">
                       {h.name}
                     </span>
-                    <span className="h-[9px] w-[9px] rounded-full" style={{ background: h.color }} />
+                    <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--mut)]">
+                      {freqLabel}
+                    </span>
                     {h.archived && (
-                      <span className="chip !py-0 text-[10px] font-bold text-[var(--mut)]">
+                      <span className="rounded-[6px] border border-[var(--line)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--mut)]">
                         Archived
                       </span>
                     )}
                     {proj && (
-                      <span className="chip !py-0 text-[10px] font-semibold">
+                      <span className="chip !py-0 text-[10px] font-medium">
                         <span
                           className="h-1.5 w-1.5 rounded-full"
                           style={{ background: proj.color }}
                         />
-                        #{proj.name}
+                        {proj.name}
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] font-semibold flex flex-wrap items-center gap-1.5 mt-0.5" style={{ color: "var(--mut)" }}>
-                    <span>{freqLabel}</span>
+                  <div className="text-[11px] font-mono tabular-nums flex flex-wrap items-center gap-2 mt-1" style={{ color: "var(--mut)" }}>
                     {h.time && (
-                      <>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1 tabular-nums text-[var(--text)]">
-                          <Clock size={10} /> {h.time}
-                          {h.durationMin ? ` (${fmtDur(h.durationMin)})` : ""}
-                        </span>
-                      </>
+                      <span className="inline-flex items-center gap-1 text-[var(--text)]">
+                        <Clock size={10} /> {h.time}
+                        {h.durationMin ? ` (${fmtDur(h.durationMin)})` : ""}
+                      </span>
                     )}
+                    <span>{h.completions.length} total</span>
                     <span>·</span>
-                    <span className="tabular-nums">{h.completions.length} day(s)</span>
+                    <span>best {st.longest}d</span>
                     <span>·</span>
-                    {st.current > 0 ? (
-                      <b className="tabular-nums" style={{ color: "var(--accent)" }}>
-                        {st.current}-day streak
-                      </b>
-                    ) : (
-                      <span>no active streak</span>
-                    )}
+                    <span>skip {st.longestGap}d</span>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 w-full sm:w-auto sm:ml-auto">
-                  <div className="flex items-center gap-1.5 w-full sm:w-auto">
-                    {[
-                      { k: "Longest streak", v: `${st.longest}d`, strong: true },
-                      { k: "Longest skip", v: `${st.longestGap}d` },
-                    ].map((x) => (
-                      <div
-                        key={x.k}
-                        className="rounded-xl border px-2.5 py-1 text-center min-w-0"
-                        style={{ borderColor: "var(--line)", background: "var(--bg)" }}
-                      >
-                        <div
-                          className="font-mono text-[13px] font-bold tabular-nums truncate"
-                          style={{ color: x.strong ? "var(--accent)" : "var(--text)" }}
-                        >
-                          {x.v}
-                        </div>
-                        <div
-                          className="text-[8.5px] font-bold uppercase tracking-wider truncate"
-                          style={{ color: "var(--mut)" }}
-                        >
-                          {x.k}
-                        </div>
-                      </div>
-                    ))}
+
+                {/* Bold Mono Streak + Actions */}
+                <div className="flex items-center gap-2 shrink-0 ml-auto">
+                  <div
+                    className="rounded-[8px] border px-2.5 py-1 text-right"
+                    style={{
+                      borderColor: st.current > 0 ? "rgba(16, 185, 129, 0.35)" : "var(--line)",
+                      background: st.current > 0 ? "rgba(16, 185, 129, 0.1)" : "var(--panel2)",
+                    }}
+                  >
+                    <div
+                      className="font-mono text-[15px] font-bold tabular-nums leading-none"
+                      style={{ color: st.current > 0 ? "#10B981" : "var(--mut)" }}
+                    >
+                      {st.current}d
+                    </div>
+                    <div className="text-[9px] font-semibold uppercase tracking-[0.06em] text-[var(--mut)] mt-0.5">
+                      Streak
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 w-full sm:w-auto justify-between sm:justify-start mt-1 sm:mt-0">
+                  <div className="flex items-center gap-0.5">
                     <Btn
                       size="sm"
-                      variant={editing ? "primary" : "outline"}
+                      variant={editing ? "primary" : "ghost"}
                       onClick={() => setBackfillId(editing ? null : h.id)}
+                      title={editing ? "Done editing past days" : "Edit past days"}
                     >
-                      {editing ? (
-                        <>
-                          <X size={11} /> Done editing
-                        </>
-                      ) : (
-                        <>
-                          <Lock size={11} /> Edit past days
-                        </>
-                      )}
+                      {editing ? <X size={12} /> : <Lock size={12} />}
                     </Btn>
-                    <div className="flex gap-1">
-                      <Btn size="sm" variant="ghost" onClick={() => openDialog(h)} title="Edit habit">
-                        <Pencil size={12} />
-                      </Btn>
-                      <Btn size="sm" variant="ghost" onClick={() => remove(h)} title="Delete habit">
-                        <Trash2 size={12} />
-                      </Btn>
-                    </div>
+                    <Btn size="sm" variant="ghost" onClick={() => openDialog(h)} title="Edit habit">
+                      <Pencil size={12} />
+                    </Btn>
+                    <Btn size="sm" variant="ghost" onClick={() => remove(h)} title="Delete habit">
+                      <Trash2 size={12} />
+                    </Btn>
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-3 min-w-0 overflow-hidden">
-                {/* Today Toggle / Multi-Count Control */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 px-4 py-3.5 min-w-0 overflow-hidden">
+                {/* Tactile Today Button / Multi-Count SVG Ring */}
                 <motion.button
                   type="button"
-                  whileTap={{ scale: 0.94 }}
+                  whileTap={{ scale: 0.96 }}
                   onClick={() => {
                     const res = toggleDay(h, today);
                     if (res && target > 1) {
@@ -481,73 +466,72 @@ export function HabitsView() {
                       );
                     }
                   }}
-                  className="flex flex-col gap-1.5 rounded-2xl border-2 px-4 py-2.5 transition-colors shrink-0 min-w-[165px]"
+                  className="flex items-center gap-2.5 rounded-[8px] border px-3.5 py-2.5 transition-colors shrink-0 min-w-[155px]"
                   style={{
-                    borderColor: doneToday ? h.color : "var(--line)",
-                    background: doneToday
-                      ? `color-mix(in srgb, ${h.color} 18%, transparent)`
-                      : "var(--bg)",
+                    borderColor: doneToday ? "#10B981" : "var(--line)",
+                    background: doneToday ? "rgba(16, 185, 129, 0.12)" : "var(--panel2)",
                     cursor: "pointer",
                   }}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <motion.span
-                      key={`${h.id}-${doneToday}-${todayCount}`}
-                      initial={{ scale: 0.85 }}
-                      animate={{ scale: doneToday ? [0.7, 1.15, 1] : 1 }}
-                      transition={{ duration: 0.2 }}
-                      className="flex h-7 w-7 items-center justify-center rounded-full shrink-0"
-                      style={{ background: doneToday ? h.color : "var(--panel2)" }}
-                    >
-                      {target > 1 && !doneToday ? (
-                        <span className="text-[11px] font-bold tabular-nums" style={{ color: "var(--text)" }}>
-                          +1
-                        </span>
-                      ) : (
-                        <Check
-                          size={15}
-                          style={{
-                            color: doneToday ? "var(--on-accent)" : "var(--mut)",
-                            opacity: doneToday ? 1 : 0.5,
-                          }}
+                  {target > 1 ? (
+                    <div className="relative flex h-8 w-8 items-center justify-center shrink-0">
+                      <svg width="32" height="32" viewBox="0 0 36 36" className="-rotate-90">
+                        <circle cx="18" cy="18" r={multiR} fill="none" stroke="var(--line)" strokeWidth="3.5" />
+                        <circle
+                          cx="18"
+                          cy="18"
+                          r={multiR}
+                          fill="none"
+                          stroke="#10B981"
+                          strokeWidth="3.5"
+                          strokeLinecap="round"
+                          strokeDasharray={multiC}
+                          strokeDashoffset={multiC * (1 - multiPct)}
                         />
-                      )}
-                    </motion.span>
-                    <span className="text-left">
-                      <span className="block text-[13px] font-bold tabular-nums">
-                        {target > 1
-                          ? doneToday
-                            ? `Done (${todayCount}/${target})`
-                            : `${todayCount}/${target} today`
-                          : doneToday
-                          ? "Done today"
-                          : scheduledToday
-                          ? "Mark today"
-                          : "Rest day (+bonus)"}
+                      </svg>
+                      <span className="absolute font-mono text-[10px] font-bold tabular-nums text-[var(--text)]">
+                        {doneToday ? <Check size={12} className="text-[#10B981]" /> : "+1"}
                       </span>
-                      <span className="block text-[10.5px] font-semibold" style={{ color: "var(--mut)" }}>
-                        {fmtDayShort(today)}
-                      </span>
-                    </span>
-                  </div>
-                  {target > 1 && (
-                    <div className="h-1.5 w-full rounded-full overflow-hidden bg-[var(--panel2)]">
-                      <div
-                        className="h-full rounded-full transition-all duration-200"
+                    </div>
+                  ) : (
+                    <span
+                      className="flex h-7 w-7 items-center justify-center rounded-[6px] border shrink-0 transition-colors"
+                      style={{
+                        background: doneToday ? "#10B981" : "var(--panel)",
+                        borderColor: doneToday ? "#10B981" : "var(--line)",
+                      }}
+                    >
+                      <Check
+                        size={14}
+                        strokeWidth={2.5}
                         style={{
-                          width: `${Math.min(100, (todayCount / target) * 100)}%`,
-                          background: h.color,
+                          color: doneToday ? "#ffffff" : "var(--mut)",
+                          opacity: doneToday ? 1 : 0.45,
                         }}
                       />
-                    </div>
+                    </span>
                   )}
+                  <span className="text-left">
+                    <span className="block font-mono text-[12.5px] font-semibold tabular-nums text-[var(--text)]">
+                      {target > 1
+                        ? `${todayCount}/${target} today`
+                        : doneToday
+                        ? "Done today"
+                        : scheduledToday
+                        ? "Complete"
+                        : "Rest (+bonus)"}
+                    </span>
+                    <span className="block font-mono text-[10px] tabular-nums" style={{ color: "var(--mut)" }}>
+                      {fmtDayShort(today)}
+                    </span>
+                  </span>
                 </motion.button>
 
-                {/* 12-week grid */}
-                <div className="w-full overflow-x-auto scrollbar-none py-1 min-w-0">
-                  <div className="inline-flex gap-1">
+                {/* 12-week Emerald #10B981 stepped heatmap */}
+                <div className="flex-1 overflow-x-auto scrollbar-none py-1 min-w-0">
+                  <div className="inline-flex gap-[3px]">
                     {weeks.map((week, wi) => (
-                      <div key={wi} className="flex flex-col gap-1">
+                      <div key={wi} className="flex flex-col gap-[3px]">
                         {week.map((iso) => {
                           const done = h.completions.includes(iso);
                           const scheduled = isHabitScheduledOnDay(h, iso);
@@ -555,6 +539,13 @@ export function HabitsView() {
                           const locked = future || (!editing && iso !== today);
                           const isToday = iso === today;
                           const canClick = !future && (editing || isToday);
+                          const countVal = h.dailyCounts?.[iso] ?? (done ? target : 0);
+                          const ratio = target > 1 ? Math.min(1, countVal / target) : done ? 1 : 0;
+                          const fillColor = done
+                            ? "#10B981"
+                            : ratio > 0
+                            ? "rgba(16, 185, 129, 0.45)"
+                            : "var(--panel2)";
                           return (
                             <button
                               key={iso}
@@ -569,26 +560,24 @@ export function HabitsView() {
                                 future
                                   ? " · future (locked)"
                                   : locked
-                                  ? " · locked — use Edit past days"
+                                  ? " · locked — unlock via padlock"
                                   : done
                                   ? " · done"
                                   : ""
                               }`}
-                              className="h-[14px] w-[14px] rounded-[3.5px] transition-all"
+                              className="h-[13px] w-[13px] rounded-[3px] transition-transform"
                               style={{
-                                background: done
-                                  ? h.color
-                                  : "color-mix(in srgb, var(--panel2) 80%, var(--bg) 20%)",
+                                background: fillColor,
                                 border: done
-                                  ? `1.5px solid color-mix(in srgb, ${h.color} 70%, var(--text) 30%)`
+                                  ? "1px solid rgba(16, 185, 129, 0.85)"
+                                  : isToday
+                                  ? "1.5px solid #10B981"
                                   : scheduled
-                                  ? "1.5px solid color-mix(in srgb, var(--text) 24%, var(--line) 76%)"
-                                  : "1px dashed color-mix(in srgb, var(--mut) 35%, transparent)",
-                                outline: isToday ? `2px solid ${done ? "var(--text)" : h.color}` : "none",
-                                outlineOffset: 1.5,
-                                opacity: future ? 0.25 : !scheduled && !done ? 0.4 : locked && !done ? 0.8 : 1,
+                                  ? "1px solid var(--line)"
+                                  : "1px dashed color-mix(in srgb, var(--line) 60%, transparent)",
+                                opacity: future ? 0.25 : !scheduled && !done ? 0.4 : 1,
                                 cursor: canClick ? "pointer" : future ? "not-allowed" : "default",
-                                transform: hoverDay === iso && canClick ? "scale(1.35)" : "scale(1)",
+                                transform: hoverDay === iso && canClick ? "scale(1.28)" : "scale(1)",
                               }}
                               aria-label={iso}
                             />
@@ -598,31 +587,33 @@ export function HabitsView() {
                     ))}
                   </div>
                 </div>
-
-                {hoverDay && hoverDay <= today && (
-                  <span className="chip text-[10.5px] shrink-0" style={{ color: "var(--mut)" }}>
-                    {fmtNoteName(hoverDay)}
-                    {h.completions.includes(hoverDay)
-                      ? " · done"
-                      : !isHabitScheduledOnDay(h, hoverDay)
-                      ? " · rest day"
-                      : ""}
-                  </span>
-                )}
               </div>
 
-              {editing && (
+              {(hoverDay && hoverDay <= today) || editing ? (
                 <div
-                  className="flex items-center gap-2 border-t px-4 py-2 text-[11.5px] font-semibold"
+                  className="flex items-center justify-between gap-2 border-t px-4 py-2 text-[11px] font-mono tabular-nums"
                   style={{
                     borderColor: "var(--line)",
-                    color: "var(--warn)",
-                    background: "color-mix(in srgb, var(--warn) 8%, transparent)",
+                    color: editing ? "var(--warn)" : "var(--mut)",
+                    background: editing ? "rgba(245, 158, 11, 0.08)" : "var(--bg)",
                   }}
                 >
-                  <Pencil size={12} /> Backfill mode: click any past day to check or uncheck it. Future days stay locked.
+                  {editing ? (
+                    <span className="flex items-center gap-1.5 font-sans font-medium">
+                      <Pencil size={11} /> Backfill mode active: click any past day to toggle.
+                    </span>
+                  ) : (
+                    <span>
+                      {fmtNoteName(hoverDay!)}
+                      {h.completions.includes(hoverDay!)
+                        ? " · completed"
+                        : !isHabitScheduledOnDay(h, hoverDay!)
+                        ? " · rest day"
+                        : " · missed"}
+                    </span>
+                  )}
                 </div>
-              )}
+              ) : null}
             </div>
           );
         })}

@@ -2,12 +2,7 @@ import { Suspense, startTransition, useCallback, useEffect, useMemo, useRef, use
 import { motion } from "framer-motion";
 import type { Priority, ViewId } from "../types";
 import { useApp } from "../store";
-import {
-  calculateFocusDayStreak,
-  sessionSeconds,
-  todayIso,
-  trackedByDay,
-} from "../utils/core";
+import { sessionSeconds, todayIso } from "../utils/core";
 import { playTimerChime, playTimerStopSound } from "../utils/audio";
 import { toggleThemeModePatch } from "../utils/themes";
 import { useApplyTheme } from "../utils/useApplyTheme";
@@ -22,7 +17,7 @@ import {
   sendDesktopNotification,
   showRunningTimerNotification,
 } from "../utils/native";
-import { Toggle, cn } from "./ui";
+import { cn } from "./ui";
 import { MobileDrawer } from "./MobileDrawer";
 import {
   ALL_NAV,
@@ -42,26 +37,40 @@ import {
   preloadCoreViews,
 } from "./shell/viewLoaders";
 import { Sidebar } from "./shell/Sidebar";
-import { ControlTopBar, MobileTopBar, StatusBarFooter } from "./shell/TopBar";
+import { MobileTopBar } from "./shell/TopBar";
 import { MiniTimerPill } from "./shell/MiniTimerPill";
 import { ShellOverlays } from "./shell/ShellOverlays";
-import { ZenHome } from "./shell/ZenHome";
 
 export { NAV_SECTIONS, ALL_NAV };
 
 export function Shell() {
   const { state, set, view, setView, openTaskDialog, toast } = useApp();
-  const layout = state.settings.layout;
   const [greeting, setGreeting] = useState(false);
-  const [zenConfig, setZenConfig] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("lifelog.sidebar.collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [taskFilter, setTaskFilter] = useState<
     "inbox" | "today" | "all" | { project: string } | { tag: string } | { priority: Priority }
   >("today");
   const [visitedCore, setVisitedCore] = useState<ViewId[]>(() =>
     CORE_KEEP_ALIVE_VIEWS.includes(view) ? [view] : ["dashboard"]
   );
+
+  const toggleSidebarCollapse = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("lifelog.sidebar.collapsed", next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  }, []);
 
   const navigateView = useCallback(
     (id: ViewId) => {
@@ -289,8 +298,6 @@ export function Shell() {
       ).length,
     [state.tasks, today]
   );
-  const tracked = useMemo(() => trackedByDay(state.sessions), [state.sessions]);
-  const focusStreak = useMemo(() => calculateFocusDayStreak(state.sessions, today), [state.sessions, today]);
 
   const selectedTaskFilterKey = useMemo(() => {
     if (typeof taskFilter === "string") return taskFilter;
@@ -314,7 +321,7 @@ export function Shell() {
   const renderCorePane = (id: ViewId) => {
     switch (id) {
       case "dashboard":
-        return layout === "zen" ? <ZenHome /> : <Dashboard />;
+        return <Dashboard />;
       case "tasks":
         return (
           <TasksView
@@ -383,19 +390,8 @@ export function Shell() {
     </Suspense>
   );
 
-  const mainLayoutClass =
-    layout === "planify"
-      ? "zoomable relative z-10 ml-0 w-full px-3.5 pt-[calc(68px+var(--safe-top,0px))] pb-28 md:ml-[84px] md:w-[calc(100%-84px)] md:px-6 md:py-6"
-      : layout === "control"
-      ? "zoomable relative z-10 min-h-0 w-full flex-1 px-3.5 pt-[calc(68px+var(--safe-top,0px))] pb-28 md:pt-[72px] md:px-6 md:pb-20"
-      : layout === "desk"
-      ? "zoomable relative z-10 ml-0 w-full px-3.5 pt-[calc(68px+var(--safe-top,0px))] pb-28 md:ml-[236px] md:w-[calc(100%-236px)] md:px-8 md:pt-6 md:pb-20"
-      : layout === "zen"
-      ? "zoomable relative z-10 min-h-0 w-full flex-1 px-3.5 pt-[calc(68px+var(--safe-top,0px))] pb-28 md:px-7 md:py-6"
-      : "zoomable relative z-10 ml-0 w-full px-3.5 pt-[calc(68px+var(--safe-top,0px))] pb-28 md:ml-[276px] md:w-[calc(100%-276px)] md:px-8 md:py-6";
-
   return (
-    <div className={cn("relative min-h-screen", layout === "control" && "flex flex-col")}>
+    <div className="relative min-h-screen">
       <MobileTopBar
         view={view}
         activeLabel={activeNavLabel}
@@ -422,78 +418,26 @@ export function Shell() {
         selectedTaskFilter={selectedTaskFilterKey}
       />
 
-      {layout === "control" ? (
-        <ControlTopBar
-          view={view}
-          themeMode={state.settings.themeMode}
-          onSelectView={navigateView}
-          onToggleTheme={toggleTheme}
-          onOpenPalette={() => setPaletteOpen(true)}
-          onOpenNewTask={() => openTaskDialog()}
-        />
-      ) : (
-        <Sidebar
-          layout={layout}
-          view={view}
-          themeMode={state.settings.themeMode}
-          dueToday={dueToday}
-          zenConfig={zenConfig}
-          onToggleZenConfig={() => setZenConfig((v) => !v)}
-          onSelectView={navigateView}
-          onToggleTheme={toggleTheme}
-          onOpenPalette={() => setPaletteOpen(true)}
-          onOpenNewTask={() => openTaskDialog()}
-        />
-      )}
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleSidebarCollapse}
+        view={view}
+        themeMode={state.settings.themeMode}
+        dueToday={dueToday}
+        onSelectView={navigateView}
+        onToggleTheme={toggleTheme}
+        onOpenPalette={() => setPaletteOpen(true)}
+        onOpenNewTask={() => openTaskDialog()}
+      />
 
-      {layout === "zen" ? (
-        <div className="relative z-10 ml-0 w-full min-h-screen md:ml-[68px] md:w-[calc(100%-68px)]">
-          {view === "dashboard" && zenConfig && (
-            <div
-              className="pop mx-4 mt-4 flex flex-wrap items-center gap-4 rounded-xl border px-4 py-2.5 md:mx-6"
-              style={{ background: "var(--panel2)", borderColor: "var(--line)" }}
-            >
-              <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--mut)" }}>
-                Zen panels
-              </span>
-              {(["plan", "timer", "checkin", "insights"] as const).map((k) => (
-                <Toggle
-                  key={k}
-                  checked={state.settings.zenPanels[k]}
-                  onChange={(v) =>
-                    set((s) => ({
-                      ...s,
-                      settings: { ...s.settings, zenPanels: { ...s.settings.zenPanels, [k]: v } },
-                    }))
-                  }
-                  label={k === "checkin" ? "check-in" : k}
-                />
-              ))}
-              <button
-                type="button"
-                onClick={() => setZenConfig(false)}
-                className="ml-auto text-[11.5px] font-bold cursor-pointer hover:opacity-80"
-                style={{ color: "var(--mut)" }}
-              >
-                Done
-              </button>
-            </div>
-          )}
-          <main className={mainLayoutClass}>{viewOutlet}</main>
-        </div>
-      ) : (
-        <main className={mainLayoutClass}>{viewOutlet}</main>
-      )}
-
-      {(layout === "control" || layout === "desk") && (
-        <StatusBarFooter
-          dueToday={dueToday}
-          todayMin={tracked.get(today) ?? 0}
-          focusStreak={focusStreak}
-          leftOffsetPx={layout === "desk" ? 236 : 0}
-          onGoFocus={() => navigateView("focus")}
-        />
-      )}
+      <main
+        className={cn(
+          "zoomable relative z-10 ml-0 w-full px-3.5 pt-[calc(68px+var(--safe-top,0px))] pb-24 transition-[margin,width] duration-150 md:py-5 md:px-6",
+          sidebarCollapsed ? "md:ml-[64px] md:w-[calc(100%-64px)]" : "md:ml-[224px] md:w-[calc(100%-224px)]"
+        )}
+      >
+        {viewOutlet}
+      </main>
 
       <ShellOverlays
         greeting={greeting}

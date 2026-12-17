@@ -96,8 +96,7 @@ export function UpdateModal({ open, onClose, data }: UpdateModalProps) {
           <Sparkles style={{ color: "var(--accent)" }} size={17} />
           <span>Update Available</span>
           <span
-            className="inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 font-mono text-[11.5px] font-bold tnum"
-            style={{ borderColor: "var(--line)", background: "var(--bg)" }}
+            className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--line)] bg-[var(--bg)] px-2 py-0.5 font-mono tabular-nums text-[11.5px] font-semibold"
           >
             <span className="text-[var(--mut)]">v{APP_VERSION}</span>
             <ArrowRight size={11} className="text-[var(--mut)]" />
@@ -120,17 +119,14 @@ export function UpdateModal({ open, onClose, data }: UpdateModalProps) {
       }
     >
       <div className="flex flex-col gap-3.5">
-        <div className="flex items-center justify-between text-[11px] font-mono tnum text-[var(--mut)]">
+        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[var(--mut)]">
           <span>Target: {platformLabel}</span>
           <span>Released {data.releaseDate}</span>
         </div>
 
         {/* Clean Bulleted Changelog */}
-        <div
-          className="rounded-xl border p-3.5"
-          style={{ borderColor: "var(--line)", background: "var(--bg)" }}
-        >
-          <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[var(--mut)]">
+        <div className="rounded-[8px] border border-[var(--line)] bg-[var(--bg)] p-3.5">
+          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--mut)]">
             What's New in v{data.version}
           </div>
           <ul className="flex flex-col gap-1.5 text-[12.5px] leading-relaxed text-[var(--text)]">
@@ -147,10 +143,7 @@ export function UpdateModal({ open, onClose, data }: UpdateModalProps) {
         </div>
 
         {/* Primary Platform CTA */}
-        <div
-          className="rounded-xl border p-3.5 flex flex-col gap-2.5"
-          style={{ borderColor: "var(--line)", background: "var(--panel2)" }}
-        >
+        <div className="rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] p-3.5 flex flex-col gap-2.5">
           <div className="text-[11.5px] font-medium text-[var(--mut)]">{helperNote}</div>
 
           {dist === "web" ? (
@@ -167,7 +160,7 @@ export function UpdateModal({ open, onClose, data }: UpdateModalProps) {
               href={targetDownloadUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-colors hover:brightness-110"
+              className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-[8px] text-xs font-semibold transition-colors hover:brightness-110"
               style={{ background: "var(--accent)", color: "var(--on-accent)" }}
             >
               <Download size={14} />
@@ -177,23 +170,20 @@ export function UpdateModal({ open, onClose, data }: UpdateModalProps) {
         </div>
 
         {/* Android SHA256SUMS + GitHub Release Link */}
-        <div
-          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-[11px]"
-          style={{ borderColor: "var(--line)", background: "var(--bg)" }}
-        >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[8px] border border-[var(--line)] bg-[var(--bg)] px-3 py-2.5 text-[11px]">
           <div className="flex items-center gap-2 text-[var(--mut)]">
-            <ShieldCheck size={14} className="text-emerald-500 shrink-0" />
+            <ShieldCheck size={14} className="text-[var(--ok)] shrink-0" />
             <span>
-              Verify <span className="font-mono font-bold text-[var(--text)]">SHA256SUMS.txt</span> on GitHub Releases before installing APK/desktop binaries.
+              Verify <span className="font-mono font-semibold text-[var(--text)]">SHA256SUMS.txt</span> on GitHub Releases before installing APK/desktop binaries.
             </span>
           </div>
           <a
             href={githubReleaseUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-bold text-[var(--accent)] hover:underline shrink-0"
+            className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline shrink-0"
           >
-            <span>Release & Checksums</span>
+            <span>Release &amp; Checksums</span>
             <ExternalLink size={11} />
           </a>
         </div>

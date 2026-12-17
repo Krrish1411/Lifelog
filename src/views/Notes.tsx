@@ -932,7 +932,7 @@ export function NotesView() {
             {n.pinned ? (
               <Pin size={11} className="text-[var(--accent)] shrink-0" fill="currentColor" />
             ) : n.daily ? (
-              <span className="text-[12px] shrink-0">📅</span>
+              <Calendar size={12} className={isSelected ? "text-[var(--accent)] shrink-0" : "text-[var(--mut)] shrink-0"} />
             ) : (
               <FileText size={12} className={isSelected ? "text-[var(--accent)] shrink-0" : "text-[var(--mut)] shrink-0"} />
             )}
@@ -943,7 +943,7 @@ export function NotesView() {
               <Paperclip size={10} className="text-[var(--mut)] shrink-0" />
             )}
           </div>
-          <span className="text-[10px] text-[var(--mut)] shrink-0 tnum ml-1">
+          <span className="font-mono text-[10px] text-[var(--mut)] shrink-0 tabular-nums ml-1">
             {fmtDayShort(isoOf(n.updatedAt))}
           </span>
         </button>
@@ -1065,15 +1065,15 @@ export function NotesView() {
             {/* All Notes Root Option */}
             <div
               className={cn(
-                "flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[12.5px] font-bold transition-colors cursor-pointer hover:bg-[var(--panel2)]",
+                "flex items-center gap-1.5 rounded-[8px] px-2 py-1.5 text-left text-[12.5px] font-semibold transition-colors cursor-pointer hover:bg-[var(--panel2)]",
                 folderSel === "all" ? "bg-[var(--panel2)] text-[var(--accent)]" : "text-[var(--text)]"
               )}
               onClick={() => setFolderSel("all")}
             >
-              <span className="text-[13px]">🗂️</span>
+              <FileText size={13} className="shrink-0 text-[var(--mut)]" />
               <span className="truncate flex-1">All notes</span>
               <span
-                className="tnum text-[10.5px] px-1.5 py-0.2 rounded-full ml-auto shrink-0"
+                className="font-mono tabular-nums text-[10.5px] px-1.5 py-0.5 rounded-[6px] ml-auto shrink-0"
                 style={{ background: "var(--panel)", color: "var(--mut)" }}
               >
                 {state.notes.length}
@@ -1108,7 +1108,7 @@ export function NotesView() {
                   {/* Folder Header Row */}
                   <div
                     className={cn(
-                      "flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[12.5px] font-bold transition-colors cursor-pointer hover:bg-[var(--panel2)]",
+                      "flex items-center gap-1.5 rounded-[8px] px-2 py-1.5 text-left text-[12.5px] font-semibold transition-colors cursor-pointer hover:bg-[var(--panel2)]",
                       selFolder?.id === f.id ? "text-[var(--accent)]" : "text-[var(--text)]"
                     )}
                     onClick={() => {
@@ -1124,10 +1124,16 @@ export function NotesView() {
                     >
                       {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                     </button>
-                    <span className="text-[13px]">{f.id === "f-daily" ? "📅" : isExpanded ? "📂" : "📁"}</span>
+                    {f.id === "f-daily" ? (
+                      <Calendar size={13} className="shrink-0 text-[var(--accent)]" />
+                    ) : isExpanded ? (
+                      <FolderOpen size={13} className="shrink-0 text-[var(--mut)]" />
+                    ) : (
+                      <Folder size={13} className="shrink-0 text-[var(--mut)]" />
+                    )}
                     <span className="truncate flex-1">{f.name}</span>
                     <span
-                      className="tnum text-[10.5px] px-1.5 py-0.2 rounded-full ml-auto shrink-0"
+                      className="font-mono tabular-nums text-[10.5px] px-1.5 py-0.5 rounded-[6px] ml-auto shrink-0"
                       style={{ background: "var(--panel)", color: "var(--mut)" }}
                     >
                       {displayedNotes.length}
@@ -1229,42 +1235,42 @@ export function NotesView() {
           </div>
         ) : (
           <>
-            {/* Top Toolbar inside note canvas */}
-            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--line)] shrink-0">
+            {/* Top Utility Bar (h-11) */}
+            <div className="flex items-center justify-between gap-2 min-h-[44px] pb-2.5 border-b border-[var(--line)] shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 {/* Mobile Drawer trigger button */}
                 <button
                   onClick={() => setDrawerOpen(true)}
-                  className="flex md:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--panel2)] hover:bg-[var(--panel)] transition-colors text-xs font-bold text-[var(--text)] shadow-xs shrink-0 cursor-pointer"
+                  className="flex md:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] hover:bg-[var(--panel)] transition-colors text-xs font-semibold text-[var(--text)] shrink-0 cursor-pointer"
                   title="Open folders & notes list"
                 >
-                  <PanelLeft size={15} className="text-[var(--accent)] shrink-0" />
-                  <span className="truncate max-w-[130px] font-bold">
+                  <PanelLeft size={14} className="text-[var(--accent)] shrink-0" />
+                  <span className="truncate max-w-[120px]">
                     {currentFolderName}
                   </span>
-                  <span className="text-[10.5px] text-[var(--mut)] bg-[var(--bg)] px-1.5 py-0.2 rounded-full tnum shrink-0">
+                  <span className="font-mono text-[10.5px] text-[var(--mut)] bg-[var(--bg)] px-1.5 py-0.5 rounded-[6px] tabular-nums shrink-0">
                     {notes.length}
                   </span>
                 </button>
 
                 {/* Desktop Folder Heading */}
-                <div className="hidden md:flex items-center gap-2 text-xs font-bold text-[var(--text)]">
-                  <span className="truncate max-w-[220px] font-bold text-sm">
+                <div className="hidden md:flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
+                  <span className="truncate max-w-[200px] text-[13.5px]">
                     {currentFolderName}
                   </span>
-                  <span className="text-[10.5px] text-[var(--mut)] bg-[var(--panel2)] px-2 py-0.5 rounded-full tnum shrink-0">
-                    {notes.length} {notes.length === 1 ? "note" : "notes"}
+                  <span className="font-mono text-[10.5px] text-[var(--mut)] bg-[var(--panel2)] px-2 py-0.5 rounded-[6px] tabular-nums shrink-0">
+                    {notes.length}
                   </span>
                 </div>
 
-                <div className="hidden sm:flex items-center gap-1.5 text-xs text-[var(--mut)] font-semibold">
+                <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-[var(--mut)]">
                   {saveState === "saving" ? (
                     <span className="text-[var(--warn)] flex items-center gap-1">
-                      <Loader2 size={12} className="animate-spin" /> Saving…
+                      <Loader2 size={11} className="animate-spin" /> Saving…
                     </span>
                   ) : (
-                    <span className="flex items-center gap-1 opacity-70">
-                      <Lock size={11} className="text-[var(--accent)]" /> Saved
+                    <span className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-0.5 text-[10.5px] text-[#10B981]">
+                      <Lock size={10} /> AES-256
                     </span>
                   )}
                 </div>
@@ -1275,18 +1281,18 @@ export function NotesView() {
                   type="button"
                   onClick={() => setShowShortcutsCheatsheet(true)}
                   title="Markdown Formatting & Shortcuts (?)"
-                  className="rounded-lg p-1.5 transition-all hover:bg-[var(--panel2)] cursor-pointer text-[var(--mut)] hover:text-[var(--accent)] shrink-0"
+                  className="rounded-[8px] p-1.5 transition-colors hover:bg-[var(--panel2)] cursor-pointer text-[var(--mut)] hover:text-[var(--accent)] shrink-0"
                 >
-                  <HelpCircle size={16} />
+                  <HelpCircle size={15} />
                 </button>
 
                 <button
                   type="button"
                   onClick={exportAsMd}
-                  title="Download / Export as plain Markdown (.md)"
-                  className="rounded-lg p-1.5 transition-all hover:bg-[var(--panel2)] cursor-pointer text-[var(--mut)] hover:text-[var(--accent)] shrink-0"
+                  title="Export as Markdown (.md)"
+                  className="rounded-[8px] p-1.5 transition-colors hover:bg-[var(--panel2)] cursor-pointer text-[var(--mut)] hover:text-[var(--accent)] shrink-0"
                 >
-                  <Download size={16} />
+                  <Download size={15} />
                 </button>
 
                 <Seg
@@ -1312,37 +1318,42 @@ export function NotesView() {
                 <button
                   onClick={() => togglePinNote(selNote)}
                   title={selNote.pinned ? "Unpin note" : "Pin note to top"}
-                  className="rounded-lg p-1.5 transition-all hover:bg-[var(--panel2)] cursor-pointer shrink-0"
+                  className="rounded-[8px] p-1.5 transition-colors hover:bg-[var(--panel2)] cursor-pointer shrink-0"
                   style={{ color: selNote.pinned ? "var(--accent)" : "var(--mut)" }}
                 >
-                  {selNote.pinned ? <Pin size={16} fill="var(--accent)" /> : <Pin size={16} />}
+                  {selNote.pinned ? <Pin size={15} fill="var(--accent)" /> : <Pin size={15} />}
                 </button>
 
                 <button
                   onClick={() => setPopped((v) => !v)}
                   title={popout ? "Minimize" : "Full screen"}
-                  className="rounded-lg p-1.5 transition-all hover:bg-[var(--panel2)] cursor-pointer text-[var(--mut)] shrink-0 hidden sm:inline-flex"
+                  className="rounded-[8px] p-1.5 transition-colors hover:bg-[var(--panel2)] cursor-pointer text-[var(--mut)] shrink-0 hidden sm:inline-flex"
                 >
-                  {popout ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                  {popout ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
                 </button>
 
                 <button
                   onClick={() => deleteNote(selNote)}
                   title="Delete note"
-                  className="rounded-lg p-1.5 transition-all hover:bg-[var(--panel2)] hover:text-[var(--danger)] cursor-pointer text-[var(--mut)] shrink-0"
+                  className="rounded-[8px] p-1.5 transition-colors hover:bg-[var(--panel2)] hover:text-[var(--danger)] cursor-pointer text-[var(--mut)] shrink-0"
                 >
-                  <Trash2 size={16} />
+                  <Trash2 size={15} />
                 </button>
 
                 <Btn variant="primary" size="sm" onClick={createNote} className="shrink-0">
-                  <Plus size={14} /> <span className="hidden sm:inline">Note</span>
+                  <Plus size={13} /> <span className="hidden sm:inline">New note</span>
                 </Btn>
               </div>
             </div>
 
-            {/* Document Canvas (Obsidian / Notion Page) */}
+            {/* Centered 720px Editorial Document Canvas (full width only in Split mode) */}
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-              <div className="w-full max-w-none flex flex-col min-h-full px-3 sm:px-6 md:px-8 lg:px-12 pt-4 pb-8">
+              <div
+                className={cn(
+                  "mx-auto w-full flex flex-col min-h-full px-3 sm:px-6 pt-5 pb-8",
+                  preview === "split" ? "max-w-none" : "max-w-[720px]"
+                )}
+              >
                 {/* Daily Note Auto-Chain Navigation */}
                 {selNote.daily && selNote.day && (
                   <div className="flex items-center gap-1.5 mb-2.5 flex-wrap">
@@ -1360,7 +1371,7 @@ export function NotesView() {
                       className={cn(
                         "chip !py-0.5 !px-2.5 text-[11px] font-bold cursor-pointer active:scale-95 transition-all",
                         selNote.day === today
-                          ? "bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)]"
+                          ? "!bg-[var(--accent)] !text-[var(--on-accent)] !border-[var(--accent)]"
                           : "hover:border-[var(--accent)]"
                       )}
                       title="Jump to Today's Daily Note"
@@ -1378,15 +1389,15 @@ export function NotesView() {
                   </div>
                 )}
 
-                {/* Notion-style Page Icon Picker */}
-                <div className="relative text-3xl mb-1 select-none flex items-center gap-2">
+                {/* Page Icon Picker */}
+                <div className="relative text-2xl mb-1 select-none flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => !selNote.id.startsWith("draft-daily-") && setShowIconPicker((v) => !v)}
-                    className="rounded-xl px-1.5 py-0.5 hover:bg-[var(--panel2)] transition-colors cursor-pointer"
+                    className="rounded-[8px] px-1.5 py-1 hover:bg-[var(--panel2)] transition-colors cursor-pointer inline-flex items-center justify-center text-[var(--accent)]"
                     title="Change page icon"
                   >
-                    <span>{selNote.icon || (isDaily ? "📅" : "📝")}</span>
+                    {selNote.icon ? <span>{selNote.icon}</span> : isDaily ? <Calendar size={20} strokeWidth={1.75} /> : <FileText size={20} strokeWidth={1.75} />}
                   </button>
                   {selNote.pinned && <span className="text-xs chip text-[var(--accent)] font-bold">Pinned</span>}
                   {showIconPicker && (
@@ -1450,14 +1461,14 @@ export function NotesView() {
                     options={state.folders.map((f) => ({
                       value: f.id,
                       label: f.name,
-                      icon: <span>{f.id === "f-daily" ? "📅" : "📁"}</span>,
+                      icon: f.id === "f-daily" ? <Calendar size={12} /> : <Folder size={12} />,
                     }))}
                   />
-                  <span className="chip !py-0.5 text-[10.5px]">
-                    📅 {noteDate}
+                  <span className="chip !py-0.5 font-mono text-[10.5px] tabular-nums inline-flex items-center gap-1">
+                    <Calendar size={10} /> {noteDate}
                   </span>
-                  <span className="chip !py-0.5 text-[10.5px] tabular-nums">
-                    <BookOpen size={11} className="inline mr-1 opacity-70" />
+                  <span className="chip !py-0.5 font-mono text-[10.5px] tabular-nums inline-flex items-center gap-1">
+                    <BookOpen size={11} className="opacity-70" />
                     {wordCount} words · {readingMin}m read
                   </span>
                   <button
@@ -1466,9 +1477,9 @@ export function NotesView() {
                     className="chip !py-0.5 text-[10.5px] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer transition-colors"
                     title="Markdown Keyboard Shortcuts"
                   >
-                    <HelpCircle size={10} className="inline mr-1" /> Shortcuts (Ctrl+B/I/Shift+L)
+                    <HelpCircle size={10} className="inline mr-1" /> Shortcuts
                   </button>
-                  <span className="chip !py-0.5 text-[10.5px] text-[var(--accent)] font-semibold">
+                  <span className="chip !py-0.5 font-mono text-[10.5px] text-[#10B981] font-semibold">
                     <Lock size={10} className="inline mr-1" /> AES-256
                   </span>
                   {!selNote.id.startsWith("draft-daily-") && (
@@ -1545,7 +1556,7 @@ export function NotesView() {
                       onClick={() => setShowDailySummary((v) => !v)}
                     >
                       <div className="flex items-center gap-2 font-bold text-[var(--text)]">
-                        <span className="text-[var(--accent)]">📅</span>
+                        <Calendar size={14} strokeWidth={1.75} className="text-[var(--accent)] shrink-0" />
                         <span>Today's Tasks & Focus Summary</span>
                         <span className="chip !py-0.2 text-[10px] font-mono tnum">
                           {dailySummary.doneCount}/{dailySummary.totalCount} tasks · {fmtDur(dailySummary.focusMin)} focused
@@ -1892,12 +1903,7 @@ export function NotesView() {
             </div>
 
             {/* Formatting & Media Toolbar */}
-            <div
-              className={cn(
-                "border-t border-[var(--line)] w-full min-w-0 shrink-0 rounded-b-2xl",
-                state.settings.layout === "glass" ? "glass-regular" : "bg-[var(--panel)]"
-              )}
-            >
+            <div className="border-t border-[var(--line)] w-full min-w-0 shrink-0 rounded-b-[12px] bg-[var(--panel)]">
               {formattingToolbar}
             </div>
           </>
@@ -1913,18 +1919,14 @@ export function NotesView() {
         <div className="fixed inset-0 z-50 flex overscroll-contain" role="dialog" aria-modal="true" aria-label="Folders and notes drawer">
           {/* Dimmed backdrop */}
           <div
-            className="fixed inset-0 bg-black/70 transition-opacity animate-in fade-in duration-200"
+            className="fixed inset-0 bg-black/70"
             onClick={() => setDrawerOpen(false)}
           />
 
           {/* Drawer content */}
           <aside
-            className={cn(
-              "relative z-10 flex h-full w-[310px] max-w-[86vw] flex-col border-r shadow-2xl transition-transform animate-in slide-in-from-left duration-250 select-none overscroll-contain",
-              state.settings.layout === "glass" ? "glass-regular" : "bg-[var(--panel)]"
-            )}
+            className="relative z-10 flex h-full w-[300px] max-w-[86vw] flex-col border-r border-[var(--line)] bg-[var(--sidebar)] select-none overscroll-contain"
             style={{
-              borderColor: "var(--line)",
               paddingTop: "max(calc(var(--safe-top) + 8px), 16px)",
               paddingBottom: "max(var(--safe-bottom), 16px)",
             }}
@@ -1933,16 +1935,16 @@ export function NotesView() {
             {/* Drawer Header */}
             <div className="flex items-center justify-between border-b px-4 py-3 shrink-0" style={{ borderColor: "var(--line)" }}>
               <div className="flex items-center gap-2">
-                <PanelLeft size={18} style={{ color: "var(--accent)" }} />
-                <span className="font-display text-[15px] font-bold tracking-tight">Folders & Notes</span>
+                <PanelLeft size={16} style={{ color: "var(--accent)" }} />
+                <span className="font-sans text-[14.5px] font-semibold tracking-[-0.02em]">Folders & Notes</span>
               </div>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="rounded-lg p-1.5 text-[var(--mut)] hover:bg-[var(--panel2)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                className="rounded-[8px] p-1.5 text-[var(--mut)] hover:bg-[var(--panel2)] hover:text-[var(--text)] transition-colors cursor-pointer"
                 aria-label="Close drawer"
               >
-                <X size={17} />
+                <X size={16} />
               </button>
             </div>
 
@@ -1959,15 +1961,10 @@ export function NotesView() {
         </div>
       )}
 
-      {/* Main Container Layout: Desktop Docked Sidebar + Canvas */}
+      {/* Main Container Layout: Desktop 240px Matte Sidebar + Editorial Canvas */}
       <div className="flex min-h-0 flex-1 w-full min-w-0 gap-3">
         {/* Desktop Docked Sidebar (>= md) */}
-        <aside
-          className={cn(
-            "hidden md:flex md:w-[270px] lg:w-[310px] shrink-0 flex-col rounded-2xl select-none overflow-hidden",
-            state.settings.layout === "glass" ? "glass-regular" : "bg-[var(--panel)] border border-[var(--line)]"
-          )}
-        >
+        <aside className="hidden md:flex md:w-[240px] lg:w-[250px] shrink-0 flex-col rounded-[12px] bg-[var(--sidebar)] border border-[var(--line)] select-none overflow-hidden">
           {/* Search Input */}
           <div className="p-3 border-b border-[var(--line)] shrink-0">
             <SearchInput value={query} onChange={setQuery} placeholder="Search notes…" />
@@ -1980,7 +1977,7 @@ export function NotesView() {
         </aside>
 
         {/* Editor Canvas */}
-        <div className="card engine-panel flex flex-1 min-h-0 flex-col p-3 sm:p-5 w-full min-w-0 overflow-hidden">
+        <div className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] flex flex-1 min-h-0 flex-col p-3 sm:p-4 w-full min-w-0 overflow-hidden">
           {editor(false)}
         </div>
       </div>

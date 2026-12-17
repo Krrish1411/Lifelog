@@ -39,17 +39,18 @@ body, input, textarea, select, button {
   --safe-right: max(env(safe-area-inset-right, 0px), 0px);
   --bg: #F7F6F3;
   --panel: #FFFFFF;
-  --panel2: #F1EFE9;
-  --sidebar: #F1EFE9;
-  --text: #111318;
-  --mut: #5A606B;
-  --line: #E5E2D9;
+  --panel2: #F0EEE9;
+  --sidebar: #EFECE6;
+  --text: #14161D;
+  --mut: #6B7280;
+  --line: #E5E2DA;
   --accent: #FF4D3D;
   --accent-soft: rgba(255, 77, 61, 0.12);
   --on-accent: #FFFFFF;
   --ok: #10B981;
   --warn: #F59E0B;
   --danger: #EF4444;
+  --info: #3B82F6;
   --ring: rgba(255, 77, 61, 0.30);
   --surface-base: var(--bg);
   --surface-raised: var(--panel);
@@ -64,18 +65,19 @@ html {
 html[data-theme="dark"] {
   color-scheme: dark;
   --bg: #090A0E;
-  --panel: #11141B;
-  --panel2: #161B24;
-  --sidebar: #0D0F15;
-  --text: #F4F5F7;
-  --mut: #8D96A8;
-  --line: #1F2430;
+  --panel: #171A23;
+  --panel2: #1F2430;
+  --sidebar: #11131A;
+  --text: #F3F4F8;
+  --mut: #8E95A8;
+  --line: #252A38;
   --accent: #FF4D3D;
   --accent-soft: rgba(255, 77, 61, 0.14);
   --on-accent: #FFFFFF;
   --ok: #10B981;
   --warn: #F59E0B;
   --danger: #EF4444;
+  --info: #3B82F6;
   --ring: rgba(255, 77, 61, 0.35);
 }
 
@@ -126,67 +128,11 @@ body {
   color: var(--on-accent);
 }
 
-/* ---------- Ambient layered background (Ultra-lightweight GPU-friendly) ---------- */
-.ambient {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse 65% 55% at 10% 8%, color-mix(in srgb, var(--accent) 7%, transparent) 0%, transparent 65%),
-    radial-gradient(ellipse 60% 50% at 90% 92%, rgba(56, 189, 248, 0.05) 0%, transparent 65%);
-}
-.ambient::before,
-.ambient::after {
-  content: "";
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(85px);
-  will-change: transform;
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  pointer-events: none;
-}
-.ambient::before {
-  width: 52vw;
-  height: 52vw;
-  left: -12vw;
-  top: -16vw;
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 18%, transparent) 0%, transparent 70%);
-  opacity: 0.65;
-}
-.ambient::after {
-  width: 46vw;
-  height: 46vw;
-  right: -12vw;
-  bottom: -15vw;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, transparent 70%);
-  opacity: 0.6;
-}
-.ambient .grid-lines {
-  position: absolute;
-  inset: 0;
-  background-image: linear-gradient(var(--line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--line) 1px, transparent 1px);
-  background-size: 44px 44px;
-  mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, black 0%, transparent 78%);
-  opacity: 0.20;
-}
-@keyframes drift-a {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(8vw, 6dvh, 0) scale(1.15); }
-}
-@keyframes drift-b {
-  from { transform: translate3d(0, 0, 0) scale(1.1); }
-  to { transform: translate3d(-7vw, -5dvh, 0) scale(0.95); }
-}
-
 /* ---------- Reusable surfaces (Stitch Flat Matte) ---------- */
 .card {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 8px;
   transition: border-color 0.16s ease, background-color 0.16s ease;
   width: 100%;
   max-width: 100%;
@@ -266,9 +212,10 @@ input[type="range"].energy {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 10px;
+  height: 8px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #d66853 0%, #e0b457 45%, #6fbf8e 100%);
+  background: var(--panel2);
+  border: 1px solid var(--line);
   outline: none;
   cursor: pointer;
 }
@@ -308,19 +255,6 @@ input[type="range"].energy::-moz-range-thumb {
   transition-duration: 0.01ms !important;
 }
 
-/* ---------- Transparency reduction ---------- */
-[data-reduce-transparency="true"] .glass-card,
-[data-reduce-transparency="true"] .card,
-[data-reduce-transparency="true"] .engine-panel {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-[data-reduce-transparency="true"] .ambient,
-[data-reduce-transparency="true"] .liquid-field {
-  opacity: 0.3 !important;
-}
-
 /* ---------- High contrast mode ---------- */
 [data-high-contrast="true"] {
   --line: color-mix(in srgb, var(--text) 65%, transparent) !important;
@@ -328,17 +262,10 @@ input[type="range"].energy::-moz-range-thumb {
   --mut: color-mix(in srgb, var(--text) 88%, transparent) !important;
 }
 
-[data-high-contrast="true"] .ambient,
-[data-high-contrast="true"] .liquid-field {
-  display: none !important;
-}
-
 [data-high-contrast="true"] .card,
 [data-high-contrast="true"] .engine-panel,
 [data-high-contrast="true"] .panel {
   background: var(--panel) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
   border: 2px solid var(--line) !important;
 }
 
@@ -502,18 +429,17 @@ input[type="range"].energy::-moz-range-thumb {
   box-shadow: 0 0 8px var(--accent);
 }
 
-/* ---------- Interface engines ---------- */
-html[data-engine="zen"] body { letter-spacing: 0.015em; }
-html[data-engine="control"] body { font-variant-numeric: tabular-nums; }
-html[data-engine="glass"] .engine-panel {
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  background: color-mix(in srgb, var(--panel) 82%, transparent) !important;
+/* ---------- Solid Matte Surface Helpers ---------- */
+.card-primary {
+  border-radius: 12px !important;
+  background: var(--panel) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)) !important;
 }
-html[data-engine="planify"] .card { border-radius: 12px; }
-html[data-engine="zen"] .card {
-  border-radius: 18px;
-  box-shadow: 0 10px 40px -18px rgba(0, 0, 0, 0.55);
+
+.card-secondary {
+  border-radius: 8px !important;
+  background: var(--panel2) !important;
+  border: 1px solid var(--line) !important;
 }
 
 /* ---------- Mini timer widget ---------- */
@@ -541,199 +467,6 @@ html[data-engine="zen"] .card {
 .review-q:focus-within {
   border-color: var(--accent) !important;
   background: var(--accent-soft);
-}
-
-/* ==========================================================================
-   APPLE LIQUID GLASS SPECIFICATION (iOS 26 / macOS / visionOS Fidelity)
-   ========================================================================== */
-
-/* ---------- 1. Spatial Background Lighting & Fluid Luminescence ---------- */
-.liquid-field {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse 75% 60% at 50% 30%, color-mix(in srgb, var(--accent) 14%, transparent) 0%, transparent 65%),
-    radial-gradient(ellipse 65% 50% at 10% 15%, rgba(56, 189, 248, 0.12) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 55% at 90% 80%, rgba(192, 132, 252, 0.1) 0%, transparent 65%),
-    radial-gradient(ellipse 50% 50% at 50% 85%, rgba(245, 158, 11, 0.08) 0%, transparent 60%);
-}
-
-/* Light Mode Liquid Mesh Field (Rich ambient chromatic luminescence for frosted glass refraction) */
-html:not([data-theme="dark"]) .liquid-field {
-  background:
-    radial-gradient(ellipse 85% 70% at 50% 15%, color-mix(in srgb, var(--accent) 16%, #ffffff) 0%, transparent 70%),
-    radial-gradient(ellipse 70% 60% at 10% 20%, rgba(56, 189, 248, 0.22) 0%, transparent 65%),
-    radial-gradient(ellipse 65% 65% at 90% 80%, rgba(192, 132, 252, 0.20) 0%, transparent 70%),
-    radial-gradient(ellipse 55% 55% at 50% 90%, rgba(245, 158, 11, 0.16) 0%, transparent 65%);
-}
-
-/* On mobile screens (< 768px), disable liquid mesh in Classic mode to conserve GPU & battery */
-@media (max-width: 767px) {
-  html[data-mobile-engine="classic"] .liquid-field {
-    display: none !important;
-  }
-}
-
-.liquid-field .blob {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-/* Dark Mode Liquid Blobs (Static, zero-GPU-overhead fluid luminescence) */
-html[data-theme="dark"] .liquid-field .blob.b1 {
-  width: 65vw;
-  height: 65vw;
-  left: -10vw;
-  top: -12vw;
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 36%, transparent) 0%, transparent 68%);
-  opacity: 0.75;
-}
-
-html[data-theme="dark"] .liquid-field .blob.b2 {
-  width: 55vw;
-  height: 55vw;
-  right: -8vw;
-  top: 12dvh;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.28) 0%, transparent 65%);
-  opacity: 0.68;
-}
-
-html[data-theme="dark"] .liquid-field .blob.b3 {
-  width: 50vw;
-  height: 50vw;
-  left: 18vw;
-  bottom: -10vw;
-  background: radial-gradient(circle, rgba(192, 132, 252, 0.25) 0%, transparent 65%);
-  opacity: 0.62;
-}
-
-html[data-theme="dark"] .liquid-field .blob.b4 {
-  width: 45vw;
-  height: 45vw;
-  right: 18vw;
-  bottom: 12dvh;
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 24%, rgba(245, 158, 11, 0.22)) 0%, transparent 65%);
-  opacity: 0.55;
-}
-
-/* Light Mode Liquid Blobs (Static radiant chromatic glow for frosted glass) */
-html:not([data-theme="dark"]) .liquid-field .blob.b1 {
-  width: 65vw;
-  height: 65vw;
-  left: -8vw;
-  top: -10vw;
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 25%, #f43f5e) 0%, rgba(254, 205, 211, 0.50) 42%, transparent 70%);
-  opacity: 0.68;
-}
-
-html:not([data-theme="dark"]) .liquid-field .blob.b2 {
-  width: 55vw;
-  height: 55vw;
-  right: -6vw;
-  top: 16dvh;
-  background: radial-gradient(circle, rgba(14, 165, 233, 0.28) 0%, rgba(186, 230, 253, 0.50) 44%, transparent 70%);
-  opacity: 0.62;
-}
-
-html:not([data-theme="dark"]) .liquid-field .blob.b3 {
-  width: 50vw;
-  height: 50vw;
-  left: 20vw;
-  bottom: -8vw;
-  background: radial-gradient(circle, rgba(168, 85, 247, 0.24) 0%, rgba(233, 213, 255, 0.45) 45%, transparent 70%);
-  opacity: 0.58;
-}
-
-html:not([data-theme="dark"]) .liquid-field .blob.b4 {
-  width: 45vw;
-  height: 45vw;
-  right: 18vw;
-  bottom: 8dvh;
-  background: radial-gradient(circle, rgba(245, 158, 11, 0.22) 0%, rgba(254, 240, 138, 0.45) 48%, transparent 70%);
-  opacity: 0.56;
-}
-
-@keyframes liquid-a {
-  from { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
-  to { transform: translate3d(10vw, 7dvh, 0) scale(1.18) rotate(12deg); }
-}
-@keyframes liquid-b {
-  from { transform: translate3d(0, 0, 0) scale(1.12) rotate(0deg); }
-  to { transform: translate3d(-8vw, 10dvh, 0) scale(0.94) rotate(-16deg); }
-}
-@keyframes liquid-c {
-  from { transform: translate3d(0, 0, 0) scale(0.96) rotate(0deg); }
-  to { transform: translate3d(8vw, -8dvh, 0) scale(1.14) rotate(20deg); }
-}
-@keyframes liquid-d {
-  from { transform: translate3d(0, 0, 0) scale(1.04) rotate(0deg); }
-  to { transform: translate3d(-9vw, -7dvh, 0) scale(0.92) rotate(-12deg); }
-}
-
-/* ---------- 2. Flat Matte Material System (Zero Blur) ---------- */
-.glass-regular,
-.glass-elevated,
-.glass-clear,
-.glass-prominent {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background: var(--panel) !important;
-  border: 1px solid var(--line) !important;
-  box-shadow: none !important;
-}
-.glass-clear {
-  background: var(--panel2) !important;
-}
-.glass-prominent {
-  background: var(--accent-soft) !important;
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--line)) !important;
-}
-
-/* ---------- 3. Card Hierarchy System (Matte Depth) ---------- */
-html[data-engine="glass"] .glass-card,
-html[data-engine="glass"] .card {
-  position: relative;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background: var(--panel) !important;
-  border: 1px solid var(--line) !important;
-  border-radius: 12px;
-  overflow: hidden;
-  transition: border-color 0.16s ease, background-color 0.16s ease;
-}
-
-.card-primary {
-  border-radius: 12px !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background: var(--panel) !important;
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)) !important;
-}
-
-.card-secondary {
-  border-radius: 12px !important;
-  background: var(--panel2) !important;
-  border: 1px solid var(--line) !important;
-}
-
-html[data-engine="glass"] .card-hover:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line)) !important;
-}
-
-html[data-engine="glass"] .inp {
-  background: var(--bg) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  border: 1px solid var(--line);
-}
-html[data-engine="glass"] .inp:focus {
-  background: var(--panel) !important;
-  border-color: var(--accent) !important;
-  box-shadow: 0 0 0 2px var(--ring) !important;
 }
 
 /* ---------- Focus stage (full-screen session) ---------- */

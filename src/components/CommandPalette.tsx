@@ -432,19 +432,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
-        className="w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[74dvh] pop"
+        className="w-full max-w-[580px] rounded-[12px] border border-[var(--line)] bg-[var(--panel)] overflow-hidden flex flex-col max-h-[74dvh] pop"
         style={{
-          background: "var(--panel)",
-          borderColor: "var(--line)",
-          boxShadow: "0 20px 50px rgba(0, 0, 0, 0.4)",
+          boxShadow: "0 20px 50px rgba(0, 0, 0, 0.45)",
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div
-          className="flex items-center px-4 py-3.5 border-b gap-3"
-          style={{ borderColor: "var(--line)" }}
-        >
-          <Search className="w-5 h-5 text-[var(--mut)] shrink-0" />
+        <div className="flex items-center px-4 py-3 border-b border-[var(--line)] gap-3">
+          <Search className="w-4 h-4 text-[var(--mut)] shrink-0" strokeWidth={1.75} />
           <input
             ref={inputRef}
             type="text"
@@ -455,19 +450,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             }}
             onKeyDown={handleKeyDown}
             placeholder="Search tasks, subtasks, notes, habits, projects, or commands..."
-            className="w-full bg-transparent border-none text-[var(--text)] placeholder-[var(--mut)] text-base focus:outline-none"
+            className="w-full bg-transparent border-none text-[var(--text)] placeholder-[var(--mut)] text-[14px] focus:outline-none"
           />
-          <kbd
-            className="hidden sm:inline-block px-2 py-0.5 text-xs font-mono text-[var(--mut)] rounded border"
-            style={{ background: "var(--panel2)", borderColor: "var(--line)" }}
-          >
-            ESC
+          <kbd className="hidden sm:inline-block px-2 py-0.5 text-[10.5px] font-mono tabular-nums text-[var(--mut)] rounded-[6px] border border-[var(--line)] bg-[var(--panel2)]">
+            Esc
           </kbd>
         </div>
 
         <div ref={listRef} className="overflow-y-auto p-2 space-y-1">
           {items.length === 0 ? (
-            <div className="py-12 text-center text-[var(--color-mut)] text-sm">
+            <div className="py-12 text-center text-[var(--mut)] text-[13px]">
               No matching commands, tasks, notes, habits, or projects found.
             </div>
           ) : (
@@ -479,89 +471,78 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               return (
                 <React.Fragment key={item.id}>
                   {showGroupHeader && (
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-mut)] px-3 pt-2.5 pb-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--mut)] px-3 pt-2.5 pb-1">
                       {groupLabel(item.group)}
                     </div>
                   )}
-                  <div
+                  <button
+                    type="button"
                     data-index={idx}
                     onClick={() => item.run()}
                     onMouseEnter={() => setSelectedIndex(idx)}
-                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl cursor-pointer transition-all border ${
+                    className={`w-full text-left flex items-center justify-between px-3 py-2 rounded-[8px] cursor-pointer transition-colors border ${
                       isSelected
-                        ? "bg-[var(--accent-soft)] text-[var(--color-text)] border-[var(--accent)]/30 shadow-xs"
-                        : "border-transparent text-[var(--color-text)] hover:bg-[var(--panel2)]"
+                        ? "bg-[var(--accent-soft)] text-[var(--text)] border-[var(--accent)]"
+                        : "border-transparent text-[var(--text)] hover:bg-[var(--panel2)]"
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
-                        className={`p-1.5 rounded-lg shrink-0 border transition-all ${
+                        className={`p-1.5 rounded-[6px] shrink-0 border transition-colors ${
                           isSelected
-                            ? "bg-[var(--panel)] text-[var(--accent)] border-[var(--accent)]/30"
-                            : "bg-[var(--panel2)] text-[var(--color-mut)] border-[var(--line)]"
+                            ? "bg-[var(--panel)] text-[var(--accent)] border-[var(--accent)]"
+                            : "bg-[var(--panel2)] text-[var(--mut)] border-[var(--line)]"
                         }`}
                       >
                         {item.icon}
                       </span>
                       <div className="min-w-0">
-                        <div className="font-semibold text-sm truncate">{item.title}</div>
+                        <div className="font-semibold text-[13px] truncate">{item.title}</div>
                         {item.subtitle && (
-                          <div className="text-xs truncate text-[var(--color-mut)]">
+                          <div className="text-[11.5px] truncate text-[var(--mut)]">
                             {item.subtitle}
                           </div>
                         )}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 ml-2">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-[var(--color-mut)] px-2 py-0.5 rounded bg-[var(--panel2)] border border-[var(--line)]/50">
+                      <span className="text-[10px] uppercase font-mono font-semibold tracking-wider text-[var(--mut)] px-1.5 py-0.5 rounded-[6px] bg-[var(--panel2)] border border-[var(--line)]">
                         {item.group}
                       </span>
                       <ArrowRight
-                        className={`w-4 h-4 shrink-0 transition-transform ${
+                        className={`w-3.5 h-3.5 shrink-0 transition-transform ${
                           isSelected
                             ? "opacity-100 translate-x-0 text-[var(--accent)]"
-                            : "opacity-0 -translate-x-1 text-[var(--color-mut)]"
+                            : "opacity-0 -translate-x-1 text-[var(--mut)]"
                         }`}
                       />
                     </div>
-                  </div>
+                  </button>
                 </React.Fragment>
               );
             })
           )}
         </div>
 
-        <div
-          className="px-4 py-2.5 border-t text-xs flex items-center justify-between"
-          style={{ borderColor: "color-mix(in srgb, var(--line) 80%, transparent)", color: "var(--mut)" }}
-        >
+        <div className="px-4 py-2.5 border-t border-[var(--line)] text-[11.5px] flex items-center justify-between text-[var(--mut)]">
           <div className="hidden sm:flex items-center gap-3">
             <span>
-              <kbd
-                className="font-mono px-1.5 py-0.5 rounded border text-[11px]"
-                style={{ background: "var(--panel2)", borderColor: "var(--line)" }}
-              >
+              <kbd className="font-mono px-1.5 py-0.5 rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] text-[10.5px]">
                 ↑
               </kbd>{" "}
-              <kbd
-                className="font-mono px-1.5 py-0.5 rounded border text-[11px]"
-                style={{ background: "var(--panel2)", borderColor: "var(--line)" }}
-              >
+              <kbd className="font-mono px-1.5 py-0.5 rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] text-[10.5px]">
                 ↓
               </kbd>{" "}
-              to navigate
+              navigate
             </span>
             <span>
-              <kbd
-                className="font-mono px-1.5 py-0.5 rounded border text-[11px]"
-                style={{ background: "var(--panel2)", borderColor: "var(--line)" }}
-              >
+              <kbd className="font-mono px-1.5 py-0.5 rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] text-[10.5px]">
                 ↵
               </kbd>{" "}
-              to select
+              select
             </span>
           </div>
-          <span className="text-[11px] font-semibold tracking-wide">LifeLog Quick Palette</span>
+          <span className="text-[11px] font-mono">Quick Palette</span>
         </div>
       </div>
     </div>
