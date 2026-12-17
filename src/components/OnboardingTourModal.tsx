@@ -182,8 +182,8 @@ export function OnboardingTourModal({ open, onClose }: OnboardingTourModalProps)
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[80] flex items-center justify-center p-4 backdrop-blur-md animate-fade-in"
-      style={{ background: "rgba(0, 0, 0, 0.65)" }}
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 animate-fade-in"
+      style={{ background: "rgba(9, 10, 14, 0.72)" }}
       onClick={(e) => {
         if (e.target === e.currentTarget) handleFinish();
       }}

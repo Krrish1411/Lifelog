@@ -221,6 +221,14 @@ export interface Settings {
   muteSupportPrompt?: boolean;
   /* Zero-Cloud opt-in update check (off by default) */
   autoCheckUpdates?: boolean;
+  /* Dual-mode sync setting (off | lan | relay) */
+  syncMode?: "off" | "lan" | "relay";
+  /* Auto-Contrast Eye-Comfort preset */
+  eyeComfort?: "standard" | "soft" | "high";
+  /* Compact UI density toggle */
+  compactDensity?: boolean;
+  /* Version skipped by user in UpdateModal */
+  skippedUpdateVersion?: string | null;
 }
 
 /** Standard project ID dedicated to general life tracking / vibe coding / entertainment / learning */
@@ -327,11 +335,13 @@ export const REPORT_WIDGETS: { key: string; label: string; desc: string }[] = [
 export const DEFAULT_SETTINGS: Settings = {
   layout: "glass",
   mobileLayout: "classic",
-  themeMode: "light",
-  accent: "#dc2626",
-  bgDark: "#000000",
-  bgLight: "#f8fafc",
+  themeMode: "dark",
+  accent: "#FF4D3D",
+  bgDark: "#090A0E",
+  bgLight: "#F7F6F3",
   tokens: {},
+  eyeComfort: "standard",
+  compactDensity: false,
   greeting: "daily",
   profileName: "",
   customQuotes: [],
@@ -387,6 +397,8 @@ export const DEFAULT_SETTINGS: Settings = {
   muteSupportPrompt: false,
   lastSupportPromptShownAt: 0,
   autoCheckUpdates: false,
+  syncMode: "off",
+  skippedUpdateVersion: null,
 };
 
 declare const __APP_VERSION__: string | undefined;
@@ -478,6 +490,37 @@ export interface ElectronAPI {
   dbWipeAll: () => Promise<{ success: boolean; error?: string }>;
   dbExportBackup: () => Promise<{ success?: boolean; path?: string; canceled?: boolean; error?: string }>;
   dbImportBackup: () => Promise<{ success?: boolean; canceled?: boolean; error?: string }>;
+
+  // Same-WiFi Direct LAN Sync IPC
+  lanSyncStart: () => Promise<{
+    running: boolean;
+    lanIp: string;
+    port: number;
+    roomId: string;
+    token: string;
+    pubKeyB64: string;
+    qrPayload: string;
+    paired: boolean;
+    peerName: string | null;
+    startedAt: number;
+    lastActivityAt: number;
+  }>;
+  lanSyncStop: () => Promise<{ running: boolean }>;
+  lanSyncStatus: () => Promise<{
+    running: boolean;
+    lanIp: string;
+    port: number;
+    roomId: string;
+    token: string;
+    pubKeyB64: string;
+    qrPayload: string;
+    paired: boolean;
+    peerName: string | null;
+    startedAt: number;
+    lastActivityAt: number;
+  }>;
+  lanSyncPushDelta: (payload: unknown) => Promise<{ ok: boolean; updatedAt: number }>;
+  lanSyncPullIncoming?: () => Promise<unknown[]>;
 }
 
 declare global {

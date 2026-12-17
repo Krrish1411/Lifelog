@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Database, Info, Keyboard, Palette, Search, ShieldCheck, X } from "lucide-react";
+import { ChevronDown, Database, Info, Keyboard, Palette, Radio, Search, ShieldCheck, X } from "lucide-react";
 import { APP_VERSION, type AppVersionInfo, type Settings } from "../types";
 import { useApp } from "../store";
 import { getVaultAuthInfo } from "../db/database";
@@ -12,12 +12,14 @@ import { SecurityTab } from "./settings/SecurityTab";
 import { DataBackupTab } from "./settings/DataBackupTab";
 import { ShortcutsTab } from "./settings/ShortcutsTab";
 import { AboutTab } from "./settings/AboutTab";
+import { SyncTab } from "./settings/SyncTab";
 import type { RenderSectionFn } from "./settings/shared";
 
-type SettingsTab = "appearance" | "security" | "data" | "shortcuts" | "about";
+type SettingsTab = "appearance" | "sync" | "security" | "data" | "shortcuts" | "about";
 
 const TABS: { id: SettingsTab; label: string; icon: typeof Palette }[] = [
   { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "sync", label: "Sync & Devices", icon: Radio },
   { id: "security", label: "Security", icon: ShieldCheck },
   { id: "data", label: "Data & Backup", icon: Database },
   { id: "shortcuts", label: "Focus & Shortcuts", icon: Keyboard },
@@ -229,6 +231,13 @@ export function SettingsView() {
 
       <div className="grid gap-4 lg:grid-cols-2 w-full min-w-0">
         {activeTab === "appearance" && <AppearanceTab section={section} patch={patch} />}
+        {activeTab === "sync" && (
+          <SyncTab
+            section={section}
+            patch={patch}
+            onOpenSecurityAudit={() => setActiveTab("security")}
+          />
+        )}
         {activeTab === "security" && (
           <SecurityTab
             section={section}
@@ -250,6 +259,7 @@ export function SettingsView() {
             updateResult={updateResult}
             checkForUpdates={checkForUpdates}
             onOpenUpdateModal={() => setShowUpdateModal(true)}
+            onOpenSecurityAudit={() => setActiveTab("security")}
           />
         )}
       </div>

@@ -1082,7 +1082,7 @@ function SwipeableToast({
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
       className={cn(
-        "pop pointer-events-auto flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-[13px] font-semibold shadow-2xl backdrop-blur-md select-none cursor-grab active:cursor-grabbing",
+        "pop pointer-events-auto flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-[13px] font-semibold shadow-xl select-none cursor-grab active:cursor-grabbing",
         !swiping && "transition-all duration-200 ease-out"
       )}
       style={{

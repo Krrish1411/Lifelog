@@ -19,14 +19,14 @@ interface BtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 export function Btn({ variant = "soft", size = "md", className, style, ...rest }: BtnProps) {
   const base: React.CSSProperties = {
-    borderRadius: 12,
+    borderRadius: 10,
     fontWeight: 650,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
     cursor: "pointer",
-    transition: "all .2s cubic-bezier(0.16, 1, 0.3, 1)",
+    transition: "background-color .15s ease, border-color .15s ease, transform .15s ease",
     border: "1px solid transparent",
     whiteSpace: "nowrap",
     ...(size === "sm"
@@ -37,26 +37,20 @@ export function Btn({ variant = "soft", size = "md", className, style, ...rest }
   };
   const variants: Record<BtnVariant, React.CSSProperties> = {
     primary: {
-      background: "linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, white 8%) 0%, var(--accent) 100%)",
+      background: "var(--accent)",
       color: "var(--on-accent)",
-      borderColor: "color-mix(in srgb, var(--accent) 80%, black 20%)",
-      boxShadow: "inset 0 1px 0.5px 0 rgba(255, 255, 255, 0.35), 0 6px 18px -4px color-mix(in srgb, var(--accent) 45%, transparent)",
+      borderColor: "var(--accent)",
     },
     soft: {
-      background: "color-mix(in srgb, var(--panel2) 72%, transparent)",
-      backdropFilter: "blur(12px)",
-      WebkitBackdropFilter: "blur(12px)",
+      background: "var(--panel2)",
       color: "var(--text)",
-      borderColor: "color-mix(in srgb, var(--line) 85%, transparent)",
-      boxShadow: "inset 0 1px 0.5px 0 rgba(255, 255, 255, 0.08)",
+      borderColor: "var(--line)",
     },
     ghost: { background: "transparent", color: "var(--mut)" },
     outline: {
-      background: "color-mix(in srgb, var(--panel) 40%, transparent)",
+      background: "transparent",
       color: "var(--text)",
-      borderColor: "color-mix(in srgb, var(--line) 90%, transparent)",
-      backdropFilter: "blur(12px)",
-      WebkitBackdropFilter: "blur(12px)",
+      borderColor: "var(--line)",
     },
     danger: {
       background: "color-mix(in srgb, var(--danger) 12%, transparent)",
@@ -66,7 +60,7 @@ export function Btn({ variant = "soft", size = "md", className, style, ...rest }
   };
   return (
     <button
-      className={cn("select-none active:scale-[0.96] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45", className)}
+      className={cn("select-none active:scale-[0.97] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45", className)}
       style={{ ...base, ...variants[variant], ...style }}
       {...rest}
     />
@@ -105,16 +99,14 @@ export function Modal({
           role="dialog"
           aria-modal="true"
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1, transition: { duration: 0.16 } }}
-          exit={{ opacity: 0, transition: { duration: 0.12 } }}
+          animate={{ opacity: 1, transition: { duration: 0.14 } }}
+          exit={{ opacity: 0, transition: { duration: 0.1 } }}
           className={cn(
             "fixed inset-0 flex justify-center overflow-y-auto p-3 sm:p-5 overscroll-contain",
             compact ? "items-center" : "items-start"
           )}
           style={{
-            background: "rgba(0, 0, 0, 0.65)",
-            backdropFilter: "blur(12px) saturate(160%)",
-            WebkitBackdropFilter: "blur(12px) saturate(160%)",
+            background: "rgba(9, 10, 14, 0.72)",
             zIndex,
             paddingTop: compact ? "16px" : "max(calc(var(--safe-top, 0px) + 12px), 3dvh)",
             paddingBottom: compact ? "16px" : "max(calc(var(--safe-bottom, 0px) + 16px), 24px)",
@@ -127,14 +119,14 @@ export function Modal({
             animate="animate"
             exit="exit"
             className={cn(
-              "w-full rounded-3xl border flex flex-col overflow-hidden shadow-2xl",
+              "w-full rounded-2xl border flex flex-col overflow-hidden shadow-2xl",
               compact ? "max-h-[85dvh] my-auto" : "max-h-[90dvh]"
             )}
             style={{
               maxWidth: `min(${typeof targetWidth === "number" ? `${targetWidth}px` : targetWidth}, calc(100vw - 24px))`,
               background: "var(--panel)",
               borderColor: "var(--line)",
-              boxShadow: "0 25px 60px -15px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--line)",
+              boxShadow: "0 20px 50px rgba(0, 0, 0, 0.35)",
             }}
           >
             <div

@@ -248,7 +248,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
     <div className="fixed inset-0 z-50 flex overscroll-contain" role="dialog" aria-modal="true" aria-label="Task navigation drawer">
       {/* Dimmed touch backdrop */}
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+        className="fixed inset-0 bg-black/70 transition-opacity animate-in fade-in duration-200"
         onClick={onClose}
       />
 

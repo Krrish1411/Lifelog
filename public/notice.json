@@ -1,0 +1,31 @@
+{
+  "id": "v2.0.0-launch-notice",
+  "enabled": true,
+  "type": "info",
+  "platforms": ["all"],
+  "title": "LifeLog v2.0 Is Here — Tell Me How It Feels!",
+  "message": "LifeLog v2.0 brings the new Obsidian Matte & Warm Alabaster OS UI, instant sidebar switching, Auto-Contrast Eye-Comfort themes, Dual-Mode Sync (Same-WiFi LAN + E2EE Relay), and deeper app linking.",
+  "bullets": [
+    "Actually using LifeLog daily? Drop a quick hi on GitHub Issues or Instagram (@krrish_1411) — your feedback shapes every update.",
+    "Reopen this notice anytime from Settings → About → Developer Notice."
+  ],
+  "ctaLabel": "Open GitHub Issues",
+  "ctaUrl": "https://github.com/Krrish1411/Lifelog/issues",
+  "links": [
+    {
+      "id": "github",
+      "label": "GitHub Issues",
+      "url": "https://github.com/Krrish1411/Lifelog/issues",
+      "kind": "github",
+      "variant": "primary"
+    },
+    {
+      "id": "instagram",
+      "label": "Instagram (@krrish_1411)",
+      "url": "https://instagram.com/krrish_1411",
+      "kind": "instagram",
+      "variant": "outline"
+    }
+  ],
+  "notices": []
+}

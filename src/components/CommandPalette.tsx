@@ -28,6 +28,7 @@ interface CommandPaletteProps {
   currentView: ViewId;
   onNavigate: (view: ViewId) => void;
   onNewTask: () => void;
+  onQuickCapture?: (raw: string) => void;
   onSelectTask?: (task: Task) => void;
   onSelectSubtask?: (task: Task, subtask: Subtask) => void;
   onSelectNote?: (note: Note) => void;
@@ -54,6 +55,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   currentView,
   onNavigate,
   onNewTask,
+  onQuickCapture,
   onSelectTask,
   onSelectSubtask,
   onSelectNote,
@@ -81,8 +83,24 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const items = useMemo<PaletteItem[]>(() => {
     const q = query.trim().toLowerCase();
+    const rawTrimmed = query.trim();
     const today = todayIso();
     const result: PaletteItem[] = [];
+
+    if (rawTrimmed && onQuickCapture) {
+      result.push({
+        id: "act-quick-capture",
+        group: "actions",
+        title: `Quick Capture Task: “${rawTrimmed}”`,
+        subtitle: "Parse natural date, time, project (+Work), tag (#tag), !priority & save now",
+        icon: <Plus className="w-4 h-4 text-[var(--accent)]" />,
+        run: () => {
+          onClose();
+          onQuickCapture(rawTrimmed);
+          announce(`Captured task ${rawTrimmed}`);
+        },
+      });
+    }
 
     // 1. Quick Actions
     const actionList: PaletteItem[] = [
@@ -345,6 +363,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     currentView,
     onNavigate,
     onNewTask,
+    onQuickCapture,
     onSelectTask,
     onSelectSubtask,
     onSelectNote,
@@ -408,18 +427,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       aria-label="Universal Command Palette"
       className="fixed inset-0 z-[100] flex items-start justify-center pt-[10dvh] sm:pt-[12dvh] px-3 sm:px-4"
       style={{
-        background: "rgba(0, 0, 0, 0.62)",
-        backdropFilter: state.settings.reduceTransparency ? "none" : "blur(12px)",
-        WebkitBackdropFilter: state.settings.reduceTransparency ? "none" : "blur(12px)",
+        background: "rgba(9, 10, 14, 0.72)",
       }}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
-        className="w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[74dvh] pop"
+        className="w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[74dvh] pop"
         style={{
           background: "var(--panel)",
           borderColor: "var(--line)",
-          boxShadow: "0 25px 60px -15px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--line)",
+          boxShadow: "0 20px 50px rgba(0, 0, 0, 0.4)",
         }}
         onClick={(e) => e.stopPropagation()}
       >

@@ -70,9 +70,7 @@ export function DiffConflictModal({
       aria-modal="true"
       className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain animate-in fade-in duration-150"
       style={{
-        background: "rgba(0, 0, 0, 0.72)",
-        backdropFilter: "blur(12px) saturate(160%)",
-        WebkitBackdropFilter: "blur(12px) saturate(160%)",
+        background: "rgba(9, 10, 14, 0.72)",
       }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();

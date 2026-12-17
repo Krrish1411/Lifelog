@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calendar,
   CalendarPlus,
@@ -155,6 +155,8 @@ export function TasksView({
 
   const [query, setQuery] = useState("");
   const [quickInput, setQuickInput] = useState("");
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const quickInputRef = useRef<HTMLInputElement>(null);
   const [subtaskSchedule, setSubtaskSchedule] = useState<{
     taskId: string;
     subtaskId: string;
@@ -539,6 +541,48 @@ export function TasksView({
       return [...base].sort((a, b) => pw[a.priority] - pw[b.priority]);
     }
   }, [openTasks, state.tasks, isLifeLog, sel, query, today, sortMode]);
+
+  /* Keyboard Navigation on Open Tasks (J/K/Enter/Space/F/S/N) */
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const openTasks = list;
+      if (openTasks.length === 0) return;
+
+      const curIdx = selectedTaskId ? openTasks.findIndex((t) => t.id === selectedTaskId) : -1;
+
+      if (e.key === "j" || e.key === "J" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const nextIdx = curIdx < openTasks.length - 1 ? curIdx + 1 : 0;
+        setSelectedTaskId(openTasks[nextIdx].id);
+      } else if (e.key === "k" || e.key === "K" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const prevIdx = curIdx > 0 ? curIdx - 1 : openTasks.length - 1;
+        setSelectedTaskId(openTasks[prevIdx].id);
+      } else if (e.key === " " && curIdx !== -1) {
+        e.preventDefault();
+        toggleDone(openTasks[curIdx].id);
+      } else if (e.key === "Enter" && curIdx !== -1) {
+        e.preventDefault();
+        openTaskDialog({ taskId: openTasks[curIdx].id });
+      } else if ((e.key === "f" || e.key === "F") && curIdx !== -1) {
+        e.preventDefault();
+        requestFocus(openTasks[curIdx].id);
+      } else if ((e.key === "s" || e.key === "S") && curIdx !== -1) {
+        e.preventDefault();
+        openTaskDialog({ taskId: openTasks[curIdx].id });
+      } else if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        quickInputRef.current?.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [list, selectedTaskId, toggleDone, openTaskDialog, requestFocus]);
 
   const completed = useMemo(() => {
     if (isLifeLog) return [];
@@ -1219,10 +1263,11 @@ export function TasksView({
             <div className="flex items-center gap-2">
               <Zap size={14} className="text-[var(--accent)] shrink-0 ml-1" />
               <input
+                ref={quickInputRef}
                 type="text"
                 value={quickInput}
                 onChange={(e) => setQuickInput(e.target.value)}
-                placeholder="Quick add: Draft spec tomorrow at 2pm for 45m +Work #docs !high"
+                placeholder="Quick add: Draft spec tomorrow at 2pm for 45m +Work #docs !high (Press 'N')"
                 aria-label="Quick add task with natural language"
                 className="flex-1 min-w-0 bg-transparent border-none outline-none text-[13px] font-semibold text-[var(--text)] placeholder:text-[var(--mut)]/60"
               />
@@ -1852,6 +1897,7 @@ export function TasksView({
               sortMode={sortMode}
               tracked={trackedByTask.get(t.id) ?? 0}
               today={today}
+              isSelected={selectedTaskId === t.id}
               isDragging={activeDragTask === t.id}
               onDragStartTask={() => setActiveDragTask(t.id)}
               onDragEndTask={() => setActiveDragTask(null)}
@@ -2117,6 +2163,7 @@ function TaskCard({
   tracked,
   today,
   completedAt,
+  isSelected,
   isDragging,
   onDragStartTask,
   onDragEndTask,
@@ -2137,6 +2184,7 @@ function TaskCard({
   tracked: number;
   today: string;
   completedAt?: number | null;
+  isSelected?: boolean;
   isDragging?: boolean;
   onDragStartTask?: () => void;
   onDragEndTask?: () => void;
@@ -2251,6 +2299,7 @@ function TaskCard({
       }}
       className={cn(
         "card card-hover overflow-hidden group/card transition-all duration-150 relative w-full min-w-0",
+        isSelected && "ring-2 ring-[var(--accent)] border-[var(--accent)]",
         isDragging && "opacity-40 scale-[0.98] ring-2 ring-[var(--accent)] shadow-md"
       )}
       style={done ? { opacity: 0.92 } : undefined}

@@ -13,6 +13,7 @@ import {
 import type { ViewId } from "../types";
 import { triggerHaptic } from "../utils/native";
 import { scrollToPageTop, useBodyScrollLock } from "../utils/scrollLock";
+import { prefetchView } from "./shell/viewLoaders";
 
 interface MobileMoreSheetProps {
   open: boolean;
@@ -61,9 +62,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
     <div
       className="fixed inset-0 z-[100] flex flex-col justify-end md:hidden animate-fade-in"
       style={{
-        background: "rgba(0, 0, 0, 0.65)",
-        backdropFilter: "blur(6px)",
-        WebkitBackdropFilter: "blur(6px)",
+        background: "rgba(9, 10, 14, 0.72)",
       }}
       onClick={onClose}
     >
@@ -105,7 +104,9 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => handleSelect(item.id)}
-                className="flex items-center gap-3 p-3 rounded-2xl border transition-all active:scale-95 text-left cursor-pointer"
+                onMouseEnter={() => prefetchView(item.id)}
+                onFocus={() => prefetchView(item.id)}
+                className="flex items-center gap-3 p-3 rounded-xl border transition-all active:scale-95 text-left cursor-pointer"
                 style={{
                   background: isSelected ? "var(--accent-soft)" : "var(--panel2)",
                   borderColor: isSelected ? "var(--accent)" : "var(--line)",

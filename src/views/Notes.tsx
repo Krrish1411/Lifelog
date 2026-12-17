@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Bold, Check, CheckSquare, ChevronDown, ChevronRight, Code, Columns, Eye, Film, Folder, FolderOpen, FolderPlus, Heading1, Heading2,
+  Bold, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Code, Columns, Eye, Film, Folder, FolderOpen, FolderPlus, Heading1, Heading2,
   Highlighter, ImageIcon, Italic, Link2, List, ListOrdered, ListTodo,
   Lock, Maximize2, Mic, Minimize2, Minus, PanelLeft,
   Paperclip, Pencil, Pin, PinOff, Plus, Quote, Sparkles, Square, Strikethrough,
   Trash2, Underline, X, Loader2, BookOpen, Clock, FileText, Download, HelpCircle, FileDown, Calendar
 } from "lucide-react";
-import type { Attachment, Note } from "../types";
+import { LIFE_LOG_PROJECT_ID, type Attachment, type Note } from "../types";
 import { useApp } from "../store";
 import { deleteFromDb } from "../db/database";
 import { decryptText, encryptText } from "../utils/crypto";
 import { getActiveVaultKey } from "../security/masterKey";
-import { fmtClock, fmtDayShort, fmtNoteName, todayIso, uid, extractWikiLinks, download } from "../utils/core";
+import { addDaysIso, fmtClock, fmtDayShort, fmtDur, fmtNoteName, todayIso, trackedByDay, uid, extractWikiLinks, download } from "../utils/core";
 import { applyLinePrefix, applyWrap, renderMarkdown } from "../utils/markdown";
 import { consumeDailyNote } from "../utils/nav";
 import { useBodyScrollLock } from "../utils/scrollLock";
@@ -332,6 +332,53 @@ export function NotesView() {
           (selNote.day && n.outlinks?.includes(selNote.day)))
     );
   }, [state.notes, selNote]);
+
+  const [showDailySummary, setShowDailySummary] = useState(true);
+
+  const navigateDailyNote = (targetIso: string) => {
+    const existing = state.notes.find((n) => n.daily && n.day === targetIso);
+    loadedFor.current = null;
+    if (existing) {
+      setSelId(existing.id);
+    } else {
+      setSelId(`draft-daily-${targetIso}`);
+    }
+  };
+
+  const dailySummary = useMemo(() => {
+    if (!selNote?.daily || !selNote?.day) return null;
+    const day = selNote.day;
+    const tasks = state.tasks.filter(
+      (t) =>
+        (state.settings.showLifeLogProject !== false || t.projectId !== LIFE_LOG_PROJECT_ID) &&
+        (t.due === day || t.timeBlocks?.some((b) => b.date === day))
+    );
+    const doneTasks = tasks.filter((t) => t.done);
+    const focusMin = Math.round(trackedByDay(state.sessions).get(day) ?? 0);
+    const dayLog = state.dayLogs?.[day];
+    return {
+      tasks,
+      doneCount: doneTasks.length,
+      totalCount: tasks.length,
+      focusMin,
+      mood: dayLog?.energy ?? null,
+      moodEmoji: dayLog?.moodEmoji || dayLog?.mood || null,
+    };
+  }, [selNote?.daily, selNote?.day, state.tasks, state.sessions, state.dayLogs, state.settings.showLifeLogProject]);
+
+  const mentionedProjects = useMemo(() => {
+    const text = draft.text || "";
+    const found: typeof state.projects = [];
+    for (const p of state.projects) {
+      if (p.id === LIFE_LOG_PROJECT_ID && state.settings.showLifeLogProject === false) continue;
+      const escaped = p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const reg = new RegExp(`(?:^|[\\s+#])${escaped}(?=[\\s,;.!?]|$)`, "i");
+      if (reg.test(text)) {
+        found.push(p);
+      }
+    }
+    return found;
+  }, [draft.text, state.projects, state.settings.showLifeLogProject]);
   const allNoteTags = useMemo(() => {
     const s = new Set<string>();
     for (const n of state.notes) {
@@ -1296,6 +1343,41 @@ export function NotesView() {
             {/* Document Canvas (Obsidian / Notion Page) */}
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
               <div className="w-full max-w-none flex flex-col min-h-full px-3 sm:px-6 md:px-8 lg:px-12 pt-4 pb-8">
+                {/* Daily Note Auto-Chain Navigation */}
+                {selNote.daily && selNote.day && (
+                  <div className="flex items-center gap-1.5 mb-2.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => navigateDailyNote(addDaysIso(selNote.day!, -1))}
+                      className="chip !py-0.5 !px-2 text-[11px] font-semibold hover:border-[var(--accent)] cursor-pointer flex items-center gap-1 active:scale-95 transition-all"
+                      title="Previous Daily Note"
+                    >
+                      <ChevronLeft size={13} /> Yesterday
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateDailyNote(today)}
+                      className={cn(
+                        "chip !py-0.5 !px-2.5 text-[11px] font-bold cursor-pointer active:scale-95 transition-all",
+                        selNote.day === today
+                          ? "bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)]"
+                          : "hover:border-[var(--accent)]"
+                      )}
+                      title="Jump to Today's Daily Note"
+                    >
+                      Today
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateDailyNote(addDaysIso(selNote.day!, 1))}
+                      className="chip !py-0.5 !px-2 text-[11px] font-semibold hover:border-[var(--accent)] cursor-pointer flex items-center gap-1 active:scale-95 transition-all"
+                      title="Next Daily Note"
+                    >
+                      Tomorrow <ChevronRight size={13} />
+                    </button>
+                  </div>
+                )}
+
                 {/* Notion-style Page Icon Picker */}
                 <div className="relative text-3xl mb-1 select-none flex items-center gap-2">
                   <button
@@ -1454,6 +1536,49 @@ export function NotesView() {
                     </span>
                   )}
                 </div>
+
+                {/* Auto-embedded Daily Tasks & Focus Summary Card */}
+                {selNote.daily && selNote.day && dailySummary && (
+                  <div className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--panel2)] p-2.5 text-xs">
+                    <div
+                      className="flex items-center justify-between cursor-pointer select-none"
+                      onClick={() => setShowDailySummary((v) => !v)}
+                    >
+                      <div className="flex items-center gap-2 font-bold text-[var(--text)]">
+                        <span className="text-[var(--accent)]">📅</span>
+                        <span>Today's Tasks & Focus Summary</span>
+                        <span className="chip !py-0.2 text-[10px] font-mono tnum">
+                          {dailySummary.doneCount}/{dailySummary.totalCount} tasks · {fmtDur(dailySummary.focusMin)} focused
+                        </span>
+                      </div>
+                      <ChevronDown
+                        size={14}
+                        className={cn("text-[var(--mut)] transition-transform duration-200", showDailySummary && "rotate-180")}
+                      />
+                    </div>
+
+                    {showDailySummary && (
+                      <div className="mt-2.5 pt-2 border-t border-[var(--line)] space-y-1.5">
+                        {dailySummary.tasks.length === 0 ? (
+                          <p className="text-[var(--mut)] italic">No tasks scheduled for this day.</p>
+                        ) : (
+                          <div className="space-y-1 max-h-[140px] overflow-y-auto">
+                            {dailySummary.tasks.map((t) => (
+                              <div key={t.id} className="flex items-center gap-2 text-[11.5px]">
+                                <span className={cn("w-3.5 h-3.5 rounded flex items-center justify-center border text-[9px]", t.done ? "bg-[var(--ok)] text-white border-transparent" : "border-[var(--line)]")}>
+                                  {t.done ? "✓" : ""}
+                                </span>
+                                <span className={cn("truncate font-medium", t.done && "line-through opacity-60 text-[var(--mut)]")}>
+                                  {t.title}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Linked Tasks */}
                 {linkedTasks.length > 0 && (
@@ -1715,12 +1840,12 @@ export function NotesView() {
                   )}
                 </div>
 
-                {/* Two-Way Backlinks Panel (Linked Tasks + Incoming Note Mentions) */}
-                {(linkedTasks.length > 0 || incomingNoteMentions.length > 0) && (
+                {/* Two-Way Backlinks Panel (Linked Tasks + Incoming Note Mentions + Mentioned Projects) */}
+                {(linkedTasks.length > 0 || incomingNoteMentions.length > 0 || mentionedProjects.length > 0) && (
                   <div className="mt-6 pt-4 border-t border-[var(--line)] space-y-2.5">
                     <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--mut)]">
                       <Link2 size={12} className="text-[var(--accent)]" />
-                      <span>Two-Way Backlinks ({linkedTasks.length + incomingNoteMentions.length})</span>
+                      <span>Two-Way Backlinks ({linkedTasks.length + incomingNoteMentions.length + mentionedProjects.length})</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {linkedTasks.map((t) => (
@@ -1747,6 +1872,15 @@ export function NotesView() {
                           <FileText size={11} />
                           <span className="font-semibold">Mentioned in: {n.title}</span>
                         </button>
+                      ))}
+                      {mentionedProjects.map((p) => (
+                        <span
+                          key={p.id}
+                          className="chip text-[11px] !py-1 flex items-center gap-1.5"
+                        >
+                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: p.color || "var(--accent)" }} />
+                          <span className="font-semibold">{p.name}</span>
+                        </span>
                       ))}
                     </div>
                   </div>
@@ -1779,7 +1913,7 @@ export function NotesView() {
         <div className="fixed inset-0 z-50 flex overscroll-contain" role="dialog" aria-modal="true" aria-label="Folders and notes drawer">
           {/* Dimmed backdrop */}
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+            className="fixed inset-0 bg-black/70 transition-opacity animate-in fade-in duration-200"
             onClick={() => setDrawerOpen(false)}
           />
 

@@ -5,6 +5,7 @@ import type { MobileLayoutMode, ViewId } from "../types";
 import { triggerHaptic } from "../utils/native";
 import { scrollToPageTop } from "../utils/scrollLock";
 import { SPRING_SNAPPY } from "../utils/motion";
+import { prefetchView } from "./shell/viewLoaders";
 
 interface MobileBottomNavProps {
   currentView: ViewId;
@@ -59,6 +60,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           <button
             type="button"
             onClick={() => handleTab("dashboard")}
+            onMouseEnter={() => prefetchView("dashboard")}
+            onFocus={() => prefetchView("dashboard")}
             className="relative flex flex-col items-center justify-center flex-1 py-1 rounded-full transition-all active:scale-90 cursor-pointer"
             style={{
               color: currentView === "dashboard" ? "var(--accent)" : "var(--mut)",
@@ -82,6 +85,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           <button
             type="button"
             onClick={() => handleTab("tasks")}
+            onMouseEnter={() => prefetchView("tasks")}
+            onFocus={() => prefetchView("tasks")}
             className="relative flex flex-col items-center justify-center flex-1 py-1 rounded-full transition-all active:scale-90 cursor-pointer"
             style={{
               color: currentView === "tasks" ? "var(--accent)" : "var(--mut)",
@@ -123,6 +128,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           <button
             type="button"
             onClick={() => handleTab("focus")}
+            onMouseEnter={() => prefetchView("focus")}
+            onFocus={() => prefetchView("focus")}
             className="relative flex flex-col items-center justify-center flex-1 py-1 rounded-full transition-all active:scale-90 cursor-pointer"
             style={{
               color: currentView === "focus" ? "var(--accent)" : "var(--mut)",
@@ -195,6 +202,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       <button
         type="button"
         onClick={() => handleTab("dashboard")}
+        onMouseEnter={() => prefetchView("dashboard")}
+        onFocus={() => prefetchView("dashboard")}
         className="flex flex-col items-center justify-center flex-1 py-1 transition-transform active:scale-90 cursor-pointer"
         style={{
           color: currentView === "dashboard" ? "var(--accent)" : "var(--mut)",
@@ -216,6 +225,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       <button
         type="button"
         onClick={() => handleTab("tasks")}
+        onMouseEnter={() => prefetchView("tasks")}
+        onFocus={() => prefetchView("tasks")}
         className="flex flex-col items-center justify-center flex-1 py-1 transition-transform active:scale-90 cursor-pointer"
         style={{
           color: currentView === "tasks" ? "var(--accent)" : "var(--mut)",
@@ -255,6 +266,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       <button
         type="button"
         onClick={() => handleTab("focus")}
+        onMouseEnter={() => prefetchView("focus")}
+        onFocus={() => prefetchView("focus")}
         className="flex flex-col items-center justify-center flex-1 py-1 transition-transform active:scale-90 cursor-pointer"
         style={{
           color: currentView === "focus" ? "var(--accent)" : "var(--mut)",

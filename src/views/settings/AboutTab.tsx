@@ -1,7 +1,10 @@
-import { AlertCircle, CheckCircle2, Download, ExternalLink, Heart, Mail, RefreshCw, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { AlertCircle, CheckCircle2, Download, ExternalLink, Heart, Mail, Megaphone, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import type { AppVersionInfo } from "../../types";
 import { useApp } from "../../store";
 import { isBrowser, isLinux, isLinuxDesktop, isNativeMobile } from "../../utils/native";
+import { fetchRemoteNotice, getCachedNotice, type DeveloperNotice } from "../../services/noticeService";
+import { DeveloperNoticeModal } from "../../components/DeveloperNoticeModal";
 import { Btn, Labeled, Seg, TextInput, Toggle, cn } from "../../components/ui";
 import type { PatchSettingsFn, RenderSectionFn } from "./shared";
 
@@ -13,6 +16,7 @@ export function AboutTab({
   updateResult,
   checkForUpdates,
   onOpenUpdateModal,
+  onOpenSecurityAudit,
 }: {
   section: RenderSectionFn;
   patch: PatchSettingsFn;
@@ -25,9 +29,27 @@ export function AboutTab({
   };
   checkForUpdates: () => void;
   onOpenUpdateModal: () => void;
+  onOpenSecurityAudit?: () => void;
 }) {
   const { state, set, toast } = useApp();
   const s = state.settings;
+  const [noticeChecking, setNoticeChecking] = useState(false);
+  const [activeNotice, setActiveNotice] = useState<DeveloperNotice | null>(() => getCachedNotice());
+  const [noticeModalOpen, setNoticeModalOpen] = useState(false);
+
+  const handleCheckNotice = async () => {
+    setNoticeChecking(true);
+    try {
+      const { raw, active } = await fetchRemoteNotice({ ignoreDismissed: true });
+      const target = active ?? raw;
+      setActiveNotice(target);
+      setNoticeModalOpen(true);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not check developer notice", "err");
+    } finally {
+      setNoticeChecking(false);
+    }
+  };
 
   return (
     <>
@@ -295,6 +317,61 @@ export function AboutTab({
                 <span>{updateResult.errorMsg}</span>
               </div>
             )}
+
+            {onOpenSecurityAudit && (
+              <div className="flex items-center justify-between pt-2 border-t border-[var(--line)] text-[11.5px]">
+                <span className="flex items-center gap-1.5 text-[var(--mut)]">
+                  <ShieldCheck size={13} className="text-emerald-500" />
+                  <span>0 Hidden Cloud Calls — only 3 opt-in URLs exist.</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={onOpenSecurityAudit}
+                  className="font-bold text-[var(--accent)] hover:underline cursor-pointer"
+                >
+                  Inspect Network Audit →
+                </button>
+              </div>
+            )}
+          </div>
+        ),
+        true
+      )}
+
+      {section(
+        "Developer Notice",
+        "Check for creator announcements, feedback prompts, or reopen dismissed notices anytime.",
+        (
+          <div className="flex flex-col gap-3">
+            <div
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3.5"
+              style={{ borderColor: "var(--line)", background: "var(--bg)" }}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <Megaphone size={15} style={{ color: "var(--accent)" }} />
+                  <span className="text-[13px] font-bold">
+                    {activeNotice ? activeNotice.title : "Developer Notice Feed"}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11.5px] text-[var(--mut)] truncate">
+                  {activeNotice
+                    ? `${activeNotice.id} — ${activeNotice.message}`
+                    : "Fetches < 1 KB notice.json only when triggered or opted in daily."}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {activeNotice && (
+                  <Btn size="sm" variant="outline" onClick={() => setNoticeModalOpen(true)}>
+                    View Cached
+                  </Btn>
+                )}
+                <Btn size="sm" variant="primary" disabled={noticeChecking} onClick={handleCheckNotice}>
+                  <RefreshCw size={12} className={cn(noticeChecking && "animate-spin")} />
+                  {noticeChecking ? "Checking..." : "Check Developer Notice"}
+                </Btn>
+              </div>
+            </div>
           </div>
         ),
         true
@@ -439,6 +516,12 @@ export function AboutTab({
         ),
         true
       )}
+
+      <DeveloperNoticeModal
+        open={noticeModalOpen}
+        notice={activeNotice}
+        onClose={() => setNoticeModalOpen(false)}
+      />
     </>
   );
 }

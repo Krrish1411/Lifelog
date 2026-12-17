@@ -247,6 +247,69 @@ export function SecurityTab({
         ),
         true
       )}
+
+      {section(
+        "Network Calls Audit",
+        "Complete transparency report of every external URL LifeLog can ever contact.",
+        (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5">
+              <div className="flex items-center gap-2 text-emerald-500 font-bold text-[13px]">
+                <ShieldCheck size={16} />
+                <span>0 Hidden Cloud Calls</span>
+              </div>
+              <span className="chip !py-0.5 text-[10.5px] font-mono text-emerald-500 border-emerald-500/30">
+                Strict CSP Enforced
+              </span>
+            </div>
+
+            <div className="grid gap-2">
+              <div className="rounded-xl border p-3" style={{ borderColor: "var(--line)", background: "var(--bg)" }}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12.5px] font-bold">1. E2EE Device Sync (Optional · Off by default)</span>
+                  <span className="font-mono text-[10.5px] text-[var(--mut)]">ntfy.sh / ntfy.envs.net</span>
+                </div>
+                <p className="mt-1 text-[11.5px] text-[var(--mut)]">
+                  Only encrypted payloads &amp; ECDH public keys when Relay Sync mode is selected.{" "}
+                  <strong className="text-[var(--text)]">0 calls</strong> in Same-WiFi LAN or Off mode.
+                </p>
+              </div>
+
+              <div className="rounded-xl border p-3" style={{ borderColor: "var(--line)", background: "var(--bg)" }}>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[12.5px] font-bold">2. Update Checker (Opt-in · Max 1×/day)</span>
+                  <span className="font-mono text-[10.5px] text-[var(--mut)]">
+                    raw.githubusercontent.com/Krrish1411/Lifelog-Releases/main/version.json
+                  </span>
+                </div>
+                <p className="mt-1 text-[11.5px] text-[var(--mut)]">
+                  &lt; 1 KB JSON check (fallback: <span className="font-mono">krrish1411.github.io/Lifelog-Releases/version.json</span>).
+                </p>
+              </div>
+
+              <div className="rounded-xl border p-3" style={{ borderColor: "var(--line)", background: "var(--bg)" }}>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[12.5px] font-bold">3. Developer Notice (Opt-in · Max 1×/day)</span>
+                  <span className="font-mono text-[10.5px] text-[var(--mut)]">
+                    raw.githubusercontent.com/Krrish1411/Lifelog-Releases/main/notice.json
+                  </span>
+                </div>
+                <p className="mt-1 text-[11.5px] text-[var(--mut)]">
+                  &lt; 1 KB announcement JSON (fallback: <span className="font-mono">krrish1411.github.io/Lifelog-Releases/notice.json</span>).
+                </p>
+              </div>
+            </div>
+
+            <div className="text-[11.5px] font-semibold italic text-[var(--mut)]">
+              Zero analytics, zero crash reporting, zero remote fonts/CDNs, zero account logins, zero cloud database.
+            </div>
+          </div>
+        ),
+        true,
+        undefined,
+        false,
+        "0 Hidden Cloud Calls"
+      )}
     </>
   );
 }

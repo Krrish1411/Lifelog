@@ -1175,6 +1175,87 @@ export function CalendarView() {
     );
   })();
 
+  const todayPlannedMin = useMemo(() => {
+    const list = blocksByDay.get(today) ?? [];
+    return list.reduce((sum, b) => sum + (b.durationMin || 0), 0);
+  }, [blocksByDay, today]);
+
+  const todayLoggedMin = useMemo(() => {
+    return Math.round(trackedByDay(state.sessions).get(today) ?? 0);
+  }, [state.sessions, today]);
+
+  const overdueTasks = useMemo(() => {
+    return state.tasks.filter(
+      (t) =>
+        !t.done &&
+        t.due &&
+        t.due < today &&
+        (state.settings.showLifeLogProject !== false || t.projectId !== LIFE_LOG_PROJECT_ID)
+    );
+  }, [state.tasks, today, state.settings.showLifeLogProject]);
+
+  const handleAutoScheduleOverdue = useCallback(() => {
+    if (overdueTasks.length === 0) {
+      toast("No overdue tasks to schedule", "ok");
+      return;
+    }
+
+    const existingBlocks = blocksByDay.get(today) ?? [];
+    const occupied = existingBlocks
+      .map((b) => {
+        const s = timeToMin(b.time ?? "00:00");
+        return { start: s, end: s + (b.durationMin || 60) };
+      })
+      .sort((a, b) => a.start - b.start);
+
+    let cursor = Math.max(8 * 60, Math.ceil(nowMin / 15) * 15);
+    const updatedTasks = [...state.tasks];
+    let scheduledCount = 0;
+
+    for (const ot of overdueTasks) {
+      const dur = ot.durationMin || ot.estimateMin || 30;
+      let cand = cursor;
+      let found = false;
+
+      while (cand + dur <= 23 * 60) {
+        const collision = occupied.find(
+          (slot) => !(cand + dur <= slot.start || cand >= slot.end)
+        );
+        if (!collision) {
+          found = true;
+          break;
+        }
+        cand = Math.ceil(collision.end / 15) * 15;
+      }
+
+      if (found) {
+        const idx = updatedTasks.findIndex((t) => t.id === ot.id);
+        if (idx !== -1) {
+          updatedTasks[idx] = {
+            ...updatedTasks[idx],
+            due: today,
+            dueTime: minToTime(cand),
+            durationMin: dur,
+          };
+          occupied.push({ start: cand, end: cand + dur });
+          occupied.sort((a, b) => a.start - b.start);
+          cursor = cand + dur;
+          scheduledCount++;
+        }
+      }
+    }
+
+    if (scheduledCount > 0) {
+      set((s) => ({ ...s, tasks: updatedTasks }));
+      toast(
+        `Auto-scheduled ${scheduledCount} overdue task${scheduledCount > 1 ? "s" : ""} for today`,
+        "ok"
+      );
+    } else {
+      toast("No free calendar slots left today to schedule overdue tasks", "warn");
+    }
+  }, [overdueTasks, blocksByDay, today, nowMin, state.tasks, set, toast]);
+
   const handleTrayPointerDown = (
     e: React.PointerEvent,
     opts: {
@@ -1262,12 +1343,16 @@ export function CalendarView() {
           }}
           isTodayActive={isTodayActive}
           busyNow={busyNow?.title ?? null}
+          plannedMin={todayPlannedMin}
+          loggedMin={todayLoggedMin}
         />
         <Tray
           unscheduled={unscheduled}
           isHot={activeDragPreview?.currentZone === "tray"}
           onPointerStart={handleTrayPointerDown}
           justInteractedRef={justInteractedRef}
+          overdueCount={overdueTasks.length}
+          onAutoScheduleOverdue={handleAutoScheduleOverdue}
         />
         <div className="flex flex-col gap-3 w-full min-w-0">
           {scheduleDays.map((iso) => {
@@ -1501,12 +1586,16 @@ export function CalendarView() {
           }}
           isTodayActive={isTodayActive}
           busyNow={busyNow?.title ?? null}
+          plannedMin={todayPlannedMin}
+          loggedMin={todayLoggedMin}
         />
         <Tray
           unscheduled={unscheduled}
           isHot={activeDragPreview?.currentZone === "tray"}
           onPointerStart={handleTrayPointerDown}
           justInteractedRef={justInteractedRef}
+          overdueCount={overdueTasks.length}
+          onAutoScheduleOverdue={handleAutoScheduleOverdue}
         />
 
         <div className="card overflow-hidden w-full min-w-0 p-2">
@@ -1779,12 +1868,16 @@ export function CalendarView() {
         }}
         isTodayActive={isTodayActive}
         busyNow={busyNow?.title ?? null}
+        plannedMin={todayPlannedMin}
+        loggedMin={todayLoggedMin}
       />
       <Tray
         unscheduled={unscheduled}
         isHot={activeDragPreview?.currentZone === "tray"}
         onPointerStart={handleTrayPointerDown}
         justInteractedRef={justInteractedRef}
+        overdueCount={overdueTasks.length}
+        onAutoScheduleOverdue={handleAutoScheduleOverdue}
       />
 
       <div
@@ -1850,7 +1943,7 @@ export function CalendarView() {
 
           {/* 2. All-Day Row */}
           <div
-            className="sticky top-[34px] z-20 flex border-b bg-[var(--panel2)]/95 backdrop-blur-sm"
+            className="sticky top-[34px] z-20 flex border-b bg-[var(--panel2)]"
             style={{ borderColor: "var(--line)" }}
           >
             <div
@@ -2458,6 +2551,8 @@ function Header({
   onToday,
   isTodayActive,
   busyNow,
+  plannedMin,
+  loggedMin,
 }: {
   view: CalView;
   setView: (v: CalView) => void;
@@ -2466,6 +2561,8 @@ function Header({
   onToday: () => void;
   isTodayActive: boolean;
   busyNow: string | null;
+  plannedMin?: number;
+  loggedMin?: number;
 }) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 w-full">
@@ -2508,7 +2605,7 @@ function Header({
           </button>
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] font-medium" style={{ color: "var(--mut)" }}>
+        <div className="flex items-center gap-2 text-[11px] font-medium flex-wrap" style={{ color: "var(--mut)" }}>
           <span
             className={cn(
               "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold tracking-wide",
@@ -2524,6 +2621,10 @@ function Header({
               )}
             />
             {busyNow ? `Busy · ${busyNow}` : "Free now"}
+          </span>
+
+          <span className="chip !py-0.5 text-[10.5px] font-mono tnum">
+            Planned {fmtDur(plannedMin || 0)} / Logged {fmtDur(loggedMin || 0)}
           </span>
         </div>
       </div>
@@ -2550,6 +2651,8 @@ function Tray({
   isHot,
   onPointerStart,
   justInteractedRef,
+  overdueCount,
+  onAutoScheduleOverdue,
 }: {
   unscheduled: UnscheduledItem[];
   isHot: boolean;
@@ -2568,6 +2671,8 @@ function Tray({
     }
   ) => void;
   justInteractedRef: React.MutableRefObject<boolean>;
+  overdueCount?: number;
+  onAutoScheduleOverdue?: () => void;
 }) {
   const { state, openTaskDialog } = useApp();
   const [expandedTaskIds, setExpandedTaskIds] = useState<Set<string>>(() => new Set());
@@ -2589,12 +2694,24 @@ function Tray({
         isHot && "ring-2 ring-[var(--accent)] bg-[var(--accent-soft)]"
       )}
     >
-      <span
-        className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider transition-colors"
-        style={{ color: isHot ? "var(--accent)" : "var(--mut)" }}
-      >
-        <Inbox size={13} /> {isHot ? "Release to unblock time & return task" : `Drag to schedule (${unscheduled.length})`}
-      </span>
+      <div className="flex items-center gap-2 flex-wrap">
+        <span
+          className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider transition-colors"
+          style={{ color: isHot ? "var(--accent)" : "var(--mut)" }}
+        >
+          <Inbox size={13} /> {isHot ? "Release to unblock time & return task" : `Drag to schedule (${unscheduled.length})`}
+        </span>
+        {!!overdueCount && overdueCount > 0 && onAutoScheduleOverdue && (
+          <button
+            type="button"
+            onClick={onAutoScheduleOverdue}
+            className="chip !py-0.5 !px-2 text-[10.5px] font-bold text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer flex items-center gap-1 active:scale-95 transition-all"
+            title="Auto-place overdue tasks into today's open time slots"
+          >
+            <span>⚡ Auto-Schedule Overdue ({overdueCount})</span>
+          </button>
+        )}
+      </div>
       {unscheduled.length === 0 && !isHot && (
         <span className="text-[12px] font-semibold" style={{ color: "var(--mut)" }}>
           Everything is scheduled — drag blocks here to unblock time.

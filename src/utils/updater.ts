@@ -91,14 +91,28 @@ export async function fetchRemoteVersionInfo(): Promise<AppVersionInfo> {
   throw new Error("Could not reach the releases server. Verify your internet connection.");
 }
 
+const SKIPPED_VERSION_KEY = "lifelog_skipped_update_version";
+
+export function getSkippedVersion(): string | null {
+  if (typeof localStorage === "undefined") return null;
+  return localStorage.getItem(SKIPPED_VERSION_KEY);
+}
+
+export function setSkippedVersion(version: string | null): void {
+  if (typeof localStorage === "undefined") return;
+  if (!version) localStorage.removeItem(SKIPPED_VERSION_KEY);
+  else localStorage.setItem(SKIPPED_VERSION_KEY, version);
+}
+
 /**
  * Silent daily update checker executed on app startup.
  * Checks exactly once per calendar day (on the first launch of that day).
  * Consumes < 1 KB of compressed data per check.
- * Returns AppVersionInfo if a newer version is available.
+ * Returns AppVersionInfo if a newer, unskipped version is available.
  */
 export async function checkDailyUpdate(
-  currentVersion: string = APP_VERSION
+  currentVersion: string = APP_VERSION,
+  skippedVersion: string | null = getSkippedVersion()
 ): Promise<AppVersionInfo | null> {
   try {
     const todayDate = todayIso(); // "YYYY-MM-DD"
@@ -112,6 +126,10 @@ export async function checkDailyUpdate(
     const data = await fetchRemoteVersionInfo();
     if (typeof window !== "undefined") {
       localStorage.setItem(DAILY_CHECK_DATE_KEY, todayDate);
+    }
+
+    if (skippedVersion && data.version === skippedVersion) {
+      return null;
     }
 
     if (isNewerVersion(data.version, currentVersion)) {
