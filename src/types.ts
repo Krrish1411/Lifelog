@@ -7,6 +7,17 @@ export type Priority = "low" | "medium" | "high" | "urgent";
 export type LayoutMode = "planify" | "control" | "glass" | "zen" | "desk";
 export type MobileLayoutMode = "classic" | "liquid";
 export type ThemeMode = "dark" | "light";
+export type UiMode = "classic" | "softhour";
+export type SofthourTheme = "mocha" | "sage" | "blush" | "midnight" | "plum";
+export type AmbientScene =
+  | "auto"
+  | "aurora"
+  | "fireflies"
+  | "lanterns"
+  | "meadow"
+  | "campfire"
+  | "off";
+export type LifeRingPillar = "body" | "mind" | "life";
 export type FontPair = "inter" | "manrope" | "sora" | "outfit" | "plex" | "jakarta" | "nunito" | "system";
 export type TimerMode = "pomodoro" | "countdown" | "flow";
 export type ViewId =
@@ -82,6 +93,7 @@ export interface Task {
   order?: number; // manual ordering
   timeBlocks?: TaskTimeBlock[]; // multi-block calendar scheduling
   linkedNoteIds?: string[]; // bi-directional note links
+  pillar?: LifeRingPillar; // optional Body / Mind / Life ring override
 }
 
 export interface Project {
@@ -109,6 +121,7 @@ export interface Habit {
   dailyCounts?: Record<string, number>;
   linkedProjectId?: string | null;
   archived?: boolean;
+  pillar?: LifeRingPillar; // optional Body / Mind / Life ring override
 }
 
 export interface Folder {
@@ -177,6 +190,9 @@ export type TokenKey = "text" | "mut" | "panel" | "panel2" | "line" | "ok" | "wa
 export interface Settings {
   layout: LayoutMode;
   mobileLayout?: MobileLayoutMode;
+  uiMode: UiMode;
+  softhourTheme: SofthourTheme;
+  ambientScene: AmbientScene;
   themeMode: ThemeMode;
   designerTheme?: string;
   accent: string;
@@ -295,6 +311,7 @@ export interface Meta {
   lastGreetingDay: string | null;
   hasSeenWelcome?: boolean;
   hasCompletedNamePrompt?: boolean;
+  sundayResetFocus?: { text: string; weekStart: string; updatedAt: number } | null;
 }
 
 export interface State {
@@ -335,6 +352,9 @@ export const REPORT_WIDGETS: { key: string; label: string; desc: string }[] = [
 export const DEFAULT_SETTINGS: Settings = {
   layout: "planify",
   mobileLayout: "classic",
+  uiMode: "softhour",
+  softhourTheme: "midnight",
+  ambientScene: "auto",
   themeMode: "dark",
   accent: "#FF4D3D",
   bgDark: "#090A0E",
@@ -402,7 +422,7 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 declare const __APP_VERSION__: string | undefined;
-export const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "1.1.8";
+export const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "1.2.0";
 
 export interface AppVersionInfo {
   version: string;

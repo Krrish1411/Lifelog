@@ -452,13 +452,13 @@ export function Dashboard() {
 
       {/* 2. "Now / Up Next" Hero Strip */}
       {nowUpNext ? (
-        <div className="rounded-[12px] bg-[var(--panel)] border border-[var(--line)] border-l-[3px] border-l-[var(--accent)] px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+        <div className="rounded-[16px] bg-[var(--panel)] border border-[var(--line)] shadow-[var(--shadow)] px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <span
               className={cn(
                 "rounded-[6px] px-2 py-0.5 font-mono tabular-nums text-[11px] font-semibold shrink-0 border",
                 nowUpNext.isNow
-                  ? "bg-[var(--accent)] text-[#090A0E] border-[var(--accent)]"
+                  ? "bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)]"
                   : "bg-[var(--panel2)] text-[var(--accent)] border-[var(--line)]",
               )}
             >
@@ -474,13 +474,13 @@ export function Dashboard() {
           <button
             type="button"
             onClick={() => requestFocus(nowUpNext.task.id, nowUpNext.subtaskId ?? null)}
-            className="inline-flex items-center gap-2 bg-[var(--accent)] text-[#090A0E] font-semibold text-[13px] rounded-[8px] px-4 py-2 cursor-pointer transition-opacity hover:opacity-90 shrink-0"
+            className="inline-flex items-center gap-2 bg-[var(--accent)] text-[var(--on-accent)] font-semibold text-[13px] rounded-[8px] px-4 py-2 cursor-pointer transition-opacity hover:opacity-90 shrink-0"
           >
             <Play size={14} strokeWidth={2} fill="currentColor" /> Start focus
           </button>
         </div>
       ) : (
-        <div className="rounded-[12px] bg-[var(--panel)] border border-[var(--line)] border-l-[3px] border-l-[var(--accent)] px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+        <div className="rounded-[16px] bg-[var(--panel)] border border-[var(--line)] shadow-[var(--shadow)] px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-semibold text-[var(--text)]">
               {dueTasks[0] ? `Up next: ${dueTasks[0].title}` : "Clear schedule right now"}
@@ -494,7 +494,7 @@ export function Dashboard() {
           <button
             type="button"
             onClick={() => (dueTasks[0] ? requestFocus(dueTasks[0].id) : setView("focus"))}
-            className="inline-flex items-center gap-2 bg-[var(--accent)] text-[#090A0E] font-semibold text-[13px] rounded-[8px] px-4 py-2 cursor-pointer transition-opacity hover:opacity-90 shrink-0"
+            className="inline-flex items-center gap-2 bg-[var(--accent)] text-[var(--on-accent)] font-semibold text-[13px] rounded-[8px] px-4 py-2 cursor-pointer transition-opacity hover:opacity-90 shrink-0"
           >
             <Play size={14} strokeWidth={2} fill="currentColor" /> Start focus
           </button>
@@ -799,7 +799,7 @@ export function Dashboard() {
                       onClick={() => setFlashTab(v)}
                       className={cn(
                         "rounded-[6px] px-2.5 py-1 font-mono text-[11px] font-medium transition-colors cursor-pointer",
-                        flashTab === v ? "bg-[var(--accent)] text-[#090A0E]" : "text-[var(--mut)] hover:text-[var(--text)]",
+                        flashTab === v ? "bg-[var(--accent)] text-[var(--on-accent)]" : "text-[var(--mut)] hover:text-[var(--text)]",
                       )}
                     >
                       {l}

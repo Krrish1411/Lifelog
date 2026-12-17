@@ -197,6 +197,7 @@ function mergeState(raw: Partial<State>): State {
       lastGreetingDay: base.meta?.lastGreetingDay ?? null,
       hasSeenWelcome: base.meta?.hasSeenWelcome ?? false,
       hasCompletedNamePrompt: base.meta?.hasCompletedNamePrompt ?? false,
+      sundayResetFocus: base.meta?.sundayResetFocus ?? null,
     },
   };
 }

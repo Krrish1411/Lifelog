@@ -33,6 +33,7 @@ import {
   ReviewView,
   SettingsView,
   TasksView,
+  TodayRoom,
   WelcomeView,
   preloadCoreViews,
 } from "./shell/viewLoaders";
@@ -321,7 +322,15 @@ export function Shell() {
   const renderCorePane = (id: ViewId) => {
     switch (id) {
       case "dashboard":
-        return <Dashboard />;
+        return (
+          <Suspense fallback={null}>
+            {state.settings.uiMode !== "classic" ? (
+              <TodayRoom onNavigate={navigateView} />
+            ) : (
+              <Dashboard />
+            )}
+          </Suspense>
+        );
       case "tasks":
         return (
           <TasksView

@@ -70,6 +70,12 @@ const loadSettings = () => import("../../views/Settings").then((m) => ({ default
 const loadWelcome = () => import("../../views/Welcome").then((m) => ({ default: m.WelcomeView }));
 
 export const Dashboard = lazy(loadDashboard);
+export const TodayRoom = lazy(() =>
+  import("../softhour/TodayRoom").then((m) => ({ default: m.TodayRoom }))
+);
+export const SundayResetDrawer = lazy(() =>
+  import("../softhour/SundayResetDrawer").then((m) => ({ default: m.SundayResetDrawer }))
+);
 export const TasksView = lazy(loadTasks);
 export const FocusView = lazy(loadFocus);
 export const CalendarView = lazy(loadCalendar);
@@ -110,6 +116,14 @@ const VIEW_LOADER_MAP: Record<ViewId, () => Promise<unknown>> = {
   settings: loadSettings,
 };
 
+const loadTodayRoom = () =>
+  import("../softhour/TodayRoom").then((m) => ({ default: m.TodayRoom }));
+
+export function prefetchDashboardModes(): void {
+  void loadDashboard().catch(() => {});
+  void loadTodayRoom().catch(() => {});
+}
+
 const prefetchedViews = new Set<ViewId>();
 
 export function prefetchView(id: ViewId): void {
@@ -141,7 +155,8 @@ export function preloadCoreViews(): void {
   };
 
   schedule(() => {
-    const order: ViewId[] = ["tasks", "calendar", "notes", "habits", "focus"];
+    prefetchDashboardModes();
+    const order: ViewId[] = ["dashboard", "tasks", "calendar", "notes", "habits", "focus"];
     order.forEach((id, idx) => {
       window.setTimeout(() => prefetchView(id), idx * 120);
     });

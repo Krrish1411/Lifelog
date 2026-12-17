@@ -1,8 +1,13 @@
 {
-  "version": "1.1.8",
-  "releaseDate": "2026-09-23",
+  "version": "1.2.0",
+  "releaseDate": "2026-12-17",
   "minRequiredVersion": "1.0.0",
   "changelog": [
+    "✨ Softhour Studio Dual-Mode UI: 1-click toggle between Softhour Studio (5 AAA themes: Mocha, Sage, Blush, Midnight, Plum) and Classic Obsidian Matte",
+    "🌅 Living World Ambient Scenes & Life Rings: Pure-CSS Aurora, Lanterns, Meadow, Campfire & Fireflies scenes plus real-time Body, Mind & Life rings",
+    "💧 Tactile Liquid Habit Tiles & Offline Brain Dump: Tap habits for liquid wave fill feedback and capture @note, @habit, @log, or timed tasks straight from Today Room",
+    "🧘 10-Minute Sunday Reset & Auto Focus Logging: Guided weekly review with Monday carry-over and automatic Day Log session tracking",
+    "🧹 Single-Sidebar Canvas & Android IME Polish: Sticky top Settings tabs, collapsible Calendar Tasks drawer (shortcut T), zero card left-border stripes, and Capacitor 8 SystemBars CSS insets handling",
     "📱 Android Notification Stability & Zero Spam: Eliminated repeated 10-second re-posting to stop notification history spam (no more 5-7 duplicates per minute) and flickering; Android OS Chronometer counts down/up natively in hardware",
     "👆 Swipe-to-Dismiss Notifications: Made active timer notifications fully dismissable (ongoing: false, autoCancel: true) so you can swipe away the notification from your shade whenever you want",
     "🎨 Inter Normal Universal Default Font: Imported Inter (weights 400, 500, 600, 700) and set it as the universal default typeface across the entire app for clean, crisp legibility",

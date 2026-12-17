@@ -21,6 +21,9 @@ const config: CapacitorConfig = {
       backgroundColor: "#080b09",
       overlaysWebView: true,
     },
+    SystemBars: {
+      insetsHandling: "css",
+    },
     LocalNotifications: {
       smallIcon: "ic_stat_lifelog",
       iconColor: "#4fa3a5",

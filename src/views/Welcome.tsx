@@ -1567,7 +1567,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
               <p>
                 There are no cloud databases. There are no tracking pixels or advertising algorithms. LifeLog is 100% open source under the permissive MIT License. Full source code is completely public on GitHub for anyone to audit, fork, or improve. LifeLog writes directly to local SQLite WAL files on your machine. When you synchronize multiple devices, they communicate directly via encrypted peer-to-peer WebRTC sockets over your own local network.
               </p>
-              <p className="pt-2 text-xs sm:text-base italic text-[var(--text)] font-semibold border-l-4 border-[var(--accent)] pl-3 sm:pl-4">
+              <p className="pt-2 text-sm sm:text-lg sf-serif italic text-[var(--accent)]">
                 "LifeLog is designed to run for decades without requiring a single remote server to stay online. Thank you for choosing sovereign personal computing."
               </p>
             </div>

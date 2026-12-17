@@ -33,6 +33,7 @@ import {
   weekStartIso,
 } from "../utils/core";
 import { Btn, Modal, Seg, TextArea } from "../components/ui";
+import { SundayResetDrawer } from "../components/softhour/SundayResetDrawer";
 
 type Period = "this-week" | "last-week" | "this-month" | "last-month";
 
@@ -44,6 +45,7 @@ export function ReviewView() {
   const [period, setPeriod] = useState<Period>("this-week");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [historyOpen, setHistoryOpen] = useState<{ title: string; text: string | null } | null>(null);
+  const [resetDrawerOpen, setResetDrawerOpen] = useState(false);
 
   const carryOverTasks = useMemo(
     () =>
@@ -247,7 +249,10 @@ export function ReviewView() {
             Guided weekly &amp; monthly reflection encrypted directly into your vault.
           </p>
         </div>
-        <div className="w-full sm:w-auto overflow-x-auto scrollbar-none py-0.5 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto overflow-x-auto scrollbar-none py-0.5 min-w-0">
+          <Btn variant="soft" size="sm" onClick={() => setResetDrawerOpen(true)}>
+            <Sparkles size={13} /> 10-Min Sunday Reset
+          </Btn>
           <Seg
             options={[
               { value: "this-week", label: "This week" },
@@ -264,7 +269,7 @@ export function ReviewView() {
 
       {/* Carry-over Hero Strip */}
       {carryOverTasks.length > 0 && (
-        <div className="rounded-[12px] border border-[var(--line)] border-l-[3px] border-l-[var(--accent)] bg-[var(--panel)] flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+        <div className="rounded-[16px] border border-[var(--line)] bg-[var(--panel)] flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-semibold text-[var(--text)]">
               <span className="font-mono tabular-nums text-[var(--accent)]">{carryOverTasks.length}</span>{" "}
@@ -477,6 +482,8 @@ export function ReviewView() {
           </pre>
         )}
       </Modal>
+
+      <SundayResetDrawer open={resetDrawerOpen} onClose={() => setResetDrawerOpen(false)} />
     </div>
   );
 }

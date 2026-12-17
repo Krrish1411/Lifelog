@@ -1,7 +1,7 @@
 {
   "name": "lifelog",
   "productName": "LifeLog",
-  "version": "1.1.8",
+  "version": "1.2.0",
   "description": "LifeLog Sovereign Productivity Operating System",
   "author": {
     "name": "Krrish1411",
@@ -39,6 +39,7 @@
     "@capacitor/local-notifications": "^8.3.1",
     "@capacitor/share": "^9.0.2",
     "@capacitor/status-bar": "^8.0.3",
+    "@fontsource/instrument-serif": "^5.3.1",
     "@fontsource/inter": "^5.3.2",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@types/qrcode": "^1.5.6",

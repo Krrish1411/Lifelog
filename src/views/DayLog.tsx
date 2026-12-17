@@ -728,10 +728,7 @@ ${lifeHabitSection}
                     </div>
                     <div className="mt-0.5 text-[11.5px] text-[var(--mut)]">{ev.subtitle}</div>
                     {ev.noteQuote && (
-                      <div
-                        className="mt-1.5 border-l-2 pl-2.5 text-[12px] text-[var(--text)]"
-                        style={{ borderColor: ev.color }}
-                      >
+                      <div className="mt-1.5 rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] px-2.5 py-1.5 text-[12px] italic text-[var(--text)]">
                         “{ev.noteQuote}”
                       </div>
                     )}

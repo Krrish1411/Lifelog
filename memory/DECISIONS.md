@@ -12,3 +12,6 @@
 - Keep-alive `<div hidden={view !== id}>` core view cache: Preserves scroll position, decrypted note text, and expanded folders with instant sub-16ms view switching and zero `<ViewSkeleton>` reload flash.
 - Pure Node.js `http` + `crypto` for Same-WiFi direct LAN sync (`electron/lanSync.cjs`): Zero extra npm dependencies, zero internet calls, and ephemeral 30-minute auto-timeout for total local sovereignty.
 - Mathematical WCAG 2.1 AAA auto-contrast solver (`src/utils/autoContrast.ts`): Replaces 728 lines of manual hex tokens with automated contrast guarantees (≥ 7:1 text, ≥ 4.5:1 buttons) across all custom user accent colors.
+- Isolated `[data-ui-mode="softhour"]` CSS & `src/components/softhour/` (`src/styles/softhour.css`, self-hosted `@fontsource/instrument-serif`): Delivers 5 AAA themes, 41 GPU `@keyframes`, Life Rings, Liquid Habit Tiles, and Brain Dump routing while keeping 1-click instant rollback to Classic LifeLog intact with zero remote CDNs.
+- Capacitor 8 `SystemBars.insetsHandling: "css"` + `adjustNothing` + `%`/`px`/`vh` modal sizing: Eliminates Android double-IME bottom slab padding and keeps modals stable when the soft keyboard opens.
+- Sticky horizontal Settings tabs + collapsible Calendar `Tasks` drawer (`T`): Eliminates nested double-sidebars so desktop and mobile views use 100% of the available workspace width.

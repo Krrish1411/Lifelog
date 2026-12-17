@@ -173,10 +173,13 @@ export function SettingsView() {
         </p>
       </div>
 
-      <div className="flex flex-col md:flex-row items-start gap-5 w-full min-w-0">
-        {/* Left 220px Matte Category Rail */}
-        <aside className="w-full md:w-[220px] shrink-0 rounded-[12px] border border-[var(--line)] bg-[var(--sidebar)] p-2">
-          <nav aria-label="Settings categories" className="grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-col gap-1">
+      <div className="flex flex-col gap-4 w-full min-w-0">
+        {/* Sticky Horizontal Top Tab Strip (reclaims 220px on desktop, smooth scroll on mobile) */}
+        <div className="sticky top-0 z-20 -mx-1 px-1 py-1.5 bg-[var(--bg)] border-b border-[var(--line)]">
+          <nav
+            aria-label="Settings categories"
+            className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5"
+          >
             {TABS.map((t) => {
               const active = activeTab === t.id;
               const Icon = t.icon;
@@ -189,29 +192,22 @@ export function SettingsView() {
                     triggerHaptic("light");
                   }}
                   className={cn(
-                    "relative flex items-center gap-2.5 rounded-[8px] px-3 py-2 text-[12.5px] font-semibold transition-colors cursor-pointer select-none text-left border",
+                    "inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 border min-h-[38px]",
                     active
-                      ? "bg-[var(--panel2)] text-[var(--text)] border-[var(--line)]"
-                      : "border-transparent text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel)]"
+                      ? "bg-[var(--accent)] text-[var(--on-accent)] border-transparent shadow-sm"
+                      : "bg-[var(--panel)] text-[var(--mut)] border-[var(--line)] hover:text-[var(--text)] hover:bg-[var(--panel2)]"
                   )}
                 >
-                  {active && (
-                    <span className="hidden md:block absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-[var(--accent)]" />
-                  )}
-                  <Icon
-                    size={15}
-                    strokeWidth={1.75}
-                    className={cn("shrink-0", active ? "text-[var(--accent)]" : "text-[var(--mut)]")}
-                  />
-                  <span className="truncate">{t.label}</span>
+                  <Icon size={15} strokeWidth={1.8} className="shrink-0" />
+                  <span>{t.label}</span>
                 </button>
               );
             })}
           </nav>
-        </aside>
+        </div>
 
-        {/* Right Card Stack */}
-        <div className="flex-1 min-w-0 w-full flex flex-col gap-4">
+        {/* Full-Width Settings Content Stack */}
+        <div className="w-full min-w-0 flex flex-col gap-4">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2 rounded-[12px] border border-[var(--line)] bg-[var(--panel)]">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--mut)]" strokeWidth={1.75} />

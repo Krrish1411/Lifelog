@@ -172,10 +172,38 @@ export function FocusView() {
       pauses: live.pauses.map((p) => (p.resumeAt ? p : { ...p, resumeAt: ts })),
     };
 
-    set((s) => ({
-      ...s,
-      sessions: s.sessions.map((x) => (x.id === live.id ? finishedSession : x)),
-    }));
+    set((s) => {
+      const nextSessions = s.sessions.map((x) => (x.id === live.id ? finishedSession : x));
+      if (live.mode === "break" || mins < 1) {
+        return { ...s, sessions: nextSessions };
+      }
+      const focusTask = live.taskId ? s.tasks.find((t) => t.id === live.taskId) : null;
+      const focusLine = `⚡ Focused ${fmtDur(mins)} on ${focusTask?.title ?? "Open Flow"}`;
+      const dayKey = todayIso();
+      const prevLog = s.dayLogs[dayKey] ?? {
+        energy: null,
+        moodEmoji: null,
+        mood: "",
+        updatedAt: null,
+      };
+      const nextMood = prevLog.mood?.includes(focusLine)
+        ? prevLog.mood
+        : prevLog.mood?.trim()
+        ? `${prevLog.mood.trim()}\n${focusLine}`
+        : focusLine;
+      return {
+        ...s,
+        sessions: nextSessions,
+        dayLogs: {
+          ...s.dayLogs,
+          [dayKey]: {
+            ...prevLog,
+            mood: nextMood,
+            updatedAt: ts,
+          },
+        },
+      };
+    });
 
     cancelTimerEndNotification();
     triggerHaptic(kind === "done" ? "heavy" : "medium");
@@ -584,6 +612,15 @@ export function FocusView() {
         <div className="mx-auto flex w-full max-w-[520px] flex-1 flex-col items-center justify-center gap-6 px-4 py-8 min-w-0">
           {/* Precision Ring */}
           <div className="relative flex items-center justify-center w-[210px] h-[210px] sm:w-[260px] sm:h-[260px]">
+            {settings.uiMode !== "classic" && !settings.reduceMotion && (
+              <div
+                aria-hidden="true"
+                className={cn(
+                  "pointer-events-none absolute inset-3 rounded-full border-2 border-[var(--accent)] opacity-35",
+                  paused ? "sf-breathe-idle" : "sf-timer-pulse"
+                )}
+              />
+            )}
             <svg viewBox="0 0 260 260" className="rotate-[-90deg] w-full h-full">
               <circle cx="130" cy="130" r={R} fill="none" stroke="var(--line)" strokeWidth="6" />
               <circle
@@ -637,7 +674,7 @@ export function FocusView() {
             <button
               type="button"
               onClick={paused ? resume : pause}
-              className="inline-flex items-center gap-2 rounded-[8px] bg-[var(--accent)] text-[#090A0E] font-semibold text-[13px] px-6 py-2.5 cursor-pointer hover:opacity-90"
+              className="inline-flex items-center gap-2 rounded-[8px] bg-[var(--accent)] text-[var(--on-accent)] font-semibold text-[13px] px-6 py-2.5 cursor-pointer hover:opacity-90"
             >
               {paused ? <Play size={15} /> : <Pause size={15} />}
               {paused ? "Resume" : "Pause"}
@@ -861,6 +898,15 @@ export function FocusView() {
 
         {/* Precision SVG Progress Ring (260px desktop / 210px mobile) */}
         <div className="relative flex items-center justify-center w-[210px] h-[210px] sm:w-[260px] sm:h-[260px]">
+          {settings.uiMode !== "classic" && !settings.reduceMotion && (
+            <div
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute inset-3 rounded-full border-2 border-[var(--accent)] opacity-30",
+                live && !paused ? "sf-timer-pulse" : "sf-breathe-idle"
+              )}
+            />
+          )}
           <svg viewBox="0 0 260 260" className="rotate-[-90deg] w-full h-full pointer-events-none select-none">
             <circle cx="130" cy="130" r={R} fill="none" stroke="var(--line)" strokeWidth="6" />
             <circle
@@ -928,7 +974,7 @@ export function FocusView() {
               <button
                 type="button"
                 onClick={paused ? resume : pause}
-                className="inline-flex items-center gap-2 rounded-[8px] bg-[var(--accent)] text-[#090A0E] font-semibold text-[13.5px] px-6 py-2.5 cursor-pointer hover:opacity-90"
+                className="inline-flex items-center gap-2 rounded-[8px] bg-[var(--accent)] text-[var(--on-accent)] font-semibold text-[13.5px] px-6 py-2.5 cursor-pointer hover:opacity-90"
               >
                 {paused ? <Play size={15} /> : <Pause size={15} />}
                 {paused ? "Resume" : "Pause"}

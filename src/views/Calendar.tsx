@@ -218,6 +218,7 @@ export function CalendarView() {
   const [view, setView] = useState<CalView>("schedule");
   const [anchor, setAnchor] = useState(todayIso());
   const [selectedDay, setSelectedDay] = useState(todayIso());
+  const [trayOpen, setTrayOpen] = useState(false);
 
   const dragRef = useRef<DragSession | null>(null);
   const [activeDragPreview, setActiveDragPreview] = useState<DragPreviewState | null>(null);
@@ -252,6 +253,28 @@ export function CalendarView() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === "t" || e.key === "T") {
+        e.preventDefault();
+        setTrayOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const stopAutoScroll = useCallback(() => {
     if (autoScrollRafRef.current !== null) {
@@ -1345,16 +1368,21 @@ export function CalendarView() {
           busyNow={busyNow?.title ?? null}
           plannedMin={todayPlannedMin}
           loggedMin={todayLoggedMin}
+          trayOpen={trayOpen}
+          onToggleTray={() => setTrayOpen((v) => !v)}
+          unscheduledCount={unscheduled.length}
         />
         <div className="flex flex-col lg:flex-row lg:items-start gap-3 w-full min-w-0">
-          <Tray
-            unscheduled={unscheduled}
-            isHot={activeDragPreview?.currentZone === "tray"}
-            onPointerStart={handleTrayPointerDown}
-            justInteractedRef={justInteractedRef}
-            overdueCount={overdueTasks.length}
-            onAutoScheduleOverdue={handleAutoScheduleOverdue}
-          />
+          {(trayOpen || activeDragPreview?.currentZone === "tray") && (
+            <Tray
+              unscheduled={unscheduled}
+              isHot={activeDragPreview?.currentZone === "tray"}
+              onPointerStart={handleTrayPointerDown}
+              justInteractedRef={justInteractedRef}
+              overdueCount={overdueTasks.length}
+              onAutoScheduleOverdue={handleAutoScheduleOverdue}
+            />
+          )}
           <div className="flex flex-col gap-2.5 flex-1 min-w-0">
             {scheduleDays.map((iso) => {
               const blocks = blocksByDay.get(iso) ?? [];
@@ -1369,8 +1397,8 @@ export function CalendarView() {
                 <div
                   key={iso}
                   className={cn(
-                    "rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-3 w-full min-w-0 flex flex-col gap-2 transition-colors",
-                    isToday && "border-l-[3px] border-l-[var(--accent)]"
+                    "rounded-[16px] border border-[var(--line)] bg-[var(--panel)] p-3 w-full min-w-0 flex flex-col gap-2 transition-colors",
+                    isToday && "ring-1 ring-[var(--accent)] bg-[var(--accent-soft)]"
                   )}
                 >
                 <div
@@ -1588,16 +1616,21 @@ export function CalendarView() {
           busyNow={busyNow?.title ?? null}
           plannedMin={todayPlannedMin}
           loggedMin={todayLoggedMin}
+          trayOpen={trayOpen}
+          onToggleTray={() => setTrayOpen((v) => !v)}
+          unscheduledCount={unscheduled.length}
         />
         <div className="flex flex-col lg:flex-row lg:items-start gap-3 w-full min-w-0">
-          <Tray
-            unscheduled={unscheduled}
-            isHot={activeDragPreview?.currentZone === "tray"}
-            onPointerStart={handleTrayPointerDown}
-            justInteractedRef={justInteractedRef}
-            overdueCount={overdueTasks.length}
-            onAutoScheduleOverdue={handleAutoScheduleOverdue}
-          />
+          {(trayOpen || activeDragPreview?.currentZone === "tray") && (
+            <Tray
+              unscheduled={unscheduled}
+              isHot={activeDragPreview?.currentZone === "tray"}
+              onPointerStart={handleTrayPointerDown}
+              justInteractedRef={justInteractedRef}
+              overdueCount={overdueTasks.length}
+              onAutoScheduleOverdue={handleAutoScheduleOverdue}
+            />
+          )}
           <div className="flex flex-col gap-3 flex-1 min-w-0">
             <div className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] overflow-hidden w-full min-w-0 p-2">
           <div
@@ -1873,21 +1906,26 @@ export function CalendarView() {
         busyNow={busyNow?.title ?? null}
         plannedMin={todayPlannedMin}
         loggedMin={todayLoggedMin}
+        trayOpen={trayOpen}
+        onToggleTray={() => setTrayOpen((v) => !v)}
+        unscheduledCount={unscheduled.length}
       />
       <div className="flex flex-col lg:flex-row lg:items-start gap-3 w-full min-w-0">
-        <Tray
-          unscheduled={unscheduled}
-          isHot={activeDragPreview?.currentZone === "tray"}
-          onPointerStart={handleTrayPointerDown}
-          justInteractedRef={justInteractedRef}
-          overdueCount={overdueTasks.length}
-          onAutoScheduleOverdue={handleAutoScheduleOverdue}
-        />
+        {(trayOpen || activeDragPreview?.currentZone === "tray") && (
+          <Tray
+            unscheduled={unscheduled}
+            isHot={activeDragPreview?.currentZone === "tray"}
+            onPointerStart={handleTrayPointerDown}
+            justInteractedRef={justInteractedRef}
+            overdueCount={overdueTasks.length}
+            onAutoScheduleOverdue={handleAutoScheduleOverdue}
+          />
+        )}
 
         <div
           ref={timelineScrollerRef}
           className={cn(
-            "rounded-[12px] border border-[var(--line)] bg-[var(--panel)] flex-1 min-w-0 max-h-[calc(100dvh-220px)] sm:max-h-[calc(100dvh-185px)] overflow-y-auto scrollbar-none",
+            "rounded-[12px] border border-[var(--line)] bg-[var(--panel)] flex-1 min-w-0 max-h-[calc(100vh-210px)] sm:max-h-[calc(100vh-175px)] overflow-y-auto scrollbar-none",
             view === "day" ? "overflow-x-hidden" : "overflow-x-auto"
           )}
         >
@@ -2563,6 +2601,9 @@ function Header({
   busyNow,
   plannedMin,
   loggedMin,
+  trayOpen,
+  onToggleTray,
+  unscheduledCount,
 }: {
   view: CalView;
   setView: (v: CalView) => void;
@@ -2573,6 +2614,9 @@ function Header({
   busyNow: string | null;
   plannedMin?: number;
   loggedMin?: number;
+  trayOpen: boolean;
+  onToggleTray: () => void;
+  unscheduledCount: number;
 }) {
   return (
     <div className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] px-3 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 w-full">
@@ -2639,7 +2683,24 @@ function Header({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 ml-auto sm:ml-0">
+      <div className="flex items-center gap-2 ml-auto sm:ml-0 flex-wrap">
+        <button
+          type="button"
+          onClick={onToggleTray}
+          data-testid="calendar-tasks-drawer-toggle"
+          aria-expanded={trayOpen}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0",
+            trayOpen
+              ? "bg-[var(--accent)] text-[var(--on-accent)] border-transparent"
+              : "bg-[var(--panel)] text-[var(--text)] border-[var(--line)] hover:bg-[var(--panel2)]"
+          )}
+          title="Toggle Unscheduled Tasks Drawer (T)"
+        >
+          <Inbox size={14} />
+          <span>Tasks</span>
+          <span className="font-mono text-[11px] opacity-80">{unscheduledCount}</span>
+        </button>
         <Seg
           options={[
             { value: "schedule", label: "Schedule" },
@@ -2700,7 +2761,7 @@ function Tray({
     <aside
       data-calendar-tray="true"
       className={cn(
-        "rounded-[12px] border border-[var(--line)] bg-[var(--sidebar)] flex flex-col gap-2.5 p-3 w-full lg:w-[250px] shrink-0 lg:sticky lg:top-[20px] lg:max-h-[calc(100dvh-185px)] lg:overflow-y-auto transition-colors",
+        "rounded-[16px] border border-[var(--line)] bg-[var(--panel)] flex flex-col gap-2.5 p-3 w-full lg:w-[270px] shrink-0 lg:sticky lg:top-[20px] lg:max-h-[calc(100vh-185px)] lg:overflow-y-auto transition-colors",
         isHot && "ring-2 ring-[var(--accent)] bg-[var(--accent-soft)]"
       )}
     >

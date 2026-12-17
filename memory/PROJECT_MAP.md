@@ -1,20 +1,23 @@
 # Project Map
 
 ## Tech Stack
-- Frontend: React 18 + TypeScript + Vite 6 + Tailwind CSS v4 + Framer Motion (Obsidian Matte & Warm Alabaster solid matte tokens, 0 blur/gradients, 0 CDN, 0 telemetry)
+- Frontend: React 18 + TypeScript + Vite 6 + Tailwind CSS v4 + Framer Motion + Dual-Mode UI (`Softhour Studio` & Classic Obsidian Matte / Warm Alabaster, 0 `backdrop-filter`, 0 CDN, 0 telemetry, self-hosted `@fontsource/instrument-serif`)
 - Database: `sql.js` (SQLite WASM + IndexedDB in browser), native SQLite in Electron, Capacitor on Android
-- Testing: Vitest (`vitest run` on Node environment, 8 suites, 35 tests)
+- Testing: Vitest (`vitest run` on Node environment, 10 suites, 43 tests)
 - Packaging: GitHub Pages (web), Electron (`electron/`), Capacitor (`android/`)
 
 ## Folder Structure
 - `src/`: React views, components, store, crypto, P2P sync, SQLite drivers
   - `src/components/shell/`: Modular shell architecture (`Shell.tsx` coordinator, `Sidebar.tsx`, `TopBar.tsx`, `MiniTimerPill.tsx`, `ZenHome.tsx`, `ShellChrome.tsx`, `ShellOverlays.tsx`, `viewLoaders.ts`)
-  - `src/views/settings/`: 2-column category rail Settings (`Settings.tsx`) & tabs (`AppearanceTab`, `SyncTab`, `SecurityTab`, `DataBackupTab`, `ShortcutsTab`, `AboutTab`, `shared`)
+  - `src/components/softhour/`: Softhour Studio modules (`TodayRoom`, `AmbientWorldBanner`, `LifeRingsWidget`, `LiquidHabitTile`, `BrainDumpBar`, `SundayResetDrawer`, `UiModeSwitchPill`)
+  - `src/styles/softhour.css`: Scoped `[data-ui-mode="softhour"]` 5-theme AAA stylesheet + 41 pure-CSS GPU `@keyframes`
+  - `src/views/settings/`: Sticky horizontal top pill tab Settings (`Settings.tsx`) & tabs (`AppearanceTab`, `SyncTab`, `SecurityTab`, `DataBackupTab`, `ShortcutsTab`, `AboutTab`, `shared`)
   - `src/services/noticeService.ts`: Opt-in remote Developer Notice checker & dismissal manager
   - `src/utils/autoContrast.ts`: Mathematical WCAG 2.1 AAA luminance & contrast solver with eye-comfort softening
+  - `src/utils/lifeRings.ts` & `src/utils/brainDumpRouter.ts`: Pure 3-Ring Body/Mind/Life calculator and offline NLP `@note`/`@habit`/`@log`/task router
   - `src/sync/lanSyncClient.ts`: Same-WiFi direct LAN sync client (pairing, token auth, ECDH P-256 + AES-256-GCM)
   - `src/utils/motion.ts`: Spring presets, route/modal variants, `useEscapeLayer` LIFO Escape stack
-  - `src/__tests__/`: Vitest unit tests (`syncCrypto`, `autoContrast`, `noticeService`, `calendarGeometry`, `calendarSync`, `habitStreaks`, `cascadeDelete`, `recurringTasks`)
+  - `src/__tests__/`: Vitest unit tests (`syncCrypto`, `autoContrast`, `noticeService`, `calendarGeometry`, `calendarSync`, `habitStreaks`, `cascadeDelete`, `recurringTasks`, `lifeRings`, `brainDumpRouter`)
 - `public/`: Static assets (`notice.json`, `sql-wasm-browser.wasm`, `sql-wasm.wasm`, `manifest.json`, `sw.js`, icons)
 - `electron/`: Desktop main/preload/db files + `lanSync.cjs` (ephemeral local HTTP/ECDH P-256/AES-256-GCM sync server using built-in `http` + `crypto`)
 - `android/`: Capacitor Android project (`MainActivity.java` edge-to-edge insets, ProGuard rules)

@@ -67,7 +67,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full rounded-t-3xl border-t p-5 shadow-2xl flex flex-col max-h-[85dvh] overflow-y-auto animate-slide-up"
+        className="w-full rounded-t-3xl border-t p-5 shadow-2xl flex flex-col max-h-[90%] overflow-y-auto animate-slide-up"
         style={{
           background: "var(--panel)",
           borderColor: "var(--line)",

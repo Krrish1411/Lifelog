@@ -242,7 +242,7 @@ export function OnboardingTourModal({ open, onClose }: OnboardingTourModalProps)
         </div>
 
         {/* Content Body */}
-        <div className="p-6 space-y-4 max-h-[60dvh] overflow-y-auto">
+        <div className="p-6 space-y-4 max-h-[68%] overflow-y-auto">
           <p className="text-sm font-medium text-[var(--mut)]">
             {slide.tagline}
           </p>

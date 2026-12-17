@@ -461,7 +461,7 @@ export function TaskDialog() {
 
           {/* Right Slide-Over Inspector (desktop) / Bottom Sheet (mobile) */}
           <aside
-            className="relative z-10 flex w-full md:w-[400px] max-h-[90dvh] md:max-h-full md:h-full flex-col rounded-t-[12px] md:rounded-none border-t md:border-t-0 md:border-l border-[var(--line)] bg-[var(--panel)] overflow-hidden"
+            className="relative z-10 flex w-full md:w-[400px] max-h-[96%] md:max-h-full md:h-full flex-col rounded-t-[12px] md:rounded-none border-t md:border-t-0 md:border-l border-[var(--line)] bg-[var(--panel)] overflow-hidden"
             style={{
               paddingTop: "env(safe-area-inset-top, 0px)",
               paddingBottom: "env(safe-area-inset-bottom, 0px)",

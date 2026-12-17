@@ -627,12 +627,14 @@ export function ReportsView() {
         ].map((kpi) => (
           <div
             key={kpi.label}
-            className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-4 flex flex-col justify-between gap-1.5 min-w-0"
-            style={{ borderLeftWidth: 3, borderLeftColor: kpi.accent }}
+            className="rounded-[16px] border border-[var(--line)] bg-[var(--panel)] p-4 flex flex-col justify-between gap-1.5 min-w-0"
           >
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--mut)] truncate">
-              {kpi.label}
-            </span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: kpi.accent }} />
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--mut)] truncate">
+                {kpi.label}
+              </span>
+            </div>
             <div className="font-mono tabular-nums text-[26px] font-semibold leading-tight text-[var(--text)] truncate">
               {kpi.value}
             </div>

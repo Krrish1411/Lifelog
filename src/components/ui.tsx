@@ -108,7 +108,7 @@ export function Modal({
           style={{
             background: "rgba(9, 10, 14, 0.72)",
             zIndex,
-            paddingTop: compact ? "16px" : "max(calc(var(--safe-top, 0px) + 12px), 3dvh)",
+            paddingTop: compact ? "16px" : "max(calc(var(--safe-top, 0px) + 12px), 24px)",
             paddingBottom: compact ? "16px" : "max(calc(var(--safe-bottom, 0px) + 16px), 24px)",
           }}
           onMouseDown={(e) => e.target === e.currentTarget && onClose()}
@@ -120,7 +120,7 @@ export function Modal({
             exit="exit"
             className={cn(
               "w-full rounded-[12px] border flex flex-col overflow-hidden",
-              compact ? "max-h-[85dvh] my-auto" : "max-h-[90dvh]"
+              compact ? "max-h-[90%] my-auto" : "max-h-[96%]"
             )}
             style={{
               maxWidth: `min(${typeof targetWidth === "number" ? `${targetWidth}px` : targetWidth}, calc(100vw - 24px))`,

@@ -6,6 +6,7 @@ node_modules/
 # Web Build Output
 dist/
 release/
+public/assets/aistudio/
 
 
 # Android build & local settings

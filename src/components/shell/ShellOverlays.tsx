@@ -1,10 +1,15 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Quote, Search, Sparkles, Trash2 } from "lucide-react";
-import type { Task } from "../../types";
 import { APP_VERSION, QUOTES } from "../../types";
 import { useApp } from "../../store";
-import { fmtDateLong, greetingFor, sessionMinutes, todayIso, uid } from "../../utils/core";
-import { parseNaturalLanguageTask } from "../../utils/nlp";
+import { fmtDateLong, greetingFor, sessionMinutes, todayIso } from "../../utils/core";
+import {
+  buildQuickHabitFromName,
+  createPlainNoteShell,
+  routeBrainDump,
+} from "../../utils/brainDumpRouter";
+import { encryptText } from "../../utils/crypto";
+import { getActiveVaultKey } from "../../security/masterKey";
 import { checkDailyUpdate } from "../../utils/updater";
 import { checkDailyNotice, type DeveloperNotice } from "../../services/noticeService";
 import { playHabitChime, playTimerToggleSound } from "../../utils/audio";
@@ -179,38 +184,87 @@ export function ShellOverlays({
   };
 
   const handleQuickCapture = useCallback(
-    (raw: string) => {
-      const trimmed = raw.trim();
-      if (!trimmed) return;
-      const parsed = parseNaturalLanguageTask(trimmed);
-      const matchedProject = parsed.project
-        ? state.projects.find((p) => p.name.toLowerCase() === parsed.project!.toLowerCase())
-        : null;
-      const task: Task = {
-        id: uid(),
-        projectId: matchedProject?.id ?? state.projects[0]?.id ?? "p",
-        title: parsed.cleanTitle || trimmed,
-        notes: "",
-        emoji: null,
-        priority: parsed.priority ?? "medium",
-        tags: parsed.tags ?? [],
-        estimateMin: parsed.durationMin ?? 30,
-        due: parsed.due ?? todayIso(),
-        dueTime: parsed.dueTime ?? null,
-        durationMin: parsed.durationMin ?? 30,
-        snoozedUntil: null,
-        done: false,
-        doneAt: null,
-        createdAt: Date.now(),
-        subtasks: [],
-        recurrence: null,
-        completions: [],
-        privateNote: null,
-      };
-      set((s) => ({ ...s, tasks: [task, ...s.tasks] }));
-      toast(`Captured "${task.title}"`, "ok");
+    async (raw: string) => {
+      const today = todayIso();
+      const routed = routeBrainDump(raw, {
+        projects: state.projects,
+        today,
+        defaultDurationMin: state.settings.pomodoroMin || 25,
+      });
+      if (!routed) return;
+
+      if (routed.kind === "task" && routed.task) {
+        const task = routed.task;
+        set((s) => ({ ...s, tasks: [task, ...s.tasks] }));
+        toast(`Captured "${task.title}"`, "ok");
+        return;
+      }
+
+      if (routed.kind === "habit" && routed.habitName) {
+        const existing = state.habits.find(
+          (h) => !h.archived && h.name.toLowerCase() === routed.habitName!.toLowerCase()
+        );
+        if (existing) {
+          const done = existing.completions.includes(today);
+          if (!done) playHabitChime();
+          else playTimerToggleSound(true);
+          set((s) => ({
+            ...s,
+            habits: s.habits.map((h) =>
+              h.id === existing.id
+                ? {
+                    ...h,
+                    completions: done
+                      ? h.completions.filter((d) => d !== today)
+                      : [...h.completions, today],
+                  }
+                : h
+            ),
+          }));
+          toast(done ? `Unchecked "${existing.name}"` : `Logged "${existing.name}" today`, done ? "warn" : "ok");
+        } else {
+          const created = buildQuickHabitFromName(routed.habitName, state.habits.length);
+          playHabitChime();
+          set((s) => ({ ...s, habits: [...s.habits, created] }));
+          toast(`Created habit "${created.name}"`, "ok");
+        }
+        return;
+      }
+
+      if (routed.kind === "log" && routed.logText) {
+        set((s) => {
+          const prev = s.dayLogs[today] ?? { energy: null, moodEmoji: null, mood: "", updatedAt: null };
+          const mood = prev.mood?.trim() ? `${prev.mood.trim()}\n${routed.logText}` : routed.logText!;
+          return {
+            ...s,
+            dayLogs: {
+              ...s.dayLogs,
+              [today]: { ...prev, mood, updatedAt: Date.now() },
+            },
+          };
+        });
+        toast("Added to today's Day Log", "ok");
+        return;
+      }
+
+      if (routed.kind === "note" && routed.noteTitle) {
+        const folderId = state.folders.find((f) => f.id === "f-ideas" || f.name.toLowerCase() === "ideas")?.id ?? "f-ideas";
+        const shell = createPlainNoteShell(routed.noteTitle, folderId);
+        const key = await getActiveVaultKey();
+        const blob = await encryptText(key, routed.noteBody || "");
+        set((s) => ({
+          ...s,
+          folders: s.folders.some((f) => f.id === folderId)
+            ? s.folders
+            : [...s.folders, { id: folderId, name: "Ideas" }],
+          notes: [{ ...shell, blob }, ...s.notes],
+        }));
+        setPendingNoteId(shell.id);
+        setView("notes");
+        toast(`Created note "${shell.title}"`, "ok");
+      }
     },
-    [state.projects, set, toast]
+    [state.projects, state.habits, state.folders, state.settings.pomodoroMin, set, toast, setPendingNoteId, setView]
   );
 
   // Android Native Hardware Back Button Handler
@@ -435,10 +489,7 @@ export function ShellOverlays({
               {fmtDateLong(new Date())}
             </div>
           </div>
-          <div
-            className="w-full rounded-xl border p-4 border-l-4 bg-[var(--panel2)]"
-            style={{ borderColor: "var(--line)", borderLeftColor: "var(--accent)" }}
-          >
+          <div className="w-full rounded-[14px] border border-[var(--line)] p-4 bg-[var(--panel2)]">
             <div className="flex items-start gap-3">
               <Quote size={20} className="mt-0.5 shrink-0" style={{ color: "var(--accent)" }} />
               <p className="font-display text-[15.5px] font-semibold leading-relaxed" style={{ color: "var(--text)" }}>
@@ -613,6 +664,19 @@ export function ShellOverlays({
               setView("notes");
             }}
             onToggleTheme={onToggleTheme}
+            onToggleUiMode={() => {
+              const nextMode = state.settings.uiMode === "classic" ? "softhour" : "classic";
+              set((s) => ({
+                ...s,
+                settings: { ...s.settings, uiMode: nextMode },
+              }));
+              toast(
+                nextMode === "softhour"
+                  ? "Switched to Softhour Studio"
+                  : "Switched to Classic LifeLog UI",
+                "ok"
+              );
+            }}
           />
         </Suspense>
       )}

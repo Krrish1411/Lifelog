@@ -17,6 +17,7 @@ import {
   weekStartIso,
 } from "../utils/core";
 import { playHabitChime, playTimerToggleSound } from "../utils/audio";
+import { LiquidHabitTile } from "../components/softhour/LiquidHabitTile";
 import { Btn, ColorPicker, EmojiPicker, EmptyState, Labeled, Modal, TextInput, cn } from "../components/ui";
 
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -309,6 +310,34 @@ export function HabitsView() {
           </Btn>
         </div>
       </div>
+
+      {state.settings.uiMode !== "classic" && visibleHabits.filter((h) => !h.archived).length > 0 && (
+        <section
+          className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-4"
+          style={{ contain: "layout paint style" }}
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[13px] font-semibold text-[var(--text)]">
+              Today&apos;s Liquid Check-In
+            </span>
+            <span className="font-mono tabular-nums text-[11px] text-[var(--mut)]">
+              Tap tile to log
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+            {visibleHabits
+              .filter((h) => !h.archived)
+              .map((h) => (
+                <LiquidHabitTile
+                  key={h.id}
+                  habit={h}
+                  dayIso={today}
+                  onToggle={(hb) => toggleDay(hb, today)}
+                />
+              ))}
+          </div>
+        </section>
+      )}
 
       {visibleHabits.length === 0 && (
         <div className="card">
