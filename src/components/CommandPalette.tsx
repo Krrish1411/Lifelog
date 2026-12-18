@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import type { State, ViewId, Task, Note, Habit, Project, Subtask } from "../types";
+import type { State, ViewId, Task, Note, Habit, Project, Subtask, UiEngine } from "../types";
 import { todayIso } from "../utils/core";
 import { useEscapeLayer } from "../utils/motion";
 import {
@@ -17,6 +17,7 @@ import {
   RefreshCw,
   CalendarDays,
   ListChecks,
+  LayoutGrid,
 } from "lucide-react";
 import { announce } from "./LiveAnnouncer";
 import { useBodyScrollLock } from "../utils/scrollLock";
@@ -37,6 +38,7 @@ interface CommandPaletteProps {
   onOpenSync?: () => void;
   onOpenDailyNote?: () => void;
   onToggleTheme?: () => void;
+  onSelectEngine?: (engine: UiEngine) => void;
 }
 
 interface PaletteItem {
@@ -64,6 +66,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onOpenSync,
   onOpenDailyNote,
   onToggleTheme,
+  onSelectEngine,
 }) => {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -189,6 +192,29 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           onToggleTheme();
           announce(`Theme switched to ${state.settings.themeMode === "dark" ? "light" : "dark"}`);
         },
+      });
+    }
+
+    if (onSelectEngine) {
+      const engines: { id: UiEngine; label: string; desc: string }[] = [
+        { id: "bento", label: "Kinetic Bento", desc: "Collapsible sidebar & spotlight cards" },
+        { id: "glass", label: "Aura Spatial · Liquid Glass", desc: "Focus orb, frosted window & dock" },
+        { id: "swiss", label: "Mono Swiss", desc: "Editorial ledger & chronograph dossier" },
+        { id: "neopop", label: "Pulse Neo-Pop", desc: "Neo-brutalist bold ink borders & acid lime" },
+      ];
+      engines.forEach((eng) => {
+        actionList.push({
+          id: `act-engine-${eng.id}`,
+          group: "actions",
+          title: `Switch UI: ${eng.label}`,
+          subtitle: eng.desc,
+          icon: <LayoutGrid className="w-4 h-4 text-[var(--accent)]" />,
+          run: () => {
+            onClose();
+            onSelectEngine(eng.id);
+            announce(`UI Engine switched to ${eng.label}`);
+          },
+        });
       });
     }
 
@@ -372,6 +398,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onOpenSync,
     onOpenDailyNote,
     onToggleTheme,
+    onSelectEngine,
   ]);
 
   useEffect(() => {

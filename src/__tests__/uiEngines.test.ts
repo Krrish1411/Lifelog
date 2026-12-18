@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, type UiEngine } from "../types";
 import { isLightThemePreset, resolveUiEngine } from "../utils/useApplyTheme";
 import { runViewTransition } from "../utils/viewTransition";
 
-describe("3-Engine UI architecture helpers", () => {
+describe("4-Engine UI architecture helpers", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -15,6 +15,7 @@ describe("3-Engine UI architecture helpers", () => {
     expect(resolveUiEngine("bento")).toBe("bento");
     expect(resolveUiEngine("swiss")).toBe("swiss");
     expect(resolveUiEngine("glass")).toBe("glass");
+    expect(resolveUiEngine("neopop")).toBe("neopop");
   });
 
   it("classifies the 5 WCAG AAA atmospheric presets correctly", () => {

@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, Search } from "lucide-react";
+import { Moon, Plus, Search, Sun } from "lucide-react";
 import type { ViewId } from "../../types";
 import { PRIMARY_NAV, prefetchView } from "./viewLoaders";
 import { Logo } from "./ShellChrome";
@@ -8,6 +8,8 @@ import { cn } from "../ui";
 interface MonoSwissShellProps {
   view: ViewId;
   dueToday: number;
+  isLight: boolean;
+  onToggleTheme: () => void;
   onSelectView: (id: ViewId) => void;
   onOpenPalette: () => void;
   onOpenNewTask: () => void;
@@ -17,6 +19,8 @@ interface MonoSwissShellProps {
 export function MonoSwissShell({
   view,
   dueToday,
+  isLight,
+  onToggleTheme,
   onSelectView,
   onOpenPalette,
   onOpenNewTask,
@@ -59,8 +63,17 @@ export function MonoSwissShell({
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
+            onClick={onToggleTheme}
+            title={isLight ? "Switch to Dark Mode" : "Switch to Light Mode"}
+            aria-label={isLight ? "Switch to Dark Mode" : "Switch to Light Mode"}
+            className="flex h-8 w-8 items-center justify-center rounded-[3px] border border-[var(--line)] text-[var(--mut)] hover:border-[var(--text)] hover:text-[var(--text)] cursor-pointer"
+          >
+            {isLight ? <Moon size={13} /> : <Sun size={13} />}
+          </button>
+          <button
+            type="button"
             onClick={onOpenPalette}
-            className="flex items-center gap-2 rounded-[6px] border border-[var(--line)] px-2.5 py-1.5 text-[12px] text-[var(--mut)] hover:border-[var(--text)] hover:text-[var(--text)] cursor-pointer"
+            className="flex items-center gap-2 rounded-[3px] border border-[var(--line)] px-2.5 py-1.5 text-[12px] text-[var(--mut)] hover:border-[var(--text)] hover:text-[var(--text)] cursor-pointer"
           >
             <Search size={13} />
             <span className="font-mono text-[11px]">⌘K</span>
@@ -68,7 +81,7 @@ export function MonoSwissShell({
           <button
             type="button"
             onClick={onOpenNewTask}
-            className="flex items-center gap-1.5 rounded-[6px] bg-[var(--accent)] px-3 py-1.5 text-[12px] font-semibold text-[var(--on-accent)] cursor-pointer"
+            className="flex items-center gap-1.5 rounded-[3px] bg-[var(--accent)] px-3 py-1.5 text-[12px] font-semibold text-[var(--on-accent)] cursor-pointer"
           >
             <Plus size={13} /> New
           </button>

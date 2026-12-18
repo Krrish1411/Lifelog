@@ -1084,7 +1084,7 @@ function SwipeableToast({
       style={{
         transform: `translateX(${offsetX}px)`,
         opacity: dismissing ? 0 : opacity,
-        background: "color-mix(in srgb, var(--panel2) 96%, var(--bg))",
+        background: "var(--surface-solid)",
         borderColor:
           item.kind === "err"
             ? "var(--danger)"

@@ -55,6 +55,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
   const isGlass = engine === "glass";
   const isSwiss = engine === "swiss";
+  const isNeoPop = engine === "neopop";
 
   return (
     <nav
@@ -64,6 +65,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           ? "ll-glass-dock left-3 right-3 rounded-[24px] px-2 py-1.5"
           : isSwiss
           ? "bottom-0 inset-x-0 border-t border-[var(--text)]/20 bg-[var(--surface-solid)] px-2 pt-1.5"
+          : isNeoPop
+          ? "bottom-0 inset-x-0 border-t-2 border-[var(--engine-border)] bg-[var(--surface-solid)] px-2 pt-1.5"
           : "bottom-0 inset-x-0 border-t border-[var(--line)] bg-[var(--surface-solid)] px-2 pt-1.5"
       )}
       style={
@@ -98,12 +101,20 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             }}
             className={cn(
               "flex min-h-[44px] flex-1 flex-col items-center justify-center py-1 transition-transform active:scale-[0.965] cursor-pointer",
-              isGlass ? "rounded-[16px]" : isSwiss ? "rounded-[3px]" : "rounded-[10px]",
+              isGlass
+                ? "rounded-[16px]"
+                : isSwiss
+                ? "rounded-[3px]"
+                : isNeoPop
+                ? "rounded-[12px]"
+                : "rounded-[10px]",
               active
                 ? isGlass
                   ? "bg-[var(--accent)]/20 text-[var(--accent)]"
                   : isSwiss
                   ? "border-t-2 border-[var(--text)] text-[var(--text)]"
+                  : isNeoPop
+                  ? "border-2 border-[var(--engine-border)] bg-[var(--accent)] text-[var(--on-accent)]"
                   : "text-[var(--accent)]"
                 : "text-[var(--mut)]"
             )}

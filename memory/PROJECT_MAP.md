@@ -1,16 +1,16 @@
 # Project Map
 
 ## Tech Stack
-- Frontend: React 18 + TypeScript + Vite 6 + Tailwind CSS v4 + Framer Motion + 3-Engine Sovereign UI (`Kinetic Bento`, `Mono Swiss`, `iOS 26 Liquid Glass`) across 5 WCAG AAA atmospheric palettes (`Midnight`, `Plum`, `Mocha`, `Sage`, `Blush`) with 0 CDN, 0 telemetry, self-hosted `@fontsource/instrument-serif` & `@fontsource/space-grotesk`
+- Frontend: React 18 + TypeScript + Vite 6 + Tailwind CSS v4 + Framer Motion + 4-Engine Sovereign UI (`Kinetic Bento`, `Aura Spatial · Liquid Glass`, `Mono Swiss`, `Pulse Neo-Pop`) across 5 WCAG AAA atmospheric palettes (`Midnight`, `Plum`, `Mocha`, `Sage`, `Blush`) with 0 CDN, 0 telemetry, self-hosted `@fontsource/{instrument-serif,space-grotesk,plus-jakarta-sans,syne}`
 - Database: `sql.js` (SQLite WASM + IndexedDB in browser), native SQLite in Electron, Capacitor on Android
 - Testing: Vitest (`vitest run` on Node environment, 12 suites, 51 tests)
 - Packaging: GitHub Pages (web), Electron (`electron/`), Capacitor (`android/`)
 
 ## Folder Structure
 - `src/`: React views, components, store, crypto, P2P sync, SQLite drivers
-  - `src/styles/tokens.css` & `src/styles/engines.css`: 5 WCAG AAA atmospheric palettes, 41 pure-CSS GPU `@keyframes`, and deep `data-engine` overrides (`.ll-surface`, `.ll-subtile`, `.ll-page-title`, `.ll-btn`, `body::before` aurora mesh in `glass`)
+  - `src/styles/tokens.css` & `src/styles/engines.css`: 5 WCAG AAA atmospheric palettes, 41 pure-CSS GPU `@keyframes`, and deep `data-engine` overrides (`.ll-surface`, `.ll-subtile`, `.ll-page-title`, `.ll-btn`, `body::before` aurora mesh & `.ll-aura-orb` in `glass`, `.ll-neopop-badge` & dot-grid canvases in `neopop`)
   - `src/ui/primitives.tsx` & `src/ui/MotionPrimitives.tsx`: Shared engine-aware primitives (`Surface` with pointer spotlight tracking, `PageHeader`, `PillTabs`, `SlideDrawer`, `ActionButton`, `EmptyState`, `SpotlightCard`, `RollingNumber`, `AnimatedStrikethrough`, `HoldToConfirmButton`, `SlidingPillTabs`)
-  - `src/components/shell/`: Modular 3-engine shell architecture (`Shell.tsx` coordinator, `Sidebar.tsx` with Contextual Sidebar Takeover, `MonoSwissShell.tsx`, `LiquidGlassShell.tsx`, `DynamicIslandPill.tsx`, `TopBar.tsx`, `ShellChrome.tsx`, `ShellOverlays.tsx`, `viewLoaders.ts`) + engine-adaptive `MobileBottomNav.tsx`
+  - `src/components/shell/`: Modular 4-engine shell architecture (`Shell.tsx` coordinator, `Sidebar.tsx` with Contextual Sidebar Takeover, `MonoSwissShell.tsx`, `LiquidGlassShell.tsx` Aura Spatial bar + magnifying dock, `PulseNeoPopShell.tsx`, `DynamicIslandPill.tsx`, `TopBar.tsx`, `ShellChrome.tsx`, `ShellOverlays.tsx`, `viewLoaders.ts`) + engine-adaptive `MobileBottomNav.tsx`
   - `src/context/ContextualSidebarContext.tsx`: Slot provider for contextual sidebar takeovers in Bento mode (`Notes.tsx`)
   - `src/components/charts/`: Zero-CDN SVG telemetry (`LuminousCharts.tsx`: `GlowingAreaChart`, `HabitHeatmap28`; `CircadianBudgetBar.tsx`: 16h awake energy budget bar)
   - `src/components/softhour/`: Today Room atmospheric modules (`AmbientWorldBanner`, `LifeRingsWidget`, `LiquidHabitTile`, `BrainDumpBar`, `SundayResetDrawer`)

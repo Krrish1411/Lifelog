@@ -15,6 +15,7 @@ import { checkDailyNotice, type DeveloperNotice } from "../../services/noticeSer
 import { playHabitChime, playTimerToggleSound } from "../../utils/audio";
 import { initHardwareBackButton, triggerHaptic } from "../../utils/native";
 import { requestDailyNote } from "../../utils/nav";
+import { runViewTransition } from "../../utils/viewTransition";
 import { Btn, Modal, TextInput } from "../ui";
 import { LiveAnnouncer } from "../LiveAnnouncer";
 import { MobileBottomNav } from "../MobileBottomNav";
@@ -656,6 +657,15 @@ export function ShellOverlays({
               setView("notes");
             }}
             onToggleTheme={onToggleTheme}
+            onSelectEngine={(engine) => {
+              runViewTransition(() => {
+                set((s) => ({
+                  ...s,
+                  settings: { ...s.settings, uiEngine: engine },
+                }));
+              }, state.settings.reduceMotion);
+              toast(`Switched UI to ${engine}`, "ok");
+            }}
           />
         </Suspense>
       )}

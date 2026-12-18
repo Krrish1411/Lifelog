@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Pause, Play, Plus, Search, Square } from "lucide-react";
+import { ArrowLeft, Moon, PanelLeftClose, PanelLeftOpen, Pause, Play, Plus, Search, Square, Sun } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { ViewId } from "../../types";
 import { useApp } from "../../store";
@@ -18,6 +18,8 @@ interface SidebarProps {
   onToggleCollapse: () => void;
   view: ViewId;
   dueToday: number;
+  isLight: boolean;
+  onToggleTheme: () => void;
   onSelectView: (id: ViewId) => void;
   onOpenPalette: () => void;
   onOpenNewTask: () => void;
@@ -137,6 +139,8 @@ export const Sidebar = memo(function Sidebar({
   onToggleCollapse,
   view,
   dueToday,
+  isLight,
+  onToggleTheme,
   onSelectView,
   onOpenPalette,
   onOpenNewTask,
@@ -309,19 +313,33 @@ export const Sidebar = memo(function Sidebar({
 
       <div className={cn("mt-auto pt-3 border-t border-[var(--line)] flex flex-col gap-2", collapsed && "items-center")}>
         <SidebarMiniTimer collapsed={collapsed} onOpenFocus={() => onSelectView("focus")} />
-        <button
-          type="button"
-          onClick={onOpenNewTask}
-          className={cn(
-            "flex items-center justify-center gap-1.5 rounded-[10px] bg-[var(--accent)] text-[var(--on-accent)] font-semibold transition-transform active:scale-[0.965] hover:brightness-105 cursor-pointer",
-            collapsed ? "h-10 w-10" : "min-h-[38px] w-full px-3 text-[13px]"
-          )}
-          title="New task (Ctrl+N)"
-          aria-label="New task"
-        >
-          <Plus size={16} strokeWidth={2.2} />
-          {!collapsed && <span>New Task</span>}
-        </button>
+        <div className={cn("flex items-center gap-1.5", collapsed ? "flex-col" : "w-full")}>
+          <button
+            type="button"
+            onClick={onOpenNewTask}
+            className={cn(
+              "flex items-center justify-center gap-1.5 rounded-[10px] bg-[var(--accent)] text-[var(--on-accent)] font-semibold transition-transform active:scale-[0.965] hover:brightness-105 cursor-pointer",
+              collapsed ? "h-10 w-10" : "min-h-[38px] flex-1 px-3 text-[13px]"
+            )}
+            title="New task (Ctrl+N)"
+            aria-label="New task"
+          >
+            <Plus size={16} strokeWidth={2.2} />
+            {!collapsed && <span>New Task</span>}
+          </button>
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            title={isLight ? "Switch to Dark Mode" : "Switch to Light Mode"}
+            aria-label={isLight ? "Switch to Dark Mode" : "Switch to Light Mode"}
+            className={cn(
+              "flex items-center justify-center rounded-[10px] border border-[var(--line)] bg-[var(--panel)] text-[var(--mut)] hover:border-[var(--accent)] hover:text-[var(--text)] cursor-pointer shrink-0",
+              collapsed ? "h-9 w-10" : "h-[38px] w-[38px]"
+            )}
+          >
+            {isLight ? <Moon size={14} /> : <Sun size={14} />}
+          </button>
+        </div>
       </div>
     </aside>
   );

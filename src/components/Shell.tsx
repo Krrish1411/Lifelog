@@ -30,6 +30,7 @@ import { ShellOverlays } from "./shell/ShellOverlays";
 import { DynamicIslandPill } from "./shell/DynamicIslandPill";
 import { MonoSwissShell } from "./shell/MonoSwissShell";
 import { LiquidGlassShell } from "./shell/LiquidGlassShell";
+import { PulseNeoPopShell } from "./shell/PulseNeoPopShell";
 import { useShellWatchdog } from "./shell/useShellWatchdog";
 
 export { ALL_NAV };
@@ -53,6 +54,7 @@ export function Shell() {
   useShellWatchdog();
 
   const engine = resolveUiEngine(state.settings.uiEngine);
+  const isLight = isLightThemePreset(state.settings.softhourTheme ?? "midnight");
 
   const toggleSidebarCollapse = useCallback(() => {
     setSidebarCollapsed((prev) => {
@@ -244,6 +246,8 @@ export function Shell() {
           <MonoSwissShell
             view={view}
             dueToday={dueToday}
+            isLight={isLight}
+            onToggleTheme={toggleTheme}
             onSelectView={navigateView}
             onOpenPalette={() => setPaletteOpen(true)}
             onOpenNewTask={() => openTaskDialog()}
@@ -254,12 +258,26 @@ export function Shell() {
           <LiquidGlassShell
             view={view}
             dueToday={dueToday}
+            isLight={isLight}
+            onToggleTheme={toggleTheme}
             onSelectView={navigateView}
             onOpenPalette={() => setPaletteOpen(true)}
             onOpenNewTask={() => openTaskDialog()}
           >
             {contentNode}
           </LiquidGlassShell>
+        ) : engine === "neopop" ? (
+          <PulseNeoPopShell
+            view={view}
+            dueToday={dueToday}
+            isLight={isLight}
+            onToggleTheme={toggleTheme}
+            onSelectView={navigateView}
+            onOpenPalette={() => setPaletteOpen(true)}
+            onOpenNewTask={() => openTaskDialog()}
+          >
+            {contentNode}
+          </PulseNeoPopShell>
         ) : (
           <div data-testid="engine-shell-bento">
             <Sidebar
@@ -267,6 +285,8 @@ export function Shell() {
               onToggleCollapse={toggleSidebarCollapse}
               view={view}
               dueToday={dueToday}
+              isLight={isLight}
+              onToggleTheme={toggleTheme}
               onSelectView={navigateView}
               onOpenPalette={() => setPaletteOpen(true)}
               onOpenNewTask={() => openTaskDialog()}
