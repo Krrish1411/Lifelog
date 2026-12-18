@@ -1,11 +1,43 @@
 import { useMemo } from "react";
-import { Check, RotateCcw, ShieldCheck } from "lucide-react";
-import { DEFAULT_SETTINGS, FONT_PAIRS, type FontPair, type SofthourTheme } from "../../types";
+import { Check, Layers, LayoutGrid, Minus, RotateCcw, ShieldCheck } from "lucide-react";
+import { DEFAULT_SETTINGS, FONT_PAIRS, type FontPair, type SofthourTheme, type UiEngine } from "../../types";
 import { useApp } from "../../store";
 import { contrastRatio } from "../../utils/autoContrast";
+import { resolveUiEngine } from "../../utils/useApplyTheme";
+import { runViewTransition } from "../../utils/viewTransition";
 import { Toggle, cn } from "../../components/ui";
 import { ActionButton, PillTabs } from "../../ui/primitives";
 import type { PatchSettingsFn, RenderSectionFn } from "./shared";
+
+const UI_ENGINES: {
+  id: UiEngine;
+  label: string;
+  tag: string;
+  desc: string;
+  icon: typeof LayoutGrid;
+}[] = [
+  {
+    id: "bento",
+    label: "Kinetic Bento",
+    tag: "Default",
+    desc: "Collapsible rail + Contextual Sidebar Takeover + Spotlight cards",
+    icon: LayoutGrid,
+  },
+  {
+    id: "swiss",
+    label: "Mono Swiss",
+    tag: "Editorial",
+    desc: "Full-width editorial studio · zero right sidebar · 1px hairlines",
+    icon: Minus,
+  },
+  {
+    id: "glass",
+    label: "iOS 26 Liquid Glass",
+    tag: "Translucent",
+    desc: "iOS 26 specular glass · magnifying dock · 60fps Android blur budget",
+    icon: Layers,
+  },
+];
 
 interface AtmosphericPreset {
   id: SofthourTheme;
@@ -144,26 +176,81 @@ export function AppearanceTab({
     return { textRatio, mutedRatio, buttonRatio, grade };
   }, [activePreset]);
 
+  const activeEngine = resolveUiEngine(s.uiEngine);
+
   const resetDefaults = () => {
-    patch({
-      uiMode: "softhour",
-      softhourTheme: "midnight",
-      ambientScene: "auto",
-      themeMode: "dark",
-      accent: DEFAULT_SETTINGS.accent,
-      eyeComfort: "standard",
-      highContrast: false,
-      compactDensity: false,
-      fontPair: "inter",
-      uiZoom: 100,
-      reduceMotion: false,
-      tokens: {},
-    });
+    runViewTransition(() => {
+      patch({
+        uiMode: "softhour",
+        uiEngine: "bento",
+        softhourTheme: "midnight",
+        ambientScene: "auto",
+        themeMode: "dark",
+        accent: DEFAULT_SETTINGS.accent,
+        eyeComfort: "standard",
+        highContrast: false,
+        compactDensity: false,
+        fontPair: "inter",
+        uiZoom: 100,
+        reduceMotion: false,
+        tokens: {},
+      });
+    }, s.reduceMotion);
     toast("Appearance reset to Midnight defaults", "ok");
   };
 
   return (
     <>
+      {section(
+        "UI Engine Architecture",
+        "Switch live between Kinetic Bento, Mono Swiss, and iOS 26 Liquid Glass shells without losing any state.",
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+          {UI_ENGINES.map((eng) => {
+            const Icon = eng.icon;
+            const active = activeEngine === eng.id;
+            return (
+              <button
+                key={eng.id}
+                type="button"
+                aria-pressed={active}
+                data-testid={`ui-engine-${eng.id}`}
+                onClick={() =>
+                  runViewTransition(() => patch({ uiEngine: eng.id }), s.reduceMotion)
+                }
+                className={cn(
+                  "flex flex-col gap-2 rounded-[12px] border p-3.5 text-left transition-colors cursor-pointer",
+                  active
+                    ? "border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]"
+                    : "border-[var(--line)] bg-[var(--bg)] hover:border-[var(--accent)]"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[var(--text)]">
+                    <Icon size={14} className="text-[var(--accent)] shrink-0" />
+                    {eng.label}
+                  </span>
+                  <span
+                    className={cn(
+                      "rounded-[6px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold",
+                      active
+                        ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]"
+                        : "border-[var(--line)] bg-[var(--panel2)] text-[var(--mut)]"
+                    )}
+                  >
+                    {eng.tag}
+                  </span>
+                </div>
+                <p className="text-[11.5px] leading-snug text-[var(--mut)]">{eng.desc}</p>
+              </button>
+            );
+          })}
+        </div>,
+        true,
+        undefined,
+        false,
+        UI_ENGINES.find((e) => e.id === activeEngine)?.label
+      )}
+
       {section(
         "Atmospheric Theme & Living World",
         "Five WCAG AAA calibrated palettes paired with an optional pure-CSS ambient sky behind Today Room.",
@@ -176,11 +263,15 @@ export function AppearanceTab({
                   key={sw.id}
                   type="button"
                   onClick={() =>
-                    patch({
-                      softhourTheme: sw.id,
-                      themeMode: sw.light ? "light" : "dark",
-                      tokens: {},
-                    })
+                    runViewTransition(
+                      () =>
+                        patch({
+                          softhourTheme: sw.id,
+                          themeMode: sw.light ? "light" : "dark",
+                          tokens: {},
+                        }),
+                      s.reduceMotion
+                    )
                   }
                   data-testid={`theme-preset-${sw.id}`}
                   className={cn(

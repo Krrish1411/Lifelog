@@ -59,6 +59,7 @@ import {
   cn,
 } from "../components/ui";
 import { ActionButton, EmptyState, PageHeader, PillTabs, Surface } from "../ui/primitives";
+import { AnimatedStrikethrough } from "../ui/MotionPrimitives";
 
 type TaskTab = "today" | "upcoming" | "inbox" | "all" | "completed";
 type SortMode = "manual" | "due" | "priority";
@@ -994,9 +995,11 @@ function TaskRow({
         )}
 
         <button type="button" onClick={onEdit} className="min-w-0 flex-1 text-left cursor-pointer">
-          <div className={cn("text-[14px] font-medium leading-snug text-[var(--text)] break-words", t.done && "line-through opacity-60")}>
-            {t.emoji ? <span className="mr-1.5">{t.emoji}</span> : null}
-            {t.title}
+          <div className="text-[14px] font-medium leading-snug text-[var(--text)] break-words">
+            <AnimatedStrikethrough done={t.done}>
+              {t.emoji ? <span className="mr-1.5">{t.emoji}</span> : null}
+              {t.title}
+            </AnimatedStrikethrough>
           </div>
         </button>
 

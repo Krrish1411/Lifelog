@@ -7,7 +7,8 @@ import { isBrowser, triggerHaptic } from "../utils/native";
 import { fetchRemoteVersionInfo, isNewerVersion } from "../utils/updater";
 import { UpdateModal } from "../components/UpdateModal";
 import { cn } from "../components/ui";
-import { ActionButton, PageHeader, PillTabs, Surface } from "../ui/primitives";
+import { ActionButton, PageHeader, Surface } from "../ui/primitives";
+import { SlidingPillTabs } from "../ui/MotionPrimitives";
 import { AppearanceTab } from "./settings/AppearanceTab";
 import { SecurityTab } from "./settings/SecurityTab";
 import { DataBackupTab } from "./settings/DataBackupTab";
@@ -178,16 +179,21 @@ export function SettingsView() {
       />
 
       <div className="flex flex-col gap-4 w-full min-w-0">
-        <PillTabs
-          sticky
-          ariaLabel="Settings categories"
-          value={activeTab}
-          onChange={(id) => {
-            setActiveTab(id);
-            triggerHaptic("light");
-          }}
-          tabs={TABS}
-        />
+        <div
+          className="sticky top-[calc(56px+var(--safe-top,0px))] md:top-0 z-20 rounded-[14px] border border-[var(--line)] bg-[var(--surface-solid)] p-1.5"
+          style={{ boxShadow: "var(--shadow)" }}
+        >
+          <SlidingPillTabs<SettingsTab>
+            layoutId="settings-sliding-pill"
+            className="w-full border-0 bg-transparent p-0"
+            value={activeTab}
+            onChange={(id) => {
+              setActiveTab(id);
+              triggerHaptic("light");
+            }}
+            tabs={TABS}
+          />
+        </div>
 
         <div className="w-full min-w-0 flex flex-col gap-4">
           <Surface padding="sm" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">

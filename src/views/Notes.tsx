@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bold, BookOpen, Calendar, CheckSquare, ChevronDown, ChevronLeft, ChevronRight,
   Code, Download, FileText, Film, Folder, Heading1, Heading2, HelpCircle,
@@ -8,6 +8,8 @@ import {
 } from "lucide-react";
 import { LIFE_LOG_PROJECT_ID, type Attachment, type Note } from "../types";
 import { useApp } from "../store";
+import { useContextualSidebar } from "../context/ContextualSidebarContext";
+import { resolveUiEngine } from "../utils/useApplyTheme";
 import { deleteFromDb } from "../db/database";
 import { decryptText, encryptText } from "../utils/crypto";
 import { getActiveVaultKey } from "../security/masterKey";
@@ -33,7 +35,17 @@ function fileToDataUrl(f: File): Promise<string> {
 }
 
 export function NotesView() {
-  const { state, set, toast, confirm, openTaskDialog, setView, setPendingProjectFilterId, pendingNoteId, setPendingNoteId } = useApp();
+  const { state, set, toast, confirm, openTaskDialog, view, setView, setPendingProjectFilterId, pendingNoteId, setPendingNoteId } = useApp();
+  const [isDesktopLg, setIsDesktopLg] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : true
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = () => setIsDesktopLg(mq.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
   const today = todayIso();
   const [folderSel, setFolderSel] = useState("all");
   const [tagFilter, setTagFilter] = useState<string | null>(null);
@@ -366,6 +378,36 @@ export function NotesView() {
     onTogglePinFolder: (id: string, pinned?: boolean) => set((s) => ({ ...s, folders: s.folders.map((f) => (f.id === id ? { ...f, pinned: !pinned } : f)) })),
   };
 
+  const bentoTakeover =
+    view === "notes" &&
+    resolveUiEngine(state.settings.uiEngine) === "bento" &&
+    isDesktopLg;
+  const handleSidebarBack = useCallback(() => setView("dashboard"), [setView]);
+  const sidebarTreeNode = useMemo(
+    () => <NoteSidebarTree {...sidebarProps} />,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      notes,
+      state.notes,
+      folders,
+      allNoteTags,
+      selId,
+      folderSel,
+      tagFilter,
+      query,
+      selNote?.folderId,
+      expandedFolders,
+      draft.title,
+      today,
+    ]
+  );
+  useContextualSidebar(bentoTakeover, {
+    id: "notes-folders",
+    title: "Notes",
+    onBack: handleSidebarBack,
+    content: sidebarTreeNode,
+  });
+
   const navigateDaily = (iso: string) => {
     const existing = state.notes.find((n) => n.daily && n.day === iso);
     loadedFor.current = null;
@@ -649,7 +691,13 @@ export function NotesView() {
       </SlideDrawer>
 
       <div className="flex min-h-0 flex-1 w-full min-w-0 gap-3">
-        <Surface padding="sm" className="hidden md:flex md:w-[250px] shrink-0 flex-col overflow-hidden">
+        <Surface
+          padding="sm"
+          className={cn(
+            "hidden md:flex md:w-[250px] shrink-0 flex-col overflow-hidden",
+            bentoTakeover && "lg:hidden"
+          )}
+        >
           <NoteSidebarTree {...sidebarProps} />
         </Surface>
 

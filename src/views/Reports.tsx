@@ -26,8 +26,11 @@ import {
   PillTabs,
   Surface,
 } from "../ui/primitives";
+import { RollingNumber } from "../ui/MotionPrimitives";
 import {
   DeltaChip,
+  GlowingAreaChart,
+  HabitHeatmap28,
   LifeBalanceCard,
   PauseAuditPanel,
   TimeOfDayChart,
@@ -413,6 +416,17 @@ export function ReportsView() {
     return b;
   }, [workSessions]);
 
+  const habitHeatmapDays = useMemo(() => {
+    const activeHabits = state.habits.filter((h) => !h.archived);
+    const max = activeHabits.length;
+    const windowDays = listDates(addDaysIso(today, -27), today);
+    return windowDays.map((iso) => ({
+      iso,
+      max,
+      count: activeHabits.filter((h) => h.completions.includes(iso)).length,
+    }));
+  }, [state.habits, today]);
+
   const energies = days.map((iso) => ({ iso, log: state.dayLogs[iso] })).filter((x) => x.log);
 
   const insights = useMemo(() => {
@@ -553,7 +567,9 @@ export function ReportsView() {
               <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: kpi.accent }} />
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--mut)] truncate">{kpi.label}</span>
             </div>
-            <div className="font-mono tabular-nums text-[26px] font-semibold leading-tight text-[var(--text)] truncate">{kpi.value}</div>
+            <div className="font-mono tabular-nums text-[26px] font-semibold leading-tight text-[var(--text)] truncate">
+              <RollingNumber value={kpi.value} />
+            </div>
             <span className="font-mono tabular-nums text-[11px] text-[var(--mut)] truncate">{kpi.sub}</span>
           </Surface>
         ))}
@@ -682,36 +698,18 @@ export function ReportsView() {
                   {weeklyTrend[7].active}/7 active days
                 </span>
               </div>
-              <div className="mt-4 flex h-[92px] w-full items-end gap-1.5 sm:gap-2 border-b border-[var(--line)] pb-0.5">
-                {weeklyTrend.map((wk, i) => {
-                  const isCur = i === weeklyTrend.length - 1;
-                  const max = Math.max(1, ...weeklyTrend.map((x) => x.min));
-                  return (
-                    <div key={wk.ws} className="flex h-full flex-1 items-end justify-center" title={`${fmtDayShort(wk.ws)} week — ${fmtDur(wk.min)} focused · ${wk.done} done`}>
-                      <div
-                        className="w-full max-w-[28px] rounded-t-[4px] transition-all duration-200"
-                        style={{
-                          height: wk.min > 0 ? `${Math.max(8, (wk.min / max) * 100)}%` : "3px",
-                          background: isCur ? "var(--accent)" : wk.min > 0 ? "var(--info)" : "var(--panel2)",
-                          opacity: wk.min > 0 || isCur ? 1 : 0.6,
-                        }}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="mt-1.5 flex items-start justify-between gap-1.5 sm:gap-2 w-full select-none font-mono tabular-nums">
-                {weeklyTrend.map((wk, i) => {
-                  const isCur = i === weeklyTrend.length - 1;
-                  const d = parseIso(wk.ws);
-                  return (
-                    <div key={wk.ws} className="flex flex-1 flex-col items-center text-center">
-                      <span className={cn("text-[9.5px] uppercase", isCur ? "text-[var(--accent)] font-semibold" : "text-[var(--mut)]")}>
-                        {MONTHS[d.getMonth()].slice(0, 3)} {d.getDate()}
-                      </span>
-                    </div>
-                  );
-                })}
+              <div className="mt-4">
+                <GlowingAreaChart
+                  data={weeklyTrend.map((wk) => {
+                    const d = parseIso(wk.ws);
+                    return {
+                      label: `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`,
+                      value: wk.min,
+                    };
+                  })}
+                  unit="min"
+                  height={164}
+                />
               </div>
             </div>,
             true
@@ -735,23 +733,26 @@ export function ReportsView() {
             state.habits.length === 0 ? (
               <div className="py-6 text-center text-[12.5px] text-[var(--mut)]">No habits yet.</div>
             ) : (
-              <div className="flex max-h-[300px] flex-col gap-2 overflow-y-auto pr-1">
-                {state.habits.map((h) => {
-                  const st = streakStats(h.completions);
-                  return (
-                    <div key={h.id} className="rounded-[10px] border border-[var(--line)] bg-[var(--bg)] px-3 py-2">
-                      <div className="flex items-center justify-between gap-2 text-[13px] font-semibold">
-                        <span className="truncate text-[var(--text)]">{h.name}</span>
-                        <span className="font-mono tabular-nums text-[11.5px] text-[var(--ok)] shrink-0">{st.current}d streak</span>
+              <div className="flex flex-col gap-3">
+                <HabitHeatmap28 days={habitHeatmapDays} />
+                <div className="flex max-h-[240px] flex-col gap-2 overflow-y-auto pr-1">
+                  {state.habits.map((h) => {
+                    const st = streakStats(h.completions);
+                    return (
+                      <div key={h.id} className="rounded-[10px] border border-[var(--line)] bg-[var(--bg)] px-3 py-2">
+                        <div className="flex items-center justify-between gap-2 text-[13px] font-semibold">
+                          <span className="truncate text-[var(--text)]">{h.name}</span>
+                          <span className="font-mono tabular-nums text-[11.5px] text-[var(--ok)] shrink-0">{st.current}d streak</span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 font-mono tabular-nums text-[11px] text-[var(--mut)]">
+                          <span>longest {st.longest}d</span>
+                          <span>skip {st.longestGap}d</span>
+                          <span>total {st.total}</span>
+                        </div>
                       </div>
-                      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 font-mono tabular-nums text-[11px] text-[var(--mut)]">
-                        <span>longest {st.longest}d</span>
-                        <span>skip {st.longestGap}d</span>
-                        <span>total {st.total}</span>
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             )
           )}

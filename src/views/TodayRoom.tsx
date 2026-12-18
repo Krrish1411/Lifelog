@@ -20,6 +20,7 @@ import { computeLifeRings } from "../utils/lifeRings";
 import { playHabitChime, playTimerToggleSound } from "../utils/audio";
 import { triggerHaptic } from "../utils/native";
 import { ActionButton, EmptyState, Surface } from "../ui/primitives";
+import { AnimatedStrikethrough } from "../ui/MotionPrimitives";
 import { AmbientWorldBanner, SOFTHOUR_THEME_META } from "../components/softhour/AmbientWorldBanner";
 import { BrainDumpBar } from "../components/softhour/BrainDumpBar";
 import { LiquidHabitTile } from "../components/softhour/LiquidHabitTile";
@@ -382,8 +383,8 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
                         onClick={() => openTaskDialog({ taskId: t.id })}
                         className="flex-1 min-w-0 text-left cursor-pointer"
                       >
-                        <div className={cn("truncate text-[13.5px] font-medium text-[var(--text)]", t.done && "line-through")}>
-                          {t.title}
+                        <div className="truncate text-[13.5px] font-medium text-[var(--text)]">
+                          <AnimatedStrikethrough done={t.done} className="max-w-full truncate">{t.title}</AnimatedStrikethrough>
                         </div>
                         <div className="flex items-center gap-2 text-[11px] text-[var(--mut)]">
                           {proj && <span>{proj.emoji} {proj.name}</span>}

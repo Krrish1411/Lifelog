@@ -27,8 +27,27 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   onOpenMore,
   moreOpen,
 }) => {
+  const [imeOpen, setImeOpen] = React.useState(false);
+  const baseHeightRef = React.useRef(typeof window !== "undefined" ? window.innerHeight : 800);
+
+  React.useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    baseHeightRef.current = Math.max(baseHeightRef.current, window.innerHeight, vv.height);
+    const onResize = () => {
+      if (vv.height > baseHeightRef.current) {
+        baseHeightRef.current = vv.height;
+      }
+      setImeOpen(baseHeightRef.current - vv.height > 120);
+    };
+    vv.addEventListener("resize", onResize);
+    return () => vv.removeEventListener("resize", onResize);
+  }, []);
+
   const isMoreActive =
     moreOpen || !["dashboard", "tasks", "calendar", "focus"].includes(currentView);
+
+  if (imeOpen) return null;
 
   return (
     <nav

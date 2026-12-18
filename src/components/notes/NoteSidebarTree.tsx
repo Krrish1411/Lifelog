@@ -116,7 +116,7 @@ export function NoteSidebarTree({
           </span>
         </button>
 
-        <div className="absolute right-1 top-1/2 -translate-y-1/2 hidden group-hover/note:flex items-center gap-0.5 bg-[var(--panel)] rounded-[6px] p-0.5 border border-[var(--line)]">
+        <div className="absolute right-1 top-1/2 -translate-y-1/2 hidden group-hover/note:flex items-center gap-0.5 bg-[var(--surface-solid)] rounded-[6px] p-0.5 border border-[var(--line)] shadow-sm">
           <button
             type="button"
             onClick={(e) => {

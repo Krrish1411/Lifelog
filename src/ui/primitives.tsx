@@ -28,7 +28,7 @@ export const Surface = forwardRef<HTMLElement, SurfaceProps>(
       <Comp
         ref={ref}
         className={cn(
-          "rounded-[16px] border border-[var(--line)] bg-[var(--panel)] min-w-0",
+          "ll-surface rounded-[16px] border border-[var(--line)] bg-[var(--panel)] min-w-0",
           SURFACE_PAD[padding],
           className
         )}

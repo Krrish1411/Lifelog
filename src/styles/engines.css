@@ -1,0 +1,203 @@
+/* ==========================================================================
+   LifeLog OS — 3 Sovereign UI Engines (Kinetic Bento · Mono Swiss · Liquid Glass)
+   Zero External CDNs · Tiered Android 60fps GPU Blur Budget · WCAG AAA
+   ========================================================================== */
+
+/* Shared View Transition animation for Engine / Mode switching */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Shared Spotlight hover surface (pure CSS vars --mx / --my, zero React re-renders) */
+.ll-spotlight-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--engine-radius, 16px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  contain: layout paint;
+  transition: border-color 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.ll-spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+  background: radial-gradient(
+    280px circle at var(--mx, -200px) var(--my, -200px),
+    color-mix(in oklab, var(--accent) 18%, transparent),
+    transparent 68%
+  );
+  z-index: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ll-spotlight-card:hover::before {
+    opacity: 1;
+  }
+}
+
+.ll-spotlight-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ==========================================================================
+   ENGINE 01: KINETIC BENTO
+   Matte tactical cards · Collapsible rail · Contextual Sidebar Takeover
+   ========================================================================== */
+:root[data-engine="bento"] {
+  --engine-radius: 16px;
+  --engine-radius-sm: 11px;
+  --engine-shadow: 0 1px 0 color-mix(in oklab, #ffffff 8%, transparent) inset,
+    0 12px 30px -18px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-engine="bento"] .ll-surface {
+  border-radius: var(--engine-radius);
+  box-shadow: var(--engine-shadow);
+}
+
+:root[data-engine="bento"] .ll-dynamic-island {
+  background: var(--surface-solid);
+  border: 1px solid var(--line);
+  box-shadow: var(--engine-shadow);
+}
+
+/* ==========================================================================
+   ENGINE 02: MONO SWISS
+   Full-width editorial studio · Right sidebar removed · 1px hairlines · 0 shadows
+   ========================================================================== */
+:root[data-engine="swiss"] {
+  --engine-radius: 6px;
+  --engine-radius-sm: 4px;
+  --engine-shadow: none;
+}
+
+:root[data-engine="swiss"] .ll-surface,
+:root[data-engine="swiss"] .ll-spotlight-card {
+  border-radius: 6px;
+  box-shadow: none !important;
+  background: var(--surface-solid);
+}
+
+:root[data-engine="swiss"] .ll-spotlight-card::before {
+  display: none;
+}
+
+:root[data-engine="swiss"] .ll-dynamic-island {
+  background: var(--surface-solid);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+:root[data-engine="swiss"] h1,
+:root[data-engine="swiss"] h2 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+:root[data-engine="swiss"] .ll-swiss-nav-link {
+  position: relative;
+  padding-bottom: 6px;
+}
+
+:root[data-engine="swiss"] .ll-swiss-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+:root[data-engine="swiss"] .ll-swiss-nav-link[data-active="true"]::after,
+:root[data-engine="swiss"] .ll-swiss-nav-link:hover::after {
+  transform: scaleX(1);
+}
+
+/* ==========================================================================
+   ENGINE 03: iOS 26 LIQUID GLASS OS
+   Tiered GPU Blur Budget (60fps Android WebView + 8GB PC):
+   - Real backdrop-filter ONLY on .ll-glass-dock, .ll-dynamic-island, .ll-glass-modal
+   - Grid tiles (.ll-surface, .ll-spotlight-card) use specular CSS sheen + 1px top highlight
+   ========================================================================== */
+:root[data-engine="glass"] {
+  --engine-radius: 22px;
+  --engine-radius-sm: 14px;
+  --glass-specular-top: rgba(255, 255, 255, 0.28);
+  --glass-specular-edge: rgba(255, 255, 255, 0.16);
+}
+
+:root[data-engine="glass"][data-theme="light"] {
+  --glass-specular-top: rgba(255, 255, 255, 0.85);
+  --glass-specular-edge: rgba(110, 78, 52, 0.22);
+}
+
+:root[data-engine="glass"] .ll-surface,
+:root[data-engine="glass"] .ll-spotlight-card {
+  border-radius: 22px;
+  background: linear-gradient(
+    160deg,
+    color-mix(in oklab, var(--panel) 88%, #ffffff 12%) 0%,
+    color-mix(in oklab, var(--panel) 94%, transparent) 100%
+  );
+  border-color: var(--glass-specular-edge);
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular-top),
+    0 18px 42px -22px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Tier-1 Real Blur Surfaces (strictly capped at <= 3 active surfaces in glass mode) */
+:root[data-engine="glass"] .ll-glass-dock {
+  background: color-mix(in oklab, var(--surface-solid) 76%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--glass-specular-edge, var(--line));
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular-top, rgba(255, 255, 255, 0.2)),
+    0 20px 50px -16px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-engine="glass"] .ll-dynamic-island {
+  background: color-mix(in oklab, var(--surface-solid) 84%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid var(--glass-specular-edge, var(--line));
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular-top, rgba(255, 255, 255, 0.18)),
+    0 14px 36px -12px rgba(0, 0, 0, 0.48);
+}
+
+:root[data-engine="glass"] .ll-glass-modal {
+  background: color-mix(in oklab, var(--surface-solid) 88%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  backdrop-filter: blur(24px) saturate(165%);
+  border-color: var(--glass-specular-edge, var(--line));
+}
+
+/* Reduced transparency & reduced motion guardrails */
+:root[data-reduce-motion="true"] *,
+:root[data-reduce-motion="true"] *::before,
+:root[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}

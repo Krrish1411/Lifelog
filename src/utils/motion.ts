@@ -3,6 +3,23 @@ import { useEffect, useId } from "react";
 export const SPRING_SNAPPY = { type: "spring", stiffness: 460, damping: 32, mass: 0.8 } as const;
 export const SPRING_GENTLE = { type: "spring", stiffness: 300, damping: 28, mass: 0.9 } as const;
 export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
+export const EASE_ENTER = [0.23, 1, 0.32, 1] as const;
+export const EASE_PUSH = [0.32, 0.72, 0, 1] as const;
+export const EASE_EXIT = [0.4, 0, 1, 1] as const;
+
+export const contextualSidebarVariants = {
+  initial: (dir: number) => ({ x: dir > 0 ? 36 : -36, opacity: 0 }),
+  animate: {
+    x: 0,
+    opacity: 1,
+    transition: { duration: 0.28, ease: EASE_PUSH },
+  },
+  exit: (dir: number) => ({
+    x: dir > 0 ? -24 : 24,
+    opacity: 0,
+    transition: { duration: 0.18, ease: EASE_EXIT },
+  }),
+};
 
 export const viewVariants = {
   initial: { opacity: 0, y: 6 },

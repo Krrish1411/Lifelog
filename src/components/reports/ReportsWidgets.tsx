@@ -6,6 +6,7 @@ import { fmtDur, sessionMinutes } from "../../utils/core";
 import { Surface } from "../../ui/primitives";
 import { SessionTimelineBranch } from "../SessionTimelineBranch";
 import { cn } from "../ui";
+export { GlowingAreaChart, HabitHeatmap28 } from "../charts/LuminousCharts";
 
 export function DeltaChip({
   label,
