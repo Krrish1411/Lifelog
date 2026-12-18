@@ -3,9 +3,9 @@ import { motion } from "framer-motion";
 import type { ViewId } from "../types";
 import { useApp } from "../store";
 import { todayIso } from "../utils/core";
-import { useApplyTheme } from "../utils/useApplyTheme";
+import { useApplyTheme, isLightThemePreset, resolveUiEngine } from "../utils/useApplyTheme";
 import { scrollToPageTop } from "../utils/scrollLock";
-import { isLightThemePreset } from "../utils/useApplyTheme";
+import { ContextualSidebarProvider } from "../context/ContextualSidebarContext";
 import { cn } from "./ui";
 import {
   ALL_NAV,
@@ -27,6 +27,9 @@ import { Sidebar } from "./shell/Sidebar";
 import { MobileTopBar } from "./shell/TopBar";
 import { MiniTimerPill } from "./shell/MiniTimerPill";
 import { ShellOverlays } from "./shell/ShellOverlays";
+import { DynamicIslandPill } from "./shell/DynamicIslandPill";
+import { MonoSwissShell } from "./shell/MonoSwissShell";
+import { LiquidGlassShell } from "./shell/LiquidGlassShell";
 import { useShellWatchdog } from "./shell/useShellWatchdog";
 
 export { ALL_NAV };
@@ -49,6 +52,8 @@ export function Shell() {
   useApplyTheme(state.settings);
   useShellWatchdog();
 
+  const engine = resolveUiEngine(state.settings.uiEngine);
+
   const toggleSidebarCollapse = useCallback(() => {
     setSidebarCollapsed((prev) => {
       const next = !prev;
@@ -58,6 +63,21 @@ export function Shell() {
       return next;
     });
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (engine !== "bento") return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "[") {
+        e.preventDefault();
+        toggleSidebarCollapse();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [engine, toggleSidebarCollapse]);
 
   const navigateView = useCallback(
     (id: ViewId) => {
@@ -176,73 +196,105 @@ export function Shell() {
     }
   };
 
-  return (
-    <div className="relative min-h-screen">
-      <MobileTopBar
-        view={view}
-        activeLabel={activeNavLabel}
-        onOpenPalette={() => setPaletteOpen(true)}
-        onOpenNewTask={() => openTaskDialog()}
-      />
-
-      <Sidebar
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={toggleSidebarCollapse}
-        view={view}
-        dueToday={dueToday}
-        onSelectView={navigateView}
-        onOpenPalette={() => setPaletteOpen(true)}
-        onOpenNewTask={() => openTaskDialog()}
-      />
-
-      <main
-        className={cn(
-          "zoomable relative z-10 ml-0 w-full px-3.5 pt-[calc(68px+var(--safe-top,0px))] pb-24 transition-[margin,width] duration-150 lg:py-6 lg:px-7",
-          sidebarCollapsed ? "lg:ml-[64px] lg:w-[calc(100%-64px)]" : "lg:ml-[216px] lg:w-[calc(100%-216px)]"
-        )}
-      >
-        <Suspense fallback={null}>
-          {visitedCore.map((coreId) => {
-            const isActive = view === coreId;
-            return (
-              <div key={coreId} hidden={!isActive} className={isActive ? "block w-full" : "hidden"}>
-                <motion.div
-                  key={isActive ? `active-${coreId}` : coreId}
-                  initial={isActive ? { opacity: 0.94, y: 3 } : false}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
-                  className="w-full"
-                >
-                  {renderCorePane(coreId)}
-                </motion.div>
-              </div>
-            );
-          })}
-          {!CORE_KEEP_ALIVE_VIEWS.includes(view) && (
+  const contentNode = (
+    <Suspense fallback={null}>
+      {visitedCore.map((coreId) => {
+        const isActive = view === coreId;
+        return (
+          <div key={coreId} hidden={!isActive} className={isActive ? "block w-full" : "hidden"}>
             <motion.div
-              key={`view-${view}`}
-              initial={{ opacity: 0.94, y: 3 }}
+              key={isActive ? `active-${coreId}` : coreId}
+              initial={isActive ? { opacity: 0.94, y: 3 } : false}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
               className="w-full"
             >
-              {renderNonCorePane()}
+              {renderCorePane(coreId)}
             </motion.div>
-          )}
-        </Suspense>
-      </main>
+          </div>
+        );
+      })}
+      {!CORE_KEEP_ALIVE_VIEWS.includes(view) && (
+        <motion.div
+          key={`view-${view}`}
+          initial={{ opacity: 0.94, y: 3 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
+          className="w-full"
+        >
+          {renderNonCorePane()}
+        </motion.div>
+      )}
+    </Suspense>
+  );
 
-      <ShellOverlays
-        greeting={greeting}
-        closeGreeting={closeGreeting}
-        paletteOpen={paletteOpen}
-        setPaletteOpen={setPaletteOpen}
-        onToggleTheme={toggleTheme}
-      />
+  return (
+    <ContextualSidebarProvider>
+      <div className="relative min-h-screen">
+        <MobileTopBar
+          view={view}
+          activeLabel={activeNavLabel}
+          onOpenPalette={() => setPaletteOpen(true)}
+          onOpenNewTask={() => openTaskDialog()}
+        />
 
-      <div className="lg:hidden">
-        <MiniTimerPill />
+        <DynamicIslandPill />
+
+        {engine === "swiss" ? (
+          <MonoSwissShell
+            view={view}
+            dueToday={dueToday}
+            onSelectView={navigateView}
+            onOpenPalette={() => setPaletteOpen(true)}
+            onOpenNewTask={() => openTaskDialog()}
+          >
+            {contentNode}
+          </MonoSwissShell>
+        ) : engine === "glass" ? (
+          <LiquidGlassShell
+            view={view}
+            dueToday={dueToday}
+            onSelectView={navigateView}
+            onOpenPalette={() => setPaletteOpen(true)}
+            onOpenNewTask={() => openTaskDialog()}
+          >
+            {contentNode}
+          </LiquidGlassShell>
+        ) : (
+          <div data-testid="engine-shell-bento">
+            <Sidebar
+              collapsed={sidebarCollapsed}
+              onToggleCollapse={toggleSidebarCollapse}
+              view={view}
+              dueToday={dueToday}
+              onSelectView={navigateView}
+              onOpenPalette={() => setPaletteOpen(true)}
+              onOpenNewTask={() => openTaskDialog()}
+            />
+
+            <main
+              className={cn(
+                "zoomable relative z-10 ml-0 w-full px-3.5 pt-[calc(68px+var(--safe-top,0px))] pb-24 transition-[margin,width] duration-150 lg:py-6 lg:px-7",
+                sidebarCollapsed ? "lg:ml-[64px] lg:w-[calc(100%-64px)]" : "lg:ml-[216px] lg:w-[calc(100%-216px)]"
+              )}
+            >
+              {contentNode}
+            </main>
+          </div>
+        )}
+
+        <ShellOverlays
+          greeting={greeting}
+          closeGreeting={closeGreeting}
+          paletteOpen={paletteOpen}
+          setPaletteOpen={setPaletteOpen}
+          onToggleTheme={toggleTheme}
+        />
+
+        <div className="lg:hidden">
+          <MiniTimerPill />
+        </div>
       </div>
-    </div>
+    </ContextualSidebarProvider>
   );
 }

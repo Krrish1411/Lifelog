@@ -119,13 +119,11 @@ export function Modal({
             animate="animate"
             exit="exit"
             className={cn(
-              "w-full rounded-[12px] border flex flex-col overflow-hidden",
+              "ll-glass-modal w-full rounded-[12px] border border-[var(--line)] bg-[var(--surface-solid)] flex flex-col overflow-hidden",
               compact ? "max-h-[90%] my-auto" : "max-h-[96%]"
             )}
             style={{
               maxWidth: `min(${typeof targetWidth === "number" ? `${targetWidth}px` : targetWidth}, calc(100vw - 24px))`,
-              background: "var(--surface-solid)",
-              borderColor: "var(--line)",
             }}
           >
             <div

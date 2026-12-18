@@ -1,26 +1,28 @@
 # Project Map
 
 ## Tech Stack
-- Frontend: React 18 + TypeScript + Vite 6 + Tailwind CSS v4 + Framer Motion + Unified Atmospheric Design System (`Midnight`, `Plum`, `Mocha`, `Sage`, `Blush` with 0 `backdrop-filter`, 0 CDN, 0 telemetry, self-hosted `@fontsource/instrument-serif`)
+- Frontend: React 18 + TypeScript + Vite 6 + Tailwind CSS v4 + Framer Motion + 3-Engine Sovereign UI (`Kinetic Bento`, `Mono Swiss`, `iOS 26 Liquid Glass`) across 5 WCAG AAA atmospheric palettes (`Midnight`, `Plum`, `Mocha`, `Sage`, `Blush`) with 0 CDN, 0 telemetry, self-hosted `@fontsource/instrument-serif` & `@fontsource/space-grotesk`
 - Database: `sql.js` (SQLite WASM + IndexedDB in browser), native SQLite in Electron, Capacitor on Android
-- Testing: Vitest (`vitest run` on Node environment, 11 suites, 47 tests)
+- Testing: Vitest (`vitest run` on Node environment, 12 suites, 51 tests)
 - Packaging: GitHub Pages (web), Electron (`electron/`), Capacitor (`android/`)
 
 ## Folder Structure
 - `src/`: React views, components, store, crypto, P2P sync, SQLite drivers
-  - `src/styles/tokens.css`: Unified 5-theme WCAG AAA design tokens (including `--surface-solid` opaque overlay token) & 41 pure-CSS GPU `@keyframes`
-  - `src/ui/primitives.tsx`: Shared UI primitives (`Surface`, `PageHeader`, `PillTabs`, `SlideDrawer`, `ActionButton`, `EmptyState`)
-  - `src/components/shell/`: Modular shell architecture (`Shell.tsx` coordinator, `Sidebar.tsx`, `TopBar.tsx`, `ShellChrome.tsx`, `ShellOverlays.tsx`, `viewLoaders.ts`) + `MobileBottomNav.tsx`
+  - `src/styles/tokens.css` & `src/styles/engines.css`: 5 WCAG AAA atmospheric palettes, 41 pure-CSS GPU `@keyframes`, and `data-engine` overrides (`bento`, `swiss`, `glass`)
+  - `src/ui/primitives.tsx` & `src/ui/MotionPrimitives.tsx`: Shared UI & motion primitives (`Surface`, `PageHeader`, `PillTabs`, `SlideDrawer`, `ActionButton`, `EmptyState`, `SpotlightCard`, `RollingNumber`, `AnimatedStrikethrough`, `HoldToConfirmButton`, `SlidingPillTabs`)
+  - `src/components/shell/`: Modular 3-engine shell architecture (`Shell.tsx` coordinator, `Sidebar.tsx` with Contextual Sidebar Takeover, `MonoSwissShell.tsx`, `LiquidGlassShell.tsx`, `DynamicIslandPill.tsx`, `TopBar.tsx`, `ShellChrome.tsx`, `ShellOverlays.tsx`, `viewLoaders.ts`) + `MobileBottomNav.tsx`
+  - `src/context/ContextualSidebarContext.tsx`: Slot provider for contextual sidebar takeovers in Bento mode (`Notes.tsx`)
+  - `src/components/charts/LuminousCharts.tsx`: Zero-CDN SVG telemetry (`GlowingAreaChart`, `HabitHeatmap28`)
   - `src/components/softhour/`: Today Room atmospheric modules (`AmbientWorldBanner`, `LifeRingsWidget`, `LiquidHabitTile`, `BrainDumpBar`, `SundayResetDrawer`)
   - `src/components/focus/`, `src/components/habits/`, `src/components/reports/`: Modular subviews (`FocusFullStage`, `HabitDialogModal`, `ReportsWidgets`, `ReportsPdfModal`)
   - `src/views/`: `TodayRoom.tsx` (Today Hub), `Tasks.tsx`, `Calendar.tsx`, `Focus.tsx`, `Habits.tsx`, `Notes.tsx`, `DayLog.tsx`, `Review.tsx`, `Reports.tsx`, `Settings.tsx`, `Welcome.tsx`
-  - `src/views/settings/`: Sticky horizontal top pill tab Settings (`Settings.tsx`) & tabs (`AppearanceTab`, `SyncTab`, `SecurityTab`, `DataBackupTab`, `ShortcutsTab`, `AboutTab`, `shared`)
+  - `src/views/settings/`: Sticky horizontal `SlidingPillTabs` Settings (`Settings.tsx`) & tabs (`AppearanceTab` with UI Engine switcher, `SyncTab`, `SecurityTab`, `DataBackupTab`, `ShortcutsTab`, `AboutTab`, `shared`)
   - `src/services/noticeService.ts`: Opt-in remote Developer Notice checker & dismissal manager
   - `src/utils/autoContrast.ts`: Mathematical WCAG 2.1 AAA luminance & contrast solver with eye-comfort softening
-  - `src/utils/lifeRings.ts` & `src/utils/brainDumpRouter.ts`: Pure 3-Ring Body/Mind/Life calculator and offline NLP `@note`/`@habit`/`@log`/task router
+  - `src/utils/lifeRings.ts`, `src/utils/brainDumpRouter.ts`, `src/utils/viewTransition.ts`: Pure 3-Ring calculator, offline NLP router, and `startViewTransition` helper
   - `src/sync/lanSyncClient.ts`: Same-WiFi direct LAN sync client (pairing, token auth, ECDH P-256 + AES-256-GCM)
-  - `src/utils/motion.ts`: Spring presets, route/modal variants, `useEscapeLayer` LIFO Escape stack
-  - `src/__tests__/`: Vitest unit tests (`syncCrypto`, `backupValidation`, `autoContrast`, `noticeService`, `calendarGeometry`, `calendarSync`, `habitStreaks`, `cascadeDelete`, `recurringTasks`, `lifeRings`, `brainDumpRouter`)
+  - `src/utils/motion.ts`: Spring presets, route/modal/contextual-sidebar variants, `useEscapeLayer` LIFO Escape stack
+  - `src/__tests__/`: Vitest unit tests (`syncCrypto`, `backupValidation`, `autoContrast`, `noticeService`, `calendarGeometry`, `calendarSync`, `habitStreaks`, `cascadeDelete`, `recurringTasks`, `lifeRings`, `brainDumpRouter`, `uiEngines`)
 - `public/`: Static assets (`version.json`, `notice.json`, `sql-wasm-browser.wasm`, `sql-wasm.wasm`, `manifest.json`, `sw.js`, icons)
 - `electron/`: Desktop main/preload/db files + `lanSync.cjs` (hardened ephemeral local HTTP/ECDH P-256/AES-256-GCM server with AAD binding, rate limiting, and timestamp skew validation)
 - `android/`: Capacitor Android project (`MainActivity.java` edge-to-edge insets, `network_security_config.xml` for local LAN HTTP, ProGuard rules)

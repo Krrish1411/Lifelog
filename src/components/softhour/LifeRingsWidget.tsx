@@ -57,6 +57,15 @@ export function LifeRingsWidget({
           role="img"
           aria-label={`Daily balance rings: Body ${score.body}%, Mind ${score.mind}%, Life ${score.life}%`}
         >
+          <defs>
+            <filter id="ring-glow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="2.2" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
           {rings.map((r) => {
             const circ = 2 * Math.PI * r.radius;
             const offset = circ * (1 - Math.max(0, Math.min(100, r.pct)) / 100);
@@ -80,7 +89,8 @@ export function LifeRingsWidget({
                   strokeLinecap="round"
                   strokeDasharray={circ}
                   strokeDashoffset={offset}
-                  style={{ transition: "stroke-dashoffset 0.45s cubic-bezier(0.2, 0.9, 0.3, 1)" }}
+                  filter="url(#ring-glow)"
+                  style={{ transition: "stroke-dashoffset 600ms cubic-bezier(0.23, 1, 0.32, 1)" }}
                 />
               </g>
             );

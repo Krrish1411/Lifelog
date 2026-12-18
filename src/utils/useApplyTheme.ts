@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { Settings, SofthourTheme } from "../types";
+import type { Settings, SofthourTheme, UiEngine } from "../types";
 import { FONT_PAIRS } from "../types";
 import { CUSTOM_FONT_FAMILY } from "./fonts";
 
@@ -17,10 +17,16 @@ export function isLightThemePreset(theme: SofthourTheme): boolean {
 
 export const isSofthourLightTheme = isLightThemePreset;
 
+const VALID_ENGINES: ReadonlySet<UiEngine> = new Set(["bento", "swiss", "glass"]);
+
+export function resolveUiEngine(engine?: UiEngine): UiEngine {
+  return engine && VALID_ENGINES.has(engine) ? engine : "bento";
+}
+
 /**
- * Applies LifeLog v2.0.0 unified atmospheric theme tokens via dataset attributes
- * (`data-theme-preset`, `data-theme`, `data-ambient-scene`, `data-reduce-motion`,
- * `data-high-contrast`, `--uizoom`) with zero dual-mode clashes.
+ * Applies LifeLog OS 3-Engine + 5-Theme atmospheric tokens via dataset attributes
+ * (`data-theme-preset`, `data-theme`, `data-engine`, `data-ambient-scene`,
+ * `data-reduce-motion`, `data-high-contrast`, `--uizoom`, `--font-display`).
  */
 export function useApplyTheme(s: Settings) {
   useEffect(() => {
@@ -34,10 +40,12 @@ export function useApplyTheme(s: Settings) {
         ? "mocha"
         : "midnight";
     const mode = isLightThemePreset(preset) ? "light" : "dark";
+    const engine = resolveUiEngine(s.uiEngine);
     const comfort = s.highContrast ? "high" : s.eyeComfort ?? "standard";
 
     root.dataset.themePreset = preset;
     root.dataset.theme = mode;
+    root.dataset.engine = engine;
     root.dataset.ambientScene = s.ambientScene ?? "auto";
     root.dataset.comfort = comfort;
     root.dataset.density = s.compactDensity ? "compact" : "comfortable";
@@ -47,7 +55,6 @@ export function useApplyTheme(s: Settings) {
     // Clean legacy dual-mode attributes if lingering from pre-v2 sessions
     delete root.dataset.uiMode;
     delete root.dataset.softhourTheme;
-    delete root.dataset.engine;
     delete root.dataset.mobileEngine;
 
     root.style.setProperty(
@@ -56,15 +63,23 @@ export function useApplyTheme(s: Settings) {
     );
 
     const fontDef = FONT_PAIRS[s.fontPair];
-    const fam = s.customFontName
+    const bodyFam = s.customFontName
       ? `'${CUSTOM_FONT_FAMILY}', sans-serif`
       : fontDef?.family ?? "'Inter', system-ui, sans-serif";
-    root.style.setProperty("--font-body", fam);
-    root.style.setProperty("--font-display", fam);
+
+    const displayFam =
+      engine === "swiss"
+        ? '"Instrument Serif", ui-serif, Georgia, serif'
+        : engine === "bento"
+        ? '"Space Grotesk", "Inter", system-ui, sans-serif'
+        : bodyFam;
+
+    root.style.setProperty("--font-body", bodyFam);
+    root.style.setProperty("--font-display", displayFam);
     root.style.setProperty(
       "--font-serif",
       '"Instrument Serif", ui-serif, Georgia, serif'
     );
-    document.body.style.fontFamily = fam;
+    document.body.style.fontFamily = bodyFam;
   }, [s]);
 }
