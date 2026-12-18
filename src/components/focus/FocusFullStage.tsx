@@ -139,7 +139,7 @@ export function FocusFullStage({
         </div>
 
         <div className="w-full text-center">
-          <div className="sf-serif text-[24px] leading-tight text-[var(--text)] truncate">
+          <div className="ll-page-title text-[24px] leading-tight truncate">
             {live.mode === "break" ? "Break — stretch & hydrate" : task?.title ?? "Open Flow Session"}
           </div>
           {(proj || (task && activeStepIdx > 0)) && (

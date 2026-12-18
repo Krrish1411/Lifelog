@@ -20,7 +20,8 @@ import { computeLifeRings } from "../utils/lifeRings";
 import { playHabitChime, playTimerToggleSound } from "../utils/audio";
 import { triggerHaptic } from "../utils/native";
 import { ActionButton, EmptyState, Surface } from "../ui/primitives";
-import { AnimatedStrikethrough } from "../ui/MotionPrimitives";
+import { AnimatedStrikethrough, RollingNumber } from "../ui/MotionPrimitives";
+import { CircadianBudgetBar } from "../components/charts/CircadianBudgetBar";
 import { AmbientWorldBanner, SOFTHOUR_THEME_META } from "../components/softhour/AmbientWorldBanner";
 import { BrainDumpBar } from "../components/softhour/BrainDumpBar";
 import { LiquidHabitTile } from "../components/softhour/LiquidHabitTile";
@@ -119,6 +120,19 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
   const activeHabits = useMemo(
     () => state.habits.filter((h) => !h.archived),
     [state.habits]
+  );
+
+  const openTasksToday = useMemo(
+    () => todayTasks.filter((t) => !t.done).length,
+    [todayTasks]
+  );
+  const habitsDoneToday = useMemo(
+    () => activeHabits.filter((h) => h.completions.includes(today)).length,
+    [activeHabits, today]
+  );
+  const scheduledMinToday = useMemo(
+    () => timelineBlocks.reduce((acc, b) => acc + (b.durationMin || 0), 0),
+    [timelineBlocks]
   );
 
   const handleSelectTheme = (nextTheme: SofthourTheme) => {
@@ -244,6 +258,59 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
         </Surface>
       )}
 
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" data-testid="today-kpi-strip">
+        <Surface padding="sm" className="flex flex-col gap-1">
+          <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-[var(--mut)]">
+            Tasks Due Today
+          </span>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="ll-page-title text-[26px] font-mono tabular-nums">
+              <RollingNumber value={openTasksToday} />
+            </span>
+            <span className="font-mono text-[11.5px] tabular-nums text-[var(--mut)]">
+              of {todayTasks.length} scheduled
+            </span>
+          </div>
+        </Surface>
+
+        <Surface padding="sm" className="flex flex-col gap-1">
+          <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-[var(--mut)]">
+            Deep Focus Today
+          </span>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="ll-page-title text-[26px] font-mono tabular-nums text-[var(--accent)]">
+              <RollingNumber value={`${rings.focusMinutesToday}m`} />
+            </span>
+            <span className="font-mono text-[11.5px] tabular-nums text-[var(--mut)]">
+              {rings.mind}% daily goal
+            </span>
+          </div>
+        </Surface>
+
+        <Surface padding="sm" className="flex flex-col gap-1">
+          <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-[var(--mut)]">
+            Habits Completed
+          </span>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="ll-page-title text-[26px] font-mono tabular-nums">
+              <RollingNumber value={`${habitsDoneToday}/${activeHabits.length}`} />
+            </span>
+            <span className="font-mono text-[11.5px] tabular-nums text-[var(--mut)]">
+              {rings.body}% cadence
+            </span>
+          </div>
+        </Surface>
+      </div>
+
+      <Surface padding="md" data-testid="circadian-budget-card">
+        <CircadianBudgetBar
+          focusMin={rings.focusMinutesToday}
+          scheduledMin={scheduledMinToday}
+          habitsDone={habitsDoneToday}
+          habitsTotal={activeHabits.length}
+        />
+      </Surface>
+
       <BrainDumpBar onNavigate={onNavigate} />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -281,7 +348,7 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
                   <div
                     key={b.id}
                     className={cn(
-                      "flex items-center justify-between gap-3 rounded-[12px] border border-[var(--line)] bg-[var(--panel2)] px-3 py-2.5",
+                      "ll-subtile flex items-center justify-between gap-3 px-3 py-2.5",
                       b.done && "opacity-60"
                     )}
                   >
@@ -360,7 +427,7 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
                     <div
                       key={t.id}
                       className={cn(
-                        "flex items-center justify-between gap-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--panel2)] px-3 py-2.5 transition-colors",
+                        "ll-subtile flex items-center justify-between gap-2.5 px-3 py-2.5 transition-colors",
                         t.done && "opacity-65"
                       )}
                     >

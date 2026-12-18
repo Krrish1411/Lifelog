@@ -8,11 +8,11 @@
 
 ## Folder Structure
 - `src/`: React views, components, store, crypto, P2P sync, SQLite drivers
-  - `src/styles/tokens.css` & `src/styles/engines.css`: 5 WCAG AAA atmospheric palettes, 41 pure-CSS GPU `@keyframes`, and `data-engine` overrides (`bento`, `swiss`, `glass`)
-  - `src/ui/primitives.tsx` & `src/ui/MotionPrimitives.tsx`: Shared UI & motion primitives (`Surface`, `PageHeader`, `PillTabs`, `SlideDrawer`, `ActionButton`, `EmptyState`, `SpotlightCard`, `RollingNumber`, `AnimatedStrikethrough`, `HoldToConfirmButton`, `SlidingPillTabs`)
-  - `src/components/shell/`: Modular 3-engine shell architecture (`Shell.tsx` coordinator, `Sidebar.tsx` with Contextual Sidebar Takeover, `MonoSwissShell.tsx`, `LiquidGlassShell.tsx`, `DynamicIslandPill.tsx`, `TopBar.tsx`, `ShellChrome.tsx`, `ShellOverlays.tsx`, `viewLoaders.ts`) + `MobileBottomNav.tsx`
+  - `src/styles/tokens.css` & `src/styles/engines.css`: 5 WCAG AAA atmospheric palettes, 41 pure-CSS GPU `@keyframes`, and deep `data-engine` overrides (`.ll-surface`, `.ll-subtile`, `.ll-page-title`, `.ll-btn`, `body::before` aurora mesh in `glass`)
+  - `src/ui/primitives.tsx` & `src/ui/MotionPrimitives.tsx`: Shared engine-aware primitives (`Surface` with pointer spotlight tracking, `PageHeader`, `PillTabs`, `SlideDrawer`, `ActionButton`, `EmptyState`, `SpotlightCard`, `RollingNumber`, `AnimatedStrikethrough`, `HoldToConfirmButton`, `SlidingPillTabs`)
+  - `src/components/shell/`: Modular 3-engine shell architecture (`Shell.tsx` coordinator, `Sidebar.tsx` with Contextual Sidebar Takeover, `MonoSwissShell.tsx`, `LiquidGlassShell.tsx`, `DynamicIslandPill.tsx`, `TopBar.tsx`, `ShellChrome.tsx`, `ShellOverlays.tsx`, `viewLoaders.ts`) + engine-adaptive `MobileBottomNav.tsx`
   - `src/context/ContextualSidebarContext.tsx`: Slot provider for contextual sidebar takeovers in Bento mode (`Notes.tsx`)
-  - `src/components/charts/LuminousCharts.tsx`: Zero-CDN SVG telemetry (`GlowingAreaChart`, `HabitHeatmap28`)
+  - `src/components/charts/`: Zero-CDN SVG telemetry (`LuminousCharts.tsx`: `GlowingAreaChart`, `HabitHeatmap28`; `CircadianBudgetBar.tsx`: 16h awake energy budget bar)
   - `src/components/softhour/`: Today Room atmospheric modules (`AmbientWorldBanner`, `LifeRingsWidget`, `LiquidHabitTile`, `BrainDumpBar`, `SundayResetDrawer`)
   - `src/components/focus/`, `src/components/habits/`, `src/components/reports/`: Modular subviews (`FocusFullStage`, `HabitDialogModal`, `ReportsWidgets`, `ReportsPdfModal`)
   - `src/views/`: `TodayRoom.tsx` (Today Hub), `Tasks.tsx`, `Calendar.tsx`, `Focus.tsx`, `Habits.tsx`, `Notes.tsx`, `DayLog.tsx`, `Review.tsx`, `Reports.tsx`, `Settings.tsx`, `Welcome.tsx`

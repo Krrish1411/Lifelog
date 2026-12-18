@@ -51,7 +51,7 @@ export function LiquidHabitTile({
       data-testid={`liquid-habit-${habit.id}`}
       style={{ ["--c" as string]: tileColor } as CSSProperties}
       className={cn(
-        "habit-tile group relative flex flex-col justify-between rounded-[12px] bg-[var(--panel2)] p-3.5 text-left min-h-[96px] w-full cursor-pointer select-none",
+        "habit-tile ll-subtile group relative flex flex-col justify-between p-3.5 text-left min-h-[96px] w-full cursor-pointer select-none",
         doneToday && "ring-1 ring-[var(--c)]"
       )}
     >

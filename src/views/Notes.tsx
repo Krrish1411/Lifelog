@@ -472,7 +472,7 @@ export function NotesView() {
               value={draft.title}
               onChange={(e) => { setDraft((d) => ({ ...d, title: e.target.value })); dirty.current = true; }}
               placeholder="Note title"
-              className="sf-serif italic w-full bg-transparent border-none outline-none text-[28px] sm:text-[34px] leading-tight text-[var(--text)] placeholder:text-[var(--mut)]/40"
+              className="ll-page-title w-full bg-transparent border-none outline-none text-[28px] sm:text-[34px] leading-tight placeholder:text-[var(--mut)]/40"
             />
 
             <div className="mt-2.5 flex items-center gap-2 flex-wrap pb-3 border-b border-[var(--line)] text-[11px] text-[var(--mut)]">

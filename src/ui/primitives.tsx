@@ -22,18 +22,25 @@ const SURFACE_PAD: Record<NonNullable<SurfaceProps["padding"]>, string> = {
 };
 
 export const Surface = forwardRef<HTMLElement, SurfaceProps>(
-  ({ as = "div", padding = "md", className, style, children, ...rest }, ref) => {
+  ({ as = "div", padding = "md", className, style, onPointerMove, children, ...rest }, ref) => {
     const Comp = as as any;
+
+    const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType === "mouse") {
+        const el = e.currentTarget;
+        const rect = el.getBoundingClientRect();
+        el.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+        el.style.setProperty("--my", `${e.clientY - rect.top}px`);
+      }
+      onPointerMove?.(e);
+    };
+
     return (
       <Comp
         ref={ref}
-        className={cn(
-          "ll-surface rounded-[16px] border border-[var(--line)] bg-[var(--panel)] min-w-0",
-          SURFACE_PAD[padding],
-          className
-        )}
+        onPointerMove={handlePointerMove}
+        className={cn("ll-surface min-w-0", SURFACE_PAD[padding], className)}
         style={{
-          boxShadow: "var(--shadow)",
           contain: "layout paint style",
           ...style,
         }}
@@ -73,7 +80,7 @@ export function PageHeader({
         {eyebrow && (
           <div className="text-[11.5px] font-medium text-[var(--mut)]">{eyebrow}</div>
         )}
-        <h1 className="sf-serif italic text-[32px] sm:text-[38px] leading-[1.06] text-[var(--text)] [text-wrap:balance]">
+        <h1 className="ll-page-title text-[30px] sm:text-[38px] [text-wrap:pretty]">
           {title}
         </h1>
         {subtitle && (
@@ -137,7 +144,7 @@ export function PillTabs<T extends string = string>({
             aria-selected={active}
             onClick={() => onChange(tab.id)}
             className={cn(
-              "inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] border px-3 py-1.5 text-[12.5px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer active:scale-[0.965]",
+              "ll-btn inline-flex min-h-[38px] items-center gap-1.5 border px-3 py-1.5 text-[12.5px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer active:scale-[0.965]",
               active
                 ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]"
                 : "border-[var(--line)] bg-[var(--panel2)] text-[var(--mut)] hover:text-[var(--text)] hover:border-[var(--accent)]"
@@ -211,7 +218,7 @@ export function SlideDrawer({
             exit={{ opacity: 0, y: 12, transition: { duration: 0.12 } }}
             onClick={(e) => e.stopPropagation()}
             className={cn(
-              "w-full md:w-[360px] max-w-full max-h-[92%] md:max-h-full md:h-full rounded-t-[20px] md:rounded-t-none md:rounded-l-[20px] border-t md:border-t-0 md:border-l border-[var(--line)] bg-[var(--surface-solid)] flex flex-col overflow-hidden",
+              "ll-glass-modal w-full md:w-[360px] max-w-full max-h-[92%] md:max-h-full md:h-full rounded-t-[20px] md:rounded-t-none md:rounded-l-[20px] border-t md:border-t-0 md:border-l border-[var(--line)] bg-[var(--surface-solid)] flex flex-col overflow-hidden",
               ghostMode && "pointer-events-none"
             )}
             style={{
@@ -222,7 +229,7 @@ export function SlideDrawer({
             <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-[var(--line)] md:hidden shrink-0" />
             <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3.5 shrink-0">
               <div className="min-w-0">
-                <div className="sf-serif text-[22px] leading-tight text-[var(--text)] truncate">
+                <div className="ll-page-title text-[22px] leading-tight truncate">
                   {title}
                 </div>
                 {subtitle && (
@@ -285,7 +292,7 @@ export function ActionButton({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-[10px] border font-semibold whitespace-nowrap select-none active:scale-[0.965] transition-transform duration-100 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed",
+        "ll-btn inline-flex items-center justify-center gap-1.5 border font-semibold whitespace-nowrap select-none active:scale-[0.965] transition-transform duration-100 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed",
         variantCls[variant],
         sizeCls[size],
         className
@@ -327,7 +334,7 @@ export function EmptyState({
           <Icon size={20} strokeWidth={1.75} />
         </div>
       )}
-      <h3 className="sf-serif italic text-[24px] leading-tight text-[var(--text)]">
+      <h3 className="ll-page-title text-[24px] leading-tight">
         {title}
       </h3>
       <p className="max-w-[36ch] text-[13px] text-[var(--mut)] leading-relaxed">

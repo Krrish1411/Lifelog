@@ -68,8 +68,14 @@ export function AmbientWorldBanner({
 
   return (
     <section
-      className="relative overflow-hidden rounded-[16px] border border-[var(--line)] bg-[var(--panel)] px-4 py-4 sm:px-6 sm:py-5"
-      style={{ contain: "layout paint style", boxShadow: "var(--shadow)" }}
+      onPointerMove={(e) => {
+        if (e.pointerType !== "mouse") return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+        e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
+      }}
+      className="ll-surface relative overflow-hidden px-4 py-4 sm:px-6 sm:py-5"
+      style={{ contain: "layout paint style" }}
       data-testid="ambient-world-banner"
     >
       {/* Pure-CSS Living Scenery Layer (pointer-events-none, 0 WebGL, 0 blocking) */}
@@ -295,7 +301,7 @@ export function AmbientWorldBanner({
             <span>{rings.focusMinutesToday}m focused today</span>
           </div>
 
-          <h1 className="sf-serif italic text-[30px] sm:text-[38px] leading-[1.08] text-[var(--text)] [text-wrap:balance]">
+          <h1 className="ll-page-title text-[32px] sm:text-[42px] [text-wrap:pretty]">
             {greetingLine}.
           </h1>
 
@@ -343,7 +349,7 @@ export function AmbientWorldBanner({
                 type="button"
                 onClick={onOpenSundayReset}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-[8px] border px-3 py-1.5 text-[12px] font-semibold whitespace-nowrap shrink-0 min-h-[36px] transition-colors cursor-pointer",
+                  "ll-btn inline-flex items-center gap-1.5 border px-3 py-1.5 text-[12px] font-semibold whitespace-nowrap shrink-0 min-h-[36px] transition-colors cursor-pointer",
                   sundayHighlight
                     ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]"
                     : "border-[var(--line)] bg-[var(--panel2)] text-[var(--text)] hover:border-[var(--accent)]"
