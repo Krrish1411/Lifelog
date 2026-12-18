@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+      LifeLog Same-WiFi LAN Sync uses ephemeral local RFC1918 IP:PORT sockets
+      carrying AES-256-GCM (ECDH P-256 + HKDF) encrypted envelopes.
+      Android network-security-config does not support wildcarding private IP subnets,
+      so base-config permits local HTTP sockets while WebView keeps allowMixedContent=false
+      and all external endpoints (GitHub, ntfy) strictly enforce HTTPS in application code.
+    -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

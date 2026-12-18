@@ -305,7 +305,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
       type: "64-bit Setup & Portable .exe",
       ext: ".exe",
       size: "223 MB",
-      href: "https://github.com/Krrish1411/Lifelog-Releases/releases/latest",
+      href: "https://github.com/krrish1411/Lifelog/releases/latest",
       badge: "Production Ready",
       note: "Instant offline installer with native SQLite WAL",
       action: "download",
@@ -316,7 +316,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
       type: "Universal DMG (Apple Silicon & Intel)",
       ext: ".dmg",
       size: "261 MB",
-      href: "https://github.com/Krrish1411/Lifelog-Releases/releases/latest",
+      href: "https://github.com/krrish1411/Lifelog/releases/latest",
       badge: "Universal Binary",
       note: "Native arm64 + x64 with full macOS shortcut support",
       action: "download",
@@ -327,7 +327,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
       type: "Universal AppImage & Debian .deb",
       ext: ".AppImage",
       size: "350 MB",
-      href: "https://github.com/Krrish1411/Lifelog-Releases/releases/latest",
+      href: "https://github.com/krrish1411/Lifelog/releases/latest",
       badge: "Self-Contained",
       note: "Runs on Ubuntu, Fedora, Arch, Debian out-of-the-box",
       action: "download",
@@ -1183,7 +1183,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
                   </div>
                   <div className="font-display text-sm sm:text-base font-bold text-[var(--text)]">Open in Safari</div>
                   <p className="text-xs text-[var(--text)]/75 leading-relaxed">
-                    Launch the official LifeLog URL (<code className="font-mono text-[var(--accent)]">https://krrish1411.github.io/Lifelog-Releases/</code>) inside Apple Safari on your iPhone or iPad.
+                    Launch the official LifeLog URL (<code className="font-mono text-[var(--accent)]">https://krrish1411.github.io/Lifelog/</code>) inside Apple Safari on your iPhone or iPad.
                   </p>
                 </div>
 
@@ -1248,7 +1248,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
                 </div>
                 <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
                   <a
-                    href="https://github.com/Krrish1411/Lifelog-Releases/releases/latest"
+                    href="https://github.com/krrish1411/Lifelog/releases/latest"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm transition-all cursor-pointer"
@@ -1381,7 +1381,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
                     Malware exists to steal or exfiltrate private data. LifeLog contains zero tracking SDKs, zero advertising networks, and zero analytics pixels. You can verify this independently by monitoring device traffic with Wireshark, Proxyman, or Little Snitch: <strong>zero outbound packets on startup</strong>.
                   </p>
                   <a
-                    href="https://github.com/Krrish1411/Lifelog-Releases#-zero-cloud-sovereignty-guarantee"
+                    href="https://github.com/krrish1411/Lifelog#-zero-cloud-sovereignty-guarantee"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent)] hover:underline pt-0.5"
@@ -1459,14 +1459,14 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-[var(--text)]/70 pt-1 border-t border-emerald-500/20">
               <span>Original Source: <a href="https://github.com/Krrish1411/Lifelog" target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] underline font-bold">github.com/Krrish1411/Lifelog</a></span>
               <span>·</span>
-              <span>Releases & Binaries: <a href="https://github.com/Krrish1411/Lifelog-Releases" target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] underline font-bold">github.com/Krrish1411/Lifelog-Releases</a></span>
+              <span>Releases & Binaries: <a href="https://github.com/krrish1411/Lifelog/releases" target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] underline font-bold">github.com/krrish1411/Lifelog</a></span>
             </div>
           </div>
 
           <div className="text-center text-xs sm:text-sm text-[var(--text)]/75 font-semibold">
             All releases include verified SHA-256 checksums. Review releases on the{" "}
             <a
-              href="https://github.com/Krrish1411/Lifelog-Releases"
+              href="https://github.com/krrish1411/Lifelog/releases"
               target="_blank"
               rel="noopener noreferrer"
               className="text-[var(--accent)] underline font-bold"
@@ -1642,7 +1642,7 @@ export function WelcomeView({ onEnter, canDismiss = true }: WelcomeProps) {
           <div className="flex items-center gap-3 text-[11px] sm:text-xs flex-wrap justify-center sm:justify-end">
             <a href="https://github.com/Krrish1411/Lifelog" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--accent)] transition-colors underline font-medium">Source Code (GitHub)</a>
             <span>·</span>
-            <a href="https://github.com/Krrish1411/Lifelog-Releases/releases" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--accent)] transition-colors underline font-medium">Releases</a>
+            <a href="https://github.com/Krrish1411/Lifelog/releases" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--accent)] transition-colors underline font-medium">Releases</a>
             <span>·</span>
             <a href="https://github.com/Krrish1411/Lifelog/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--accent)] transition-colors underline font-medium">MIT License</a>
             <span>·</span>

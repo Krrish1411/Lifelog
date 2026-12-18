@@ -12,13 +12,13 @@
     "🔒 Zero-Cloud Local Vault: SQLite WASM + AES-256-GCM encryption, Same-WiFi LAN Direct Sync, and P2P E2EE Relay with 0 hidden network calls"
   ],
   "downloads": {
-    "windows": "https://github.com/Krrish1411/Lifelog-Releases/releases/latest/download/LifeLog-Windows-Setup.exe",
-    "windowsPortable": "https://github.com/Krrish1411/Lifelog-Releases/releases/latest/download/LifeLog-Windows-Portable.exe",
-    "mac": "https://github.com/Krrish1411/Lifelog-Releases/releases/latest/download/LifeLog-macOS.dmg",
-    "macZip": "https://github.com/Krrish1411/Lifelog-Releases/releases/latest/download/LifeLog-macOS.zip",
-    "linux": "https://github.com/Krrish1411/Lifelog-Releases/releases/latest/download/LifeLog-Linux-x86_64.AppImage",
-    "linuxDeb": "https://github.com/Krrish1411/Lifelog-Releases/releases/latest/download/LifeLog-Linux-amd64.deb",
-    "linuxTar": "https://github.com/Krrish1411/Lifelog-Releases/releases/latest/download/LifeLog-Linux-x64.tar.gz",
-    "android": "https://github.com/Krrish1411/Lifelog-Releases/releases/latest/download/LifeLog-Android.apk"
+    "windows": "https://github.com/krrish1411/Lifelog/releases/latest/download/LifeLog-Windows-Setup.exe",
+    "windowsPortable": "https://github.com/krrish1411/Lifelog/releases/latest/download/LifeLog-Windows-Portable.exe",
+    "mac": "https://github.com/krrish1411/Lifelog/releases/latest/download/LifeLog-macOS.dmg",
+    "macZip": "https://github.com/krrish1411/Lifelog/releases/latest/download/LifeLog-macOS.zip",
+    "linux": "https://github.com/krrish1411/Lifelog/releases/latest/download/LifeLog-Linux-x86_64.AppImage",
+    "linuxDeb": "https://github.com/krrish1411/Lifelog/releases/latest/download/LifeLog-Linux-amd64.deb",
+    "linuxTar": "https://github.com/krrish1411/Lifelog/releases/latest/download/LifeLog-Linux-x64.tar.gz",
+    "android": "https://github.com/krrish1411/Lifelog/releases/latest/download/LifeLog-Android.apk"
   }
 }

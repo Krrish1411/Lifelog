@@ -246,7 +246,7 @@ export function AboutTab({
                 </Btn>
                 {isBrowser && (
                   <a
-                    href="https://github.com/Krrish1411/Lifelog-Releases/releases"
+                    href="https://github.com/krrish1411/Lifelog/releases"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-ghost !text-xs !py-1.5 gap-1.5 font-bold cursor-pointer"
@@ -256,7 +256,7 @@ export function AboutTab({
                   </a>
                 )}
                 <a
-                  href="https://github.com/Krrish1411/Lifelog-Releases/releases"
+                  href="https://github.com/krrish1411/Lifelog/releases"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-ghost !text-xs !py-1.5 gap-1"
@@ -458,7 +458,7 @@ export function AboutTab({
               100% Free &amp; Open Source under the MIT License · Zero telemetry · 100% offline-first · Local SQLite WAL &amp; IndexedDB storage · Source: <a href="https://github.com/Krrish1411/Lifelog" target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] underline font-bold">github.com/Krrish1411/Lifelog</a>
             </div>
             <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] font-bold">
-              <a href="https://github.com/Krrish1411/Lifelog-Releases" target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline inline-flex items-center gap-1">
+              <a href="https://github.com/krrish1411/Lifelog/releases" target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline inline-flex items-center gap-1">
                 <span>Public Releases &amp; Downloads</span>
                 <ExternalLink size={10} />
               </a>

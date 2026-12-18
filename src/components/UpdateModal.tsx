@@ -75,7 +75,7 @@ export function UpdateModal({ open, onClose, data }: UpdateModalProps) {
       break;
   }
 
-  const githubReleaseUrl = `https://github.com/Krrish1411/Lifelog-Releases/releases/tag/v${data.version}`;
+  const githubReleaseUrl = `https://github.com/krrish1411/Lifelog/releases/tag/v${data.version}`;
 
   const handleSkipVersion = () => {
     setSkippedVersion(data.version);

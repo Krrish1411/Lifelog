@@ -42,12 +42,14 @@ export function parseLanQrPayload(raw: string): LanPairInfo | null {
     try {
       const normalized = trimmed.replace(/^lifelog-lan:\/\//, "http://");
       const url = new URL(normalized);
-      const host = url.hostname;
+      const host = url.hostname.trim();
       const port = Number(url.port);
       const roomId = url.searchParams.get("room") || "";
       const token = url.searchParams.get("token") || "";
       const peerPubKeyB64 = url.searchParams.get("pk") || undefined;
-      if (!host || !port || !token) return null;
+      if (!host || /\s/.test(host) || !Number.isInteger(port) || port < 1024 || port > 65535 || !token) {
+        return null;
+      }
       return { host, port, roomId, token, peerPubKeyB64 };
     } catch {
       return null;
@@ -55,6 +57,20 @@ export function parseLanQrPayload(raw: string): LanPairInfo | null {
   }
 
   return null;
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = 8000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function toArrayBuffer(view: Uint8Array): ArrayBuffer {
@@ -96,11 +112,16 @@ async function deriveSessionAesKey(
   );
 }
 
-async function encryptEnvelope(aesKey: CryptoKey, payload: unknown): Promise<{ iv: string; ct: string }> {
+export async function encryptEnvelope(
+  aesKey: CryptoKey,
+  roomId: string,
+  payload: unknown
+): Promise<{ iv: string; ct: string }> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const pt = new TextEncoder().encode(JSON.stringify(payload));
+  const aad = new TextEncoder().encode(roomId);
   const ctBuf = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv: toArrayBuffer(iv) },
+    { name: "AES-GCM", iv: toArrayBuffer(iv), additionalData: toArrayBuffer(aad) },
     aesKey,
     toArrayBuffer(pt)
   );
@@ -110,14 +131,17 @@ async function encryptEnvelope(aesKey: CryptoKey, payload: unknown): Promise<{ i
   };
 }
 
-async function decryptEnvelope<T = unknown>(
+export async function decryptEnvelope<T = unknown>(
   aesKey: CryptoKey,
+  roomId: string,
   env: { iv: string; ct: string }
 ): Promise<T> {
   const iv = b64ToBytes(env.iv);
+  if (iv.length !== 12) throw new Error("Invalid IV length");
   const ct = b64ToBytes(env.ct);
+  const aad = new TextEncoder().encode(roomId);
   const ptBuf = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: toArrayBuffer(iv) },
+    { name: "AES-GCM", iv: toArrayBuffer(iv), additionalData: toArrayBuffer(aad) },
     aesKey,
     toArrayBuffer(ct)
   );
@@ -136,7 +160,7 @@ export async function pairWithLanHost(
   const pubRaw = new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey));
   const baseUrl = `http://${info.host}:${info.port}`;
 
-  const res = await fetch(`${baseUrl}/pair`, {
+  const res = await fetchWithTimeout(`${baseUrl}/pair`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -171,18 +195,27 @@ export async function pairWithLanHost(
 export async function pullFromLanHost<T = unknown>(
   session: LanSession
 ): Promise<{ ts: number; data: T | null }> {
-  const res = await fetch(`${session.baseUrl}/sync`, {
+  const res = await fetchWithTimeout(`${session.baseUrl}/sync`, {
     method: "GET",
     headers: { "X-LifeLog-Session": session.sessionAuth },
   });
   if (!res.ok) throw new Error(`LAN pull failed (${res.status})`);
   const json = await res.json();
-  return decryptEnvelope<{ ts: number; data: T | null }>(session.aesKey, json.envelope);
+  return decryptEnvelope<{ ts: number; data: T | null }>(
+    session.aesKey,
+    session.roomId,
+    json.envelope
+  );
 }
 
 export async function pushToLanHost(session: LanSession, payload: unknown): Promise<void> {
-  const envelope = await encryptEnvelope(session.aesKey, payload);
-  const res = await fetch(`${session.baseUrl}/sync`, {
+  const hasNumericTs =
+    payload !== null &&
+    typeof payload === "object" &&
+    typeof (payload as { ts?: unknown }).ts === "number";
+  const outgoing = hasNumericTs ? payload : { ts: Date.now(), data: payload };
+  const envelope = await encryptEnvelope(session.aesKey, session.roomId, outgoing);
+  const res = await fetchWithTimeout(`${session.baseUrl}/sync`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

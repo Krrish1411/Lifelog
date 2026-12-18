@@ -839,7 +839,7 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({ open, onClose }) => {
             <span>P2P Relay Infrastructure & Community Support</span>
           </div>
           <p className="text-[10.5px] text-[var(--mut)] leading-relaxed">
-            LifeLog uses direct peer-to-peer WebRTC via Google STUN first, with automatic encrypted multi-relay failover across independent nodes. Please consider supporting server infrastructure via <a href="https://buymeacoffee.com/Krrish1411" target="_blank" rel="noopener noreferrer" className="text-amber-400 font-semibold underline">Buy Me a Coffee</a> to keep zero-cloud signaling free forever. If server costs outpace community donations, automated P2P cloud signaling may become a Pro tier feature, while manual file backups remain forever free.
+            LifeLog syncs via direct Same-WiFi LAN (ECDH P-256 + AES-256-GCM, 0 internet calls) or opt-in end-to-end encrypted multi-relay failover (<code>ntfy.envs.net</code> / <code>ntfy.sh</code>) with zero plaintext ever leaving your devices. Please consider supporting server infrastructure via <a href="https://buymeacoffee.com/Krrish1411" target="_blank" rel="noopener noreferrer" className="text-amber-400 font-semibold underline">Buy Me a Coffee</a> to keep zero-cloud signaling free forever. If server costs outpace community donations, automated P2P cloud signaling may become a Pro tier feature, while manual file backups remain forever free.
           </p>
         </div>
       </div>

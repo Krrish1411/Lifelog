@@ -3,9 +3,9 @@ import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { todayIso } from "./core";
 
 const REMOTE_VERSION_URL =
-  "https://raw.githubusercontent.com/Krrish1411/Lifelog-Releases/main/version.json";
+  "https://raw.githubusercontent.com/krrish1411/Lifelog/main/public/version.json";
 const FALLBACK_VERSION_URL =
-  "https://krrish1411.github.io/Lifelog-Releases/version.json";
+  "https://krrish1411.github.io/Lifelog/version.json";
 const DAILY_CHECK_DATE_KEY = "lifelog_last_update_check_date";
 
 /**
