@@ -44,7 +44,7 @@ export function LifeRingsWidget({
   return (
     <div
       className={cn(
-        "flex items-center gap-3.5 rounded-[12px] border border-[var(--line)] bg-[var(--panel)] px-3.5 py-2.5",
+        "ll-subtile flex items-center gap-3.5 px-3.5 py-2.5",
         compact ? "w-full sm:w-auto" : "w-full"
       )}
       style={{ contain: "layout paint style" }}

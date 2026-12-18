@@ -180,7 +180,7 @@ export function LifeLogPanel({
       <Surface padding="md" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="sf-serif text-[20px] leading-tight text-[var(--text)]">
+            <div className="ll-page-title text-[20px] leading-tight">
               {effectiveLogDate === today
                 ? "Today's 24h coverage"
                 : effectiveLogDate === yesterday

@@ -23,7 +23,7 @@ export const MobileTopBar = memo(function MobileTopBar({
       <div className="flex h-14 items-center justify-between px-3.5 gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <Logo small />
-          <span className="sf-serif text-[21px] leading-none truncate text-[var(--text)]">
+          <span className="ll-page-title text-[21px] leading-none truncate">
             {view === "dashboard" ? "Today" : activeLabel}
           </span>
         </div>

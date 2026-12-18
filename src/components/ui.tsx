@@ -19,7 +19,6 @@ interface BtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 export function Btn({ variant = "soft", size = "md", className, style, ...rest }: BtnProps) {
   const base: React.CSSProperties = {
-    borderRadius: 8,
     fontWeight: 650,
     display: "inline-flex",
     alignItems: "center",
@@ -60,7 +59,7 @@ export function Btn({ variant = "soft", size = "md", className, style, ...rest }
   };
   return (
     <button
-      className={cn("select-none active:scale-[0.97] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45", className)}
+      className={cn("ll-btn select-none active:scale-[0.97] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45", className)}
       style={{ ...base, ...variants[variant], ...style }}
       {...rest}
     />
@@ -133,7 +132,7 @@ export function Modal({
               )}
               style={{ borderColor: "var(--line)" }}
             >
-              <div className="font-display text-[16px] font-bold tracking-tight">{title}</div>
+              <div className="ll-page-title text-[17px] tracking-tight">{title}</div>
               <button
                 onClick={onClose}
                 className="rounded-lg p-1.5 transition-colors hover:opacity-75 cursor-pointer"

@@ -173,8 +173,7 @@ export function BrainDumpBar({ onNavigate }: BrainDumpBarProps) {
 
   return (
     <div
-      className="rounded-[12px] border border-[var(--line)] bg-[var(--panel)] p-3 sm:p-4"
-      style={{ contain: "layout paint style", boxShadow: "var(--shadow)" }}
+      className="ll-surface p-3 sm:p-4"
       data-testid="brain-dump-bar"
     >
       <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
@@ -191,14 +190,14 @@ export function BrainDumpBar({ onNavigate }: BrainDumpBarProps) {
             placeholder="Brain dump: “Audit Ch.4 6pm 90m #mind”, “@habit Hydrate”, “@note Idea”, “@log Feeling calm”"
             aria-label="Brain dump natural language bar"
             data-testid="brain-dump-input"
-            className="w-full min-h-[44px] rounded-[10px] border border-[var(--line)] bg-[var(--panel2)] pl-10 pr-3 text-[13.5px] text-[var(--text)] placeholder:text-[var(--mut)] focus:border-[var(--accent)] focus:outline-none"
+            className="inp w-full min-h-[44px] border !pl-10 !pr-3 text-[13.5px] text-[var(--text)] placeholder:text-[var(--mut)] focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
         <button
           type="submit"
           disabled={!input.trim() || busy}
           data-testid="brain-dump-submit"
-          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-[10px] px-4 text-[13px] font-semibold whitespace-nowrap shrink-0 transition-opacity cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          className="ll-btn inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 text-[13px] font-semibold whitespace-nowrap shrink-0 transition-opacity cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           style={{ background: "var(--accent)", color: "var(--on-accent)" }}
         >
           <span>{busy ? "Saving..." : "Capture"}</span>
@@ -216,7 +215,7 @@ export function BrainDumpBar({ onNavigate }: BrainDumpBarProps) {
               key={hint.label}
               type="button"
               onClick={() => setInput((prev) => (prev.startsWith(hint.prefix) ? prev : `${hint.prefix}${prev}`))}
-              className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-0.5 font-mono text-[10.5px] font-medium text-[var(--text)] hover:border-[var(--accent)] cursor-pointer"
+              className="ll-btn ll-subtile px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-[var(--text)] hover:border-[var(--accent)] cursor-pointer"
             >
               {hint.label}
             </button>

@@ -1723,7 +1723,7 @@ export function CalendarView() {
           >
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="sf-serif text-[20px] leading-tight">
+                <h3 className="ll-page-title text-[20px] leading-tight">
                   {fmtDateLong(parseIso(selectedDay))}
                 </h3>
                 {selectedDay === today && (
