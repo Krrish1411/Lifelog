@@ -1,6 +1,6 @@
 /* ==========================================================================
-   LifeLog OS — Deep 3-Engine Visual System
-   Engine 01: Kinetic Bento  |  Engine 02: Mono Swiss  |  Engine 03: iOS 26 Liquid Glass
+   LifeLog OS — Deep 4-Engine Visual System
+   01: Kinetic Bento | 02: Aura Spatial Liquid Glass | 03: Mono Swiss | 04: Pulse Neo-Pop
    Zero External CDNs · WCAG AAA Contrast · Hardware-Accelerated
    ========================================================================== */
 
@@ -19,7 +19,7 @@
   overflow: hidden;
   border-radius: var(--engine-radius, 18px) !important;
   background: var(--engine-surface, var(--panel)) !important;
-  border: 1px solid var(--engine-border, var(--line)) !important;
+  border: var(--engine-border-w, 1px) solid var(--engine-border, var(--line)) !important;
   box-shadow: var(--engine-shadow, var(--shadow)) !important;
   -webkit-backdrop-filter: var(--engine-backdrop, none);
   backdrop-filter: var(--engine-backdrop, none);
@@ -53,7 +53,7 @@
 .ll-subtile {
   border-radius: var(--engine-input-radius, 12px) !important;
   background: var(--engine-subtile, var(--panel2)) !important;
-  border: 1px solid var(--engine-border, var(--line)) !important;
+  border: var(--engine-border-w, 1px) solid var(--engine-border, var(--line)) !important;
 }
 
 .inp {
@@ -82,12 +82,13 @@
 
 /* ==========================================================================
    ENGINE 01: KINETIC BENTO
-   Space Grotesk geometric headers · 20px matte bento tiles · Live Spotlight glow
+   Space Grotesk geometric headers · 22px matte bento tiles · Live Spotlight glow
    ========================================================================== */
 :root[data-engine="bento"] {
-  --engine-radius: 20px;
+  --engine-radius: 22px;
   --engine-btn-radius: 12px;
   --engine-input-radius: 12px;
+  --engine-border-w: 1px;
   --engine-heading-font: "Space Grotesk", "Inter", system-ui, sans-serif;
   --engine-heading-weight: 700;
   --engine-heading-style: normal;
@@ -126,13 +127,14 @@
 }
 
 /* ==========================================================================
-   ENGINE 02: MONO SWISS
+   ENGINE 03: MONO SWISS
    Instrument Serif editorial titles · 3px sharp geometry · 1px hairlines · 0 shadows
    ========================================================================== */
 :root[data-engine="swiss"] {
   --engine-radius: 3px;
   --engine-btn-radius: 3px;
   --engine-input-radius: 3px;
+  --engine-border-w: 1px;
   --engine-heading-font: "Instrument Serif", ui-serif, Georgia, serif;
   --engine-heading-weight: 400;
   --engine-heading-style: normal;
@@ -205,17 +207,18 @@
 }
 
 /* ==========================================================================
-   ENGINE 03: iOS 26 LIQUID GLASS OS
-   Luminous aurora mesh wallpaper · Real frosted crystal translucency · Specular rims
+   ENGINE 02: AURA SPATIAL · iOS 26 LIQUID GLASS
+   Plus Jakarta Sans spatial titles · Luminous aurora wallpaper · Frosted crystal
    ========================================================================== */
 :root[data-engine="glass"] {
   --engine-radius: 26px;
   --engine-btn-radius: 999px;
   --engine-input-radius: 16px;
-  --engine-heading-font: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --engine-border-w: 1px;
+  --engine-heading-font: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   --engine-heading-weight: 700;
   --engine-heading-style: normal;
-  --engine-heading-tracking: -0.032em;
+  --engine-heading-tracking: -0.03em;
   --glass-specular-top: rgba(255, 255, 255, 0.48);
   --glass-specular-left: rgba(255, 255, 255, 0.22);
   --glass-specular-edge: rgba(255, 255, 255, 0.24);
@@ -228,7 +231,7 @@
   --engine-subtile: rgba(255, 255, 255, 0.075);
   --engine-input-bg: rgba(255, 255, 255, 0.08);
   --engine-border: var(--glass-specular-edge);
-  --engine-backdrop: blur(22px) saturate(190%);
+  --engine-backdrop: blur(10px) saturate(145%);
   --engine-shadow:
     inset 0 1.5px 0 var(--glass-specular-top),
     inset 1px 0 0 var(--glass-specular-left),
@@ -292,15 +295,40 @@
     #edf3fb;
 }
 
-/* Liquid Glass Dock, Dynamic Island & Modals */
+/* Aura Spatial Orb (Concept 02 centerpiece) */
+.ll-aura-orb {
+  position: relative;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 32% 30%, color-mix(in oklab, #ffffff 42%, var(--accent)) 0%, var(--accent) 44%, color-mix(in oklab, var(--ring-mind) 70%, #0b071a) 100%);
+  box-shadow:
+    inset 0 2px 12px rgba(255, 255, 255, 0.55),
+    0 0 34px color-mix(in oklab, var(--accent) 42%, transparent);
+}
+
+/* Liquid Glass Window Bar, Dock, Dynamic Island & Modals */
+:root[data-engine="glass"] .ll-glass-window-bar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 12px 28px -14px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-engine="glass"][data-theme="light"] .ll-glass-window-bar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.55) 100%);
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 1px 0 #ffffff, 0 10px 26px -14px rgba(31, 41, 75, 0.14);
+}
+
 :root[data-engine="glass"] .ll-glass-dock {
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.20) 0%,
     rgba(255, 255, 255, 0.08) 100%
   );
-  -webkit-backdrop-filter: blur(28px) saturate(210%);
-  backdrop-filter: blur(28px) saturate(210%);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  backdrop-filter: blur(16px) saturate(170%);
   border: 1px solid rgba(255, 255, 255, 0.34);
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.62),
@@ -321,9 +349,9 @@
 }
 
 :root[data-engine="glass"] .ll-dynamic-island {
-  background: rgba(12, 16, 28, 0.62);
-  -webkit-backdrop-filter: blur(26px) saturate(200%);
-  backdrop-filter: blur(26px) saturate(200%);
+  background: rgba(12, 16, 28, 0.68);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  backdrop-filter: blur(16px) saturate(165%);
   border: 1px solid rgba(255, 255, 255, 0.30);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.52),
@@ -331,7 +359,7 @@
 }
 
 :root[data-engine="glass"][data-theme="light"] .ll-dynamic-island {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.78);
   border-color: rgba(255, 255, 255, 0.9);
 }
 
@@ -339,11 +367,11 @@
   border-radius: var(--engine-radius, 26px) !important;
   background: linear-gradient(
     150deg,
-    rgba(22, 26, 44, 0.78) 0%,
-    rgba(12, 16, 28, 0.72) 100%
+    rgba(22, 26, 44, 0.84) 0%,
+    rgba(12, 16, 28, 0.78) 100%
   ) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  backdrop-filter: blur(16px) saturate(165%);
   border: 1px solid var(--glass-specular-edge);
   box-shadow: var(--engine-shadow);
 }
@@ -351,16 +379,115 @@
 :root[data-engine="glass"][data-theme="light"] .ll-glass-modal {
   background: linear-gradient(
     150deg,
-    rgba(255, 255, 255, 0.88) 0%,
-    rgba(248, 250, 255, 0.78) 100%
+    rgba(255, 255, 255, 0.90) 0%,
+    rgba(248, 250, 255, 0.82) 100%
   ) !important;
 }
 
-/* Android mobile 60fps safeguard: lighten blur radius on <768px scrolling cards while keeping Dock & Island full blur */
+/* Android mobile 60fps safeguard: disable blur on <768px scrolling cards while keeping Dock & Island blurred */
 @media screen and (max-width: 767px) {
   :root[data-engine="glass"] {
-    --engine-backdrop: blur(12px) saturate(160%);
+    --engine-backdrop: none;
   }
+}
+
+/* ==========================================================================
+   ENGINE 04: PULSE NEO-POP
+   Syne bold display · 2px tactile ink borders · 4px hard offset neo-shadows · 0 blur
+   ========================================================================== */
+:root[data-engine="neopop"] {
+  --engine-radius: 16px;
+  --engine-btn-radius: 12px;
+  --engine-input-radius: 12px;
+  --engine-border-w: 2px;
+  --engine-heading-font: "Syne", "Space Grotesk", sans-serif;
+  --engine-heading-weight: 800;
+  --engine-heading-style: normal;
+  --engine-heading-tracking: -0.035em;
+  --engine-backdrop: none;
+  --engine-spotlight: none;
+  --neo-lime: #c8ff00;
+  --neo-ink: #0e0e12;
+}
+
+:root[data-engine="neopop"][data-theme="dark"] {
+  --bg: #0e0e12;
+  --bg-image: radial-gradient(circle at 14px 14px, rgba(255, 255, 255, 0.08) 1.2px, transparent 1.5px);
+  --surface-solid: #17171f;
+  --panel: #17171f;
+  --panel2: #21212c;
+  --sidebar: #13131a;
+  --engine-surface: #17171f;
+  --engine-subtile: #21212c;
+  --engine-input-bg: #121218;
+  --engine-border: #3d3d52;
+  --engine-shadow: 4px 4px 0px #000000;
+}
+
+:root[data-engine="neopop"][data-theme="light"] {
+  --bg: #fff9eb;
+  --bg-image: radial-gradient(circle at 14px 14px, rgba(18, 18, 22, 0.11) 1.2px, transparent 1.5px);
+  --surface-solid: #ffffff;
+  --panel: #ffffff;
+  --panel2: #f4eddb;
+  --sidebar: #fff4d8;
+  --text: #121216;
+  --ink: #121216;
+  --mut: #434354;
+  --ink-2: #434354;
+  --ink-3: #505062;
+  --engine-surface: #ffffff;
+  --engine-subtile: #f4eddb;
+  --engine-input-bg: #ffffff;
+  --engine-border: #121216;
+  --engine-shadow: 4px 4px 0px #121216;
+}
+
+:root[data-engine="neopop"] body {
+  background-size: 24px 24px;
+  background-attachment: scroll;
+}
+
+:root[data-engine="neopop"] .ll-btn {
+  border-width: 2px !important;
+  box-shadow: 2.5px 2.5px 0px #000000;
+}
+
+:root[data-engine="neopop"][data-theme="light"] .ll-btn {
+  box-shadow: 2.5px 2.5px 0px #121216;
+}
+
+:root[data-engine="neopop"] .ll-btn:active {
+  transform: translate(1.5px, 1.5px) !important;
+  box-shadow: 1px 1px 0px #000000 !important;
+}
+
+:root[data-engine="neopop"] .inp {
+  border-width: 2px !important;
+}
+
+:root[data-engine="neopop"] .ll-dynamic-island {
+  border-radius: 16px !important;
+  background: var(--surface-solid);
+  border: 2px solid var(--engine-border);
+  box-shadow: var(--engine-shadow);
+}
+
+:root[data-engine="neopop"] .ll-glass-modal {
+  border-radius: 18px !important;
+  border: 2px solid var(--engine-border) !important;
+  box-shadow: 6px 6px 0px #000000 !important;
+}
+
+:root[data-engine="neopop"][data-theme="light"] .ll-glass-modal {
+  box-shadow: 6px 6px 0px #121216 !important;
+}
+
+:root[data-engine="neopop"] .ll-neopop-badge {
+  background: var(--neo-lime);
+  color: var(--neo-ink);
+  border: 2px solid #121216;
+  box-shadow: 2.5px 2.5px 0px #121216;
 }
 
 /* Reduced motion & reduced transparency */

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Plus, Search } from "lucide-react";
+import { Lock, Moon, Plus, Search, Sun } from "lucide-react";
 import type { ViewId } from "../../types";
 import { PRIMARY_NAV, prefetchView } from "./viewLoaders";
 import { SPRING_SNAPPY } from "../../utils/motion";
@@ -10,6 +10,8 @@ import { cn } from "../ui";
 interface LiquidGlassShellProps {
   view: ViewId;
   dueToday: number;
+  isLight: boolean;
+  onToggleTheme: () => void;
   onSelectView: (id: ViewId) => void;
   onOpenPalette: () => void;
   onOpenNewTask: () => void;
@@ -19,6 +21,8 @@ interface LiquidGlassShellProps {
 export function LiquidGlassShell({
   view,
   dueToday,
+  isLight,
+  onToggleTheme,
   onSelectView,
   onOpenPalette,
   onOpenNewTask,
@@ -44,7 +48,53 @@ export function LiquidGlassShell({
 
   return (
     <div className="relative min-h-screen w-full" data-testid="engine-shell-glass">
-      <main className="zoomable mx-auto w-full max-w-[1260px] px-4 pt-[calc(68px+var(--safe-top,0px))] pb-32 lg:px-8 lg:pt-14 lg:pb-32">
+      <header
+        className="hidden lg:flex mx-auto mt-3 w-[calc(100%-3rem)] max-w-[1260px] items-center justify-between gap-4 rounded-full px-4 py-2 ll-glass-window-bar select-none"
+        style={{ marginTop: "calc(12px + var(--safe-top, 0px))" }}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-1.5" aria-hidden="true">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f56]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#ffbd2e]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#27c93f]" />
+          </div>
+          <span className="font-display text-[13.5px] font-bold tracking-tight text-[var(--text)] truncate">
+            LifeLog · Aura Spatial
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--panel2)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--ok)]">
+            <Lock size={10} /> AES-256 Local
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            title={isLight ? "Switch to Dark Mode" : "Switch to Light Mode"}
+            aria-label={isLight ? "Switch to Dark Mode" : "Switch to Light Mode"}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--panel2)] text-[var(--text)] hover:border-[var(--accent)] cursor-pointer"
+          >
+            {isLight ? <Moon size={14} /> : <Sun size={14} />}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenPalette}
+            className="flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--panel2)] px-3 py-1 text-[11.5px] font-semibold text-[var(--mut)] hover:text-[var(--text)] cursor-pointer"
+          >
+            <Search size={12} />
+            <span className="font-mono text-[10.5px]">⌘K</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenNewTask}
+            className="flex items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11.5px] font-semibold text-[var(--on-accent)] cursor-pointer"
+          >
+            <Plus size={12} /> New
+          </button>
+        </div>
+      </header>
+
+      <main className="zoomable mx-auto w-full max-w-[1260px] px-4 pt-[calc(68px+var(--safe-top,0px))] pb-32 lg:px-8 lg:pt-6 lg:pb-32">
         {children}
       </main>
 
