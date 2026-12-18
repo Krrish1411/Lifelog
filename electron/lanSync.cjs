@@ -4,10 +4,13 @@ const crypto = require("crypto");
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
+const MAX_PAIR_FAILURES = 5;
+const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 const HKDF_SALT = Buffer.from("lifelog-lan-sync-v1", "utf8");
 
 let server = null;
 let idleTimer = null;
+let failedPairAttempts = 0;
 
 let state = {
   running: false,
@@ -75,6 +78,8 @@ function encryptWithSessionKey(payload) {
   const iv = crypto.randomBytes(12);
   const pt = Buffer.from(JSON.stringify(payload), "utf8");
   const cipher = crypto.createCipheriv("aes-256-gcm", aesKey, iv);
+  const aad = Buffer.from(state.roomId || "", "utf8");
+  cipher.setAAD(aad);
   const enc = Buffer.concat([cipher.update(pt), cipher.final()]);
   const tag = cipher.getAuthTag();
   const ct = Buffer.concat([enc, tag]);
@@ -90,11 +95,14 @@ function decryptWithSessionKey(envelope) {
     throw new Error("Invalid encrypted envelope");
   }
   const iv = Buffer.from(envelope.iv, "base64");
+  if (iv.length !== 12) throw new Error("Invalid IV length");
   const combined = Buffer.from(envelope.ct, "base64");
   if (combined.length < 16) throw new Error("Malformed ciphertext");
   const ct = combined.subarray(0, combined.length - 16);
   const tag = combined.subarray(combined.length - 16);
   const decipher = crypto.createDecipheriv("aes-256-gcm", aesKey, iv);
+  const aad = Buffer.from(state.roomId || "", "utf8");
+  decipher.setAAD(aad);
   decipher.setAuthTag(tag);
   const pt = Buffer.concat([decipher.update(ct), decipher.final()]);
   return JSON.parse(pt.toString("utf8"));
@@ -178,24 +186,34 @@ async function handleRequest(req, res) {
 
   if (req.method === "POST" && urlPath === "/pair") {
     try {
+      if (failedPairAttempts >= MAX_PAIR_FAILURES) {
+        sendJson(res, 429, { error: "Too many invalid pairing attempts. Restart LAN sync server." });
+        return;
+      }
+
       const body = await readJsonBody(req);
       if (!safeEqualStr(String(body.token || ""), state.token)) {
+        failedPairAttempts++;
         sendJson(res, 401, { error: "Invalid pairing token" });
         return;
       }
 
-      if (body.peerPubKeyB64 && typeof body.peerPubKeyB64 === "string" && ecdh) {
-        const peerRaw = Buffer.from(body.peerPubKeyB64, "base64");
-        const sharedSecret = ecdh.computeSecret(peerRaw);
-        const derived = crypto.hkdfSync(
-          "sha256",
-          sharedSecret,
-          HKDF_SALT,
-          Buffer.from(state.roomId, "utf8"),
-          32
-        );
-        aesKey = Buffer.from(derived);
+      if (!body.peerPubKeyB64 || typeof body.peerPubKeyB64 !== "string" || !ecdh) {
+        sendJson(res, 400, { error: "Missing ECDH peer public key" });
+        return;
       }
+
+      const peerRaw = Buffer.from(body.peerPubKeyB64, "base64");
+      const sharedSecret = ecdh.computeSecret(peerRaw);
+      const derived = crypto.hkdfSync(
+        "sha256",
+        sharedSecret,
+        HKDF_SALT,
+        Buffer.from(state.roomId, "utf8"),
+        32
+      );
+      aesKey = Buffer.from(derived);
+      failedPairAttempts = 0;
 
       sessionAuth = crypto.randomBytes(24).toString("base64url");
       state.paired = true;
@@ -240,13 +258,28 @@ async function handleRequest(req, res) {
   if (req.method === "POST" && urlPath === "/sync") {
     try {
       const body = await readJsonBody(req);
-      if (body && body.envelope && aesKey) {
-        const decrypted = decryptWithSessionKey(body.envelope);
-        incomingQueue.push(decrypted);
-        sendJson(res, 200, { ok: true, receivedAt: Date.now() });
+      if (!body || !body.envelope || !aesKey) {
+        sendJson(res, 400, { error: "Encrypted envelope required" });
         return;
       }
-      sendJson(res, 400, { error: "Missing encrypted envelope" });
+      const decrypted = decryptWithSessionKey(body.envelope);
+      if (
+        decrypted &&
+        typeof decrypted.ts === "number" &&
+        Math.abs(Date.now() - decrypted.ts) > MAX_CLOCK_SKEW_MS
+      ) {
+        sendJson(res, 400, { error: "Stale or replayed sync packet" });
+        return;
+      }
+      const item =
+        decrypted &&
+        typeof decrypted === "object" &&
+        typeof decrypted.ts === "number" &&
+        "data" in decrypted
+          ? decrypted.data
+          : decrypted;
+      incomingQueue.push(item);
+      sendJson(res, 200, { ok: true, receivedAt: Date.now() });
     } catch (err) {
       sendJson(res, err?.status || 400, { error: err?.message || "Sync decrypt failed" });
     }
@@ -256,11 +289,27 @@ async function handleRequest(req, res) {
   if (req.method === "POST" && urlPath === "/push") {
     try {
       const body = await readJsonBody(req);
-      if (body && body.envelope && aesKey) {
-        incomingQueue.push(decryptWithSessionKey(body.envelope));
-      } else {
-        incomingQueue.push(body);
+      if (!body || !body.envelope || !aesKey) {
+        sendJson(res, 400, { error: "Encrypted envelope required" });
+        return;
       }
+      const decrypted = decryptWithSessionKey(body.envelope);
+      if (
+        decrypted &&
+        typeof decrypted.ts === "number" &&
+        Math.abs(Date.now() - decrypted.ts) > MAX_CLOCK_SKEW_MS
+      ) {
+        sendJson(res, 400, { error: "Stale or replayed sync packet" });
+        return;
+      }
+      const item =
+        decrypted &&
+        typeof decrypted === "object" &&
+        typeof decrypted.ts === "number" &&
+        "data" in decrypted
+          ? decrypted.data
+          : decrypted;
+      incomingQueue.push(item);
       sendJson(res, 200, { ok: true, queued: incomingQueue.length });
     } catch (err) {
       sendJson(res, err?.status || 400, { error: err?.message || "Push failed" });
@@ -302,6 +351,7 @@ function startLanSync() {
 
     sessionAuth = "";
     aesKey = null;
+    failedPairAttempts = 0;
     outgoingEnvelope = null;
     outgoingQueue = [];
     incomingQueue = [];

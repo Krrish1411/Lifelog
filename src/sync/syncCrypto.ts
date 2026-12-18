@@ -163,10 +163,17 @@ export async function deriveSessionKey(
 }
 
 const keyCache = new Map<string, CryptoKey>();
+const PASSPHRASE_PBKDF2_ITERATIONS = 250000;
+const LEGACY_PBKDF2_ITERATIONS = 50000;
 
-async function derivePassphraseSyncKey(passphrase: string, salt: Uint8Array): Promise<CryptoKey> {
-  const saltStr = arrayBufferToBase64(salt.buffer as ArrayBuffer);
-  const cacheKey = `${passphrase}:${saltStr}`;
+async function derivePassphraseSyncKey(
+  passphrase: string,
+  salt: Uint8Array,
+  iterations: number = PASSPHRASE_PBKDF2_ITERATIONS
+): Promise<CryptoKey> {
+  const saltSlice = salt.buffer.slice(salt.byteOffset, salt.byteOffset + salt.byteLength) as ArrayBuffer;
+  const saltStr = arrayBufferToBase64(saltSlice);
+  const cacheKey = `${passphrase}:${saltStr}:${iterations}`;
   const cached = keyCache.get(cacheKey);
   if (cached) return cached;
 
@@ -183,7 +190,7 @@ async function derivePassphraseSyncKey(passphrase: string, salt: Uint8Array): Pr
     {
       name: "PBKDF2",
       salt: salt as unknown as BufferSource,
-      iterations: 50000,
+      iterations,
       hash: "SHA-256",
     },
     keyMaterial,
@@ -232,7 +239,7 @@ export async function encryptSyncMessage(
   }
 
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  const key = await derivePassphraseSyncKey(keyOrSecret, salt);
+  const key = await derivePassphraseSyncKey(keyOrSecret, salt, PASSPHRASE_PBKDF2_ITERATIONS);
   const ciphertextBuffer = await crypto.subtle.encrypt(
     {
       name: "AES-GCM",
@@ -249,6 +256,7 @@ export async function encryptSyncMessage(
     salt: arrayBufferToBase64(salt.buffer),
     ciphertext: arrayBufferToBase64(ciphertextBuffer),
     tagLength: 128,
+    iter: PASSPHRASE_PBKDF2_ITERATIONS,
     ...(roomId ? { aad: roomId } : {}),
   };
 }
@@ -272,7 +280,11 @@ export async function decryptSyncMessage(
     key = keyOrSecret;
   } else {
     const salt = new Uint8Array(base64ToArrayBuffer(packet.salt));
-    key = await derivePassphraseSyncKey(keyOrSecret, salt);
+    key = await derivePassphraseSyncKey(
+      keyOrSecret,
+      salt,
+      packet.iter ?? LEGACY_PBKDF2_ITERATIONS
+    );
   }
 
   const decryptedBuffer = await crypto.subtle.decrypt(

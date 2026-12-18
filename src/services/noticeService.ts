@@ -30,9 +30,9 @@ export interface DeveloperNotice {
 }
 
 export const PRIMARY_NOTICE_URL =
-  "https://raw.githubusercontent.com/Krrish1411/Lifelog-Releases/main/notice.json";
+  "https://raw.githubusercontent.com/krrish1411/Lifelog/main/public/notice.json";
 export const FALLBACK_NOTICE_URL =
-  "https://krrish1411.github.io/Lifelog-Releases/notice.json";
+  "https://krrish1411.github.io/Lifelog/notice.json";
 
 const DISMISSED_IDS_KEY = "lifelog.notice.dismissed.v1";
 const CACHED_NOTICE_KEY = "lifelog.notice.cached.v1";

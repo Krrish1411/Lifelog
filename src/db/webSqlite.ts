@@ -381,13 +381,61 @@ export async function webExportDatabase(): Promise<Uint8Array> {
   return db.export();
 }
 
-export async function webImportDatabase(bytes: Uint8Array): Promise<void> {
-  const SQL = await getSqlJs();
-  if (dbInstance) {
-    try {
-      dbInstance.close();
-    } catch {}
+const SQLITE_MAGIC_HEADER = [
+  0x53, 0x51, 0x4c, 0x69, 0x74, 0x65, 0x20, 0x66,
+  0x6f, 0x72, 0x6d, 0x61, 0x74, 0x20, 0x33, 0x00,
+];
+
+export function validateSqliteBackupBytes(bytes: Uint8Array): void {
+  if (!bytes || bytes.byteLength < 100) {
+    throw new Error("Invalid .lifelog backup file: not a valid SQLite database.");
   }
-  dbInstance = new SQL.Database(bytes);
-  await persistBinaryToIDB(bytes);
+  for (let i = 0; i < SQLITE_MAGIC_HEADER.length; i++) {
+    if (bytes[i] !== SQLITE_MAGIC_HEADER[i]) {
+      throw new Error("Invalid .lifelog backup file: not a valid SQLite database.");
+    }
+  }
+}
+
+export async function webImportDatabase(bytes: Uint8Array): Promise<void> {
+  validateSqliteBackupBytes(bytes);
+  const SQL = await getSqlJs();
+  const candidate = new SQL.Database(bytes);
+  try {
+    const check = candidate.exec("PRAGMA quick_check;");
+    const status = String(check?.[0]?.values?.[0]?.[0] ?? "").toLowerCase();
+    if (status !== "ok") {
+      throw new Error("Backup integrity check failed (corrupt database).");
+    }
+    const tables = candidate.exec(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('meta','tasks','notes','sessions');"
+    );
+    const found = tables?.[0]?.values?.length ?? 0;
+    if (found === 0) {
+      throw new Error("Backup file does not contain LifeLog vault tables.");
+    }
+  } catch (err) {
+    try {
+      candidate.close();
+    } catch {}
+    throw err;
+  }
+
+  // Candidate is verified intact — safely swap live handle and persist to IndexedDB
+  const previous = dbInstance;
+  dbInstance = candidate;
+  try {
+    await persistBinaryToIDB(bytes);
+    if (previous) {
+      try {
+        previous.close();
+      } catch {}
+    }
+  } catch (err) {
+    dbInstance = previous;
+    try {
+      candidate.close();
+    } catch {}
+    throw err;
+  }
 }

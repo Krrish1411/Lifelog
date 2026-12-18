@@ -30,6 +30,11 @@ jobs:
       - name: Install Dependencies
         run: npm install
 
+      - name: Typecheck & Unit Tests
+        run: |
+          npm run typecheck
+          npm run test
+
       - name: Build Production Assets
         run: |
           npm run build
@@ -40,7 +45,7 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Upload Pages Artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: ./dist
 

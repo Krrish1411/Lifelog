@@ -624,12 +624,20 @@ export async function exportVaultBackup(): Promise<{ success: boolean; path?: st
         data: base64,
         directory: Directory.Cache,
       });
-      await Share.share({
-        title: "LifeLog Vault Backup",
-        text: "Encrypted LifeLog (.lifelog) vault backup",
-        url: written.uri,
-        dialogTitle: "Save or Share Vault Backup",
-      });
+      try {
+        await Share.share({
+          title: "LifeLog Vault Backup",
+          text: "Encrypted LifeLog (.lifelog) vault backup",
+          url: written.uri,
+          dialogTitle: "Save or Share Vault Backup",
+        });
+      } catch (shareErr) {
+        const msg = shareErr instanceof Error ? shareErr.message : String(shareErr);
+        if (/cancel/i.test(msg)) {
+          return { success: false, canceled: true };
+        }
+        throw shareErr;
+      }
       return { success: true, path: fileName };
     }
 

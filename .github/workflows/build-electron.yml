@@ -36,6 +36,11 @@ jobs:
       - name: Install Dependencies
         run: npm install
 
+      - name: Typecheck & Unit Tests
+        run: |
+          npm run typecheck
+          npm run test
+
       - name: Build Web Production Assets
         run: npm run build
 
@@ -49,11 +54,16 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-electron-builder-
 
-      - name: Verify App Version
+      - name: Verify App Version Matches Tag
         run: |
           APP_VERSION=$(node -p "require('./package.json').version")
           if [ -z "$APP_VERSION" ] || [ "$APP_VERSION" = "undefined" ]; then
             echo "Error: Missing version in package.json"
+            exit 1
+          fi
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$APP_VERSION" != "$TAG_VERSION" ]; then
+            echo "Error: package.json ($APP_VERSION) does not match tag ($GITHUB_REF_NAME)"
             exit 1
           fi
           echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"

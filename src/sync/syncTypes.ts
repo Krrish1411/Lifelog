@@ -56,4 +56,5 @@ export interface EncryptedSyncPacket {
   ciphertext: string; // base64 AES-GCM ciphertext
   tagLength: number;
   aad?: string; // optional roomId AAD
+  iter?: number; // PBKDF2 iteration count for passphrase-derived keys
 }

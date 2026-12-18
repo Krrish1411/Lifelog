@@ -279,11 +279,11 @@ export function SecurityTab({
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-[12.5px] font-bold">2. Update Checker (Opt-in · Max 1×/day)</span>
                   <span className="font-mono text-[10.5px] text-[var(--mut)]">
-                    raw.githubusercontent.com/Krrish1411/Lifelog-Releases/main/version.json
+                    raw.githubusercontent.com/krrish1411/Lifelog/main/public/version.json
                   </span>
                 </div>
                 <p className="mt-1 text-[11.5px] text-[var(--mut)]">
-                  &lt; 1 KB JSON check (fallback: <span className="font-mono">krrish1411.github.io/Lifelog-Releases/version.json</span>).
+                  &lt; 1 KB JSON check (fallback: <span className="font-mono">krrish1411.github.io/Lifelog/version.json</span>).
                 </p>
               </div>
 
@@ -291,11 +291,11 @@ export function SecurityTab({
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-[12.5px] font-bold">3. Developer Notice (Opt-in · Max 1×/day)</span>
                   <span className="font-mono text-[10.5px] text-[var(--mut)]">
-                    raw.githubusercontent.com/Krrish1411/Lifelog-Releases/main/notice.json
+                    raw.githubusercontent.com/krrish1411/Lifelog/main/public/notice.json
                   </span>
                 </div>
                 <p className="mt-1 text-[11.5px] text-[var(--mut)]">
-                  &lt; 1 KB announcement JSON (fallback: <span className="font-mono">krrish1411.github.io/Lifelog-Releases/notice.json</span>).
+                  &lt; 1 KB announcement JSON (fallback: <span className="font-mono">krrish1411.github.io/Lifelog/notice.json</span>).
                 </p>
               </div>
             </div>
