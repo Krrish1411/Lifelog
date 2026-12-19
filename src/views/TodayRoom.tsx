@@ -600,7 +600,7 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
           className="py-6"
         />
       ) : (
-        <div className={cn("mt-3 grid gap-2.5", activeHabits.length === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2")}>
+        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
           {activeHabits.slice(0, 6).map((h) => (
             <LiquidHabitTile key={h.id} habit={h} dayIso={today} onToggle={handleToggleHabit} />
           ))}

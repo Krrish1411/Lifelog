@@ -101,11 +101,10 @@ export function Modal({
           animate={{ opacity: 1, transition: { duration: 0.14 } }}
           exit={{ opacity: 0, transition: { duration: 0.1 } }}
           className={cn(
-            "fixed inset-0 flex justify-center overflow-y-auto p-3 sm:p-5 overscroll-contain",
-            compact ? "items-center" : "items-start"
+            "fixed inset-0 bg-black/55 backdrop-blur-sm flex justify-center overflow-y-auto p-4 overscroll-contain",
+            "items-center"
           )}
           style={{
-            background: "rgba(9, 10, 14, 0.72)",
             zIndex,
             paddingTop: compact ? "16px" : "max(calc(var(--safe-top, 0px) + 12px), 24px)",
             paddingBottom: compact ? "16px" : "max(calc(var(--safe-bottom, 0px) + 16px), 24px)",
@@ -518,21 +517,23 @@ export function TagInput({ tags, onChange }: { tags: string[]; onChange: (t: str
           </button>
         </span>
       ))}
-      <input
-        className="inp w-[132px]"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === ",") {
-            e.preventDefault();
-            add();
-          }
-        }}
-        placeholder="Add tag…"
-      />
-      <Btn size="sm" type="button" onClick={add}>
-        <Plus size={12} /> Tag
-      </Btn>
+      <div className="flex w-full items-center gap-2">
+        <input
+          className="inp flex-1 min-w-0"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === ",") {
+              e.preventDefault();
+              add();
+            }
+          }}
+          placeholder="Add tag…"
+        />
+        <Btn size="sm" type="button" onClick={add} className="shrink-0 whitespace-nowrap">
+          <Plus size={12} /> Tag
+        </Btn>
+      </div>
     </div>
   );
 }

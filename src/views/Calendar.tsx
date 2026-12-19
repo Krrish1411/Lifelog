@@ -7,6 +7,7 @@ import {
   Clock3,
   Inbox,
   Layers,
+  PanelLeft,
   Plus,
 } from "lucide-react";
 import { LIFE_LOG_PROJECT_ID, type Subtask, type Task, type Session } from "../types";
@@ -221,6 +222,9 @@ export function CalendarView() {
   const [anchor, setAnchor] = useState(todayIso());
   const [selectedDay, setSelectedDay] = useState(todayIso());
   const [trayOpen, setTrayOpen] = useState(false);
+  const [railOpen, setRailOpen] = useState(true);
+  const [railFilter, setRailFilter] = useState("");
+  const [expandedAllDay, setExpandedAllDay] = useState<string | null>(null);
 
   const dragRef = useRef<DragSession | null>(null);
   const [activeDragPreview, setActiveDragPreview] = useState<DragPreviewState | null>(null);
@@ -258,6 +262,7 @@ export function CalendarView() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (app.view !== "calendar") return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -271,12 +276,23 @@ export function CalendarView() {
       }
       if (e.key === "t" || e.key === "T") {
         e.preventDefault();
-        setTrayOpen((v) => !v);
+        const nowIso = todayIso();
+        setAnchor(nowIso);
+        setSelectedDay(nowIso);
+      } else if (e.key === "d" || e.key === "D") {
+        e.preventDefault();
+        setView("day");
+      } else if (e.key === "w" || e.key === "W") {
+        e.preventDefault();
+        setView("week");
+      } else if (e.key === "m" || e.key === "M") {
+        e.preventDefault();
+        setView("month");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [app.view]);
 
   const stopAutoScroll = useCallback(() => {
     if (autoScrollRafRef.current !== null) {
@@ -1357,6 +1373,176 @@ export function CalendarView() {
     !!activeDragPreview &&
     (activeDragPreview.source === "tray-task" || activeDragPreview.source === "tray-subtask");
 
+  const miniMonthCells = useMemo(() => {
+    const d = parseIso(anchor);
+    const first = isoDate(new Date(d.getFullYear(), d.getMonth(), 1));
+    const start = weekStartIso(first);
+    return listDates(start, addDaysIso(start, 41));
+  }, [anchor]);
+
+  const filteredRailBacklog = useMemo(() => {
+    const q = railFilter.trim().toLowerCase();
+    if (!q) return unscheduled;
+    return unscheduled.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        (item.label ?? "").toLowerCase().includes(q)
+    );
+  }, [unscheduled, railFilter]);
+
+  const scheduledDateSet = useMemo(() => {
+    const s = new Set<string>();
+    for (const t of state.tasks) {
+      if (state.settings.showLifeLogProject === false && t.projectId === LIFE_LOG_PROJECT_ID) continue;
+      if (t.timeBlocks && t.timeBlocks.length > 0) {
+        for (const b of t.timeBlocks) if (b.date) s.add(b.date);
+      } else if (t.due) {
+        s.add(t.due);
+      }
+    }
+    return s;
+  }, [state.tasks, state.settings.showLifeLogProject]);
+
+  const calendarRail = railOpen ? (
+    <Surface
+      padding="sm"
+      className="hidden lg:flex w-[236px] shrink-0 flex-col gap-3 sticky top-4"
+      data-testid="calendar-os-rail"
+    >
+      {/* Mini Month Calendar */}
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between px-0.5">
+          <span className="text-[12px] font-semibold text-[var(--text)]">
+            {parseIso(anchor).toLocaleString("en-US", { month: "short", year: "numeric" })}
+          </span>
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                const d = parseIso(anchor);
+                setAnchor(isoDate(new Date(d.getFullYear(), d.getMonth() - 1, 1)));
+              }}
+              aria-label="Previous month"
+              className="rounded p-1 text-[var(--mut)] hover:bg-[var(--panel2)] hover:text-[var(--text)] cursor-pointer"
+            >
+              <ChevronLeft size={12} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const d = parseIso(anchor);
+                setAnchor(isoDate(new Date(d.getFullYear(), d.getMonth() + 1, 1)));
+              }}
+              aria-label="Next month"
+              className="rounded p-1 text-[var(--mut)] hover:bg-[var(--panel2)] hover:text-[var(--text)] cursor-pointer"
+            >
+              <ChevronRight size={12} />
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-7 text-center text-[9.5px] font-mono uppercase text-[var(--mut)]">
+          {WEEKDAYS_SHORT.map((wd) => (
+            <span key={wd} className="py-0.5">{wd.slice(0, 1)}</span>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-y-0.5">
+          {miniMonthCells.map((iso) => {
+            const d = parseIso(iso);
+            const inMonth = d.getMonth() === parseIso(anchor).getMonth();
+            const isT = iso === today;
+            const isSel = iso === selectedDay;
+            const hasDot = scheduledDateSet.has(iso) || (blocksByDay.get(iso)?.length ?? 0) > 0;
+            return (
+              <button
+                key={iso}
+                type="button"
+                onClick={() => {
+                  setSelectedDay(iso);
+                  setAnchor(iso);
+                  if (view === "month" || view === "schedule") setView("week");
+                }}
+                className={cn(
+                  "relative flex h-7 w-7 mx-auto flex-col items-center justify-center rounded-full text-[11px] font-mono tabular-nums cursor-pointer transition-colors",
+                  isT
+                    ? "bg-[var(--accent)] text-[var(--on-accent)] font-bold"
+                    : isSel
+                    ? "bg-[var(--accent-soft)] text-[var(--accent)] font-bold ring-1 ring-[var(--accent)]"
+                    : inMonth
+                    ? "text-[var(--text)] hover:bg-[var(--panel2)]"
+                    : "text-[var(--mut)] opacity-35 hover:opacity-70"
+                )}
+              >
+                <span>{d.getDate()}</span>
+                {hasDot && !isT && (
+                  <span className="absolute bottom-0.5 h-1 w-1 rounded-full bg-[var(--accent)]" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Filterable Unscheduled Backlog */}
+      <div className="border-t border-[var(--line)] pt-2.5 flex flex-col gap-2 min-h-0">
+        <div className="flex items-center justify-between">
+          <span className="text-[10.5px] font-mono font-semibold uppercase tracking-wider text-[var(--mut)]">
+            Backlog
+          </span>
+          <span className="font-mono text-[10px] tabular-nums text-[var(--mut)]">
+            {filteredRailBacklog.length}
+          </span>
+        </div>
+        <input
+          type="text"
+          value={railFilter}
+          onChange={(e) => setRailFilter(e.target.value)}
+          placeholder="Filter unscheduled…"
+          className="inp !py-1 !px-2 text-[11.5px]"
+        />
+        <div className="flex flex-col gap-1 max-h-[280px] overflow-y-auto pr-0.5">
+          {filteredRailBacklog.length === 0 ? (
+            <div className="py-3 text-center text-[11px] text-[var(--mut)]">All scheduled</div>
+          ) : (
+            filteredRailBacklog.slice(0, 20).map((item, idx) => {
+              const p = state.projects.find((x) => x.id === item.projectId);
+              return (
+                <div
+                  key={item.blockId ? `${item.taskId}-${item.blockId}` : `${item.taskId}-${idx}`}
+                  draggable
+                  onPointerDown={(e) =>
+                    handleTrayPointerDown(e, {
+                      source: "tray-task",
+                      taskId: item.taskId,
+                      blockId: item.blockId,
+                      title: item.title,
+                      label: item.label,
+                      emoji: item.emoji,
+                      projectId: item.projectId,
+                      durationMin: item.durationMin || 60,
+                    })
+                  }
+                  onClick={() => {
+                    if (justInteractedRef.current) return;
+                    openTaskDialog({ taskId: item.taskId });
+                  }}
+                  style={{ touchAction: "none" }}
+                  className="flex items-center gap-1.5 rounded-[7px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-1.5 text-[11px] font-medium hover:border-[var(--accent)] cursor-grab select-none"
+                  title="Drag onto any Week or Day hour slot"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: p?.color || "var(--accent)" }} />
+                  <span className="truncate flex-1 min-w-0">{item.title}</span>
+                  <span className="font-mono text-[9.5px] tabular-nums text-[var(--mut)] shrink-0">
+                    {item.durationMin}m
+                  </span>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </Surface>
+  ) : null;
+
   const trayDrawer = (
     <SlideDrawer
       open={trayOpen || activeDragPreview?.currentZone === "tray"}
@@ -1395,10 +1581,14 @@ export function CalendarView() {
           loggedMin={todayLoggedMin}
           trayOpen={trayOpen}
           onToggleTray={() => setTrayOpen((v) => !v)}
+          railOpen={railOpen}
+          onToggleRail={() => setRailOpen((v) => !v)}
           unscheduledCount={unscheduled.length}
         />
         {trayDrawer}
-        <div className="flex flex-col gap-2.5 w-full min-w-0">
+        <div className="flex items-start gap-4 w-full min-w-0">
+        {calendarRail}
+        <div className="flex flex-1 flex-col gap-2.5 min-w-0">
             {scheduleDays.map((iso) => {
               const blocks = blocksByDay.get(iso) ?? [];
               const allDayItems = allDayByDay.get(iso) ?? [];
@@ -1605,6 +1795,7 @@ export function CalendarView() {
             );
           })}
         </div>
+        </div>
         {renderFloatingDragBadge()}
       </div>
     );
@@ -1634,10 +1825,14 @@ export function CalendarView() {
           loggedMin={todayLoggedMin}
           trayOpen={trayOpen}
           onToggleTray={() => setTrayOpen((v) => !v)}
+          railOpen={railOpen}
+          onToggleRail={() => setRailOpen((v) => !v)}
           unscheduledCount={unscheduled.length}
         />
         {trayDrawer}
-        <div className="flex flex-col gap-3 w-full min-w-0">
+        <div className="flex items-start gap-4 w-full min-w-0">
+        {calendarRail}
+        <div className="flex flex-1 flex-col gap-3 min-w-0">
           <Surface padding="sm" className="overflow-hidden w-full min-w-0">
           <div
             className="grid grid-cols-7 border-b pb-1 mb-1"
@@ -1888,6 +2083,7 @@ export function CalendarView() {
           )}
         </Surface>
         </div>
+        </div>
         {renderFloatingDragBadge()}
       </div>
     );
@@ -1911,10 +2107,14 @@ export function CalendarView() {
         loggedMin={todayLoggedMin}
         trayOpen={trayOpen}
         onToggleTray={() => setTrayOpen((v) => !v)}
+        railOpen={railOpen}
+        onToggleRail={() => setRailOpen((v) => !v)}
         unscheduledCount={unscheduled.length}
       />
       {trayDrawer}
-      <div className="flex flex-col w-full min-w-0">
+      <div className="flex items-start gap-4 w-full min-w-0">
+      {calendarRail}
+      <div className="flex flex-1 flex-col min-w-0">
         <div
           ref={timelineScrollerRef}
           className={cn(
@@ -2013,7 +2213,7 @@ export function CalendarView() {
                       + All-day
                     </div>
                   )}
-                  {allDayItems.map((item) => {
+                  {allDayItems.slice(0, 2).map((item) => {
                     const p = state.projects.find((x) => x.id === item.projectId);
                     const projColor = p?.color ?? (item.isHabit ? "var(--ok)" : "var(--accent)");
                     return (
@@ -2095,6 +2295,45 @@ export function CalendarView() {
                       </div>
                     );
                   })}
+                  {allDayItems.length > 2 && (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setExpandedAllDay((cur) => (cur === iso ? null : iso));
+                        }}
+                        className="w-full rounded px-1.5 py-0.5 text-left font-mono text-[10px] font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                      >
+                        +{allDayItems.length - 2} more
+                      </button>
+                      {expandedAllDay === iso && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute left-0 top-full z-40 mt-1 w-52 rounded-[10px] border border-[var(--line)] bg-[var(--surface-solid)] p-2 shadow-xl flex flex-col gap-1"
+                        >
+                          <div className="flex items-center justify-between text-[10px] font-mono uppercase text-[var(--mut)] px-1">
+                            <span>{fmtDayShort(iso)} All-Day</span>
+                            <button type="button" onClick={() => setExpandedAllDay(null)} className="cursor-pointer hover:text-[var(--text)]">×</button>
+                          </div>
+                          {allDayItems.map((extra) => (
+                            <button
+                              key={extra.id}
+                              type="button"
+                              onClick={() => {
+                                setExpandedAllDay(null);
+                                if (extra.isHabit) toggleHabitCompletion(extra.taskId, extra.date);
+                                else openTaskDialog({ taskId: extra.taskId });
+                              }}
+                              className="w-full truncate rounded px-2 py-1 text-left text-[11px] font-medium text-[var(--text)] hover:bg-[var(--panel2)] cursor-pointer"
+                            >
+                              {extra.done ? "✓ " : ""}{extra.emoji ? `${extra.emoji} ` : ""}{extra.title}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -2180,12 +2419,13 @@ export function CalendarView() {
                       <div
                         key={i}
                         className={cn(
-                          "absolute left-0 right-0 border-t pointer-events-none",
-                          i % 2 !== 0 && "opacity-40"
+                          "absolute left-0 right-0 pointer-events-none",
+                          i % 2 !== 0
+                            ? "border-t border-dashed border-[var(--line)]/40"
+                            : "border-t border-[var(--line)]"
                         )}
                         style={{
                           top: i * (HOUR_H / 2),
-                          borderColor: "var(--line)",
                         }}
                       />
                     ))}
@@ -2528,6 +2768,7 @@ export function CalendarView() {
           </div>
         </div>
       </div>
+      </div>
 
       <div className="text-[11.5px] font-medium" style={{ color: "var(--mut)" }}>
         Drag tasks, subtasks, or habits onto any slot · drag edges to resize (Esc to cancel) · click empty slot to schedule
@@ -2589,6 +2830,8 @@ function Header({
   loggedMin,
   trayOpen,
   onToggleTray,
+  railOpen,
+  onToggleRail,
   unscheduledCount,
 }: {
   view: CalView;
@@ -2602,6 +2845,8 @@ function Header({
   loggedMin?: number;
   trayOpen: boolean;
   onToggleTray: () => void;
+  railOpen: boolean;
+  onToggleRail: () => void;
   unscheduledCount: number;
 }) {
   return (
@@ -2655,12 +2900,23 @@ function Header({
               </button>
             </div>
             <ActionButton
+              variant={railOpen ? "secondary" : "ghost"}
+              size="sm"
+              onClick={onToggleRail}
+              className="hidden lg:inline-flex"
+              aria-expanded={railOpen}
+              title={railOpen ? "Hide Calendar Rail" : "Show Calendar Rail"}
+            >
+              <PanelLeft size={14} />
+              <span>{railOpen ? "Hide Rail" : "Rail"}</span>
+            </ActionButton>
+            <ActionButton
               variant={trayOpen ? "primary" : "secondary"}
               size="sm"
               onClick={onToggleTray}
               data-testid="calendar-tasks-drawer-toggle"
               aria-expanded={trayOpen}
-              title="Toggle Unscheduled Tasks Drawer (T)"
+              title="Toggle Unscheduled Tasks Drawer"
             >
               <Inbox size={14} />
               <span>Tasks</span>

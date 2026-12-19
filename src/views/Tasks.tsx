@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowRightLeft,
   ArrowUpDown,
+  ArrowUpRight,
   Calendar,
   CalendarPlus,
   Check,
@@ -350,6 +352,143 @@ export function TasksView() {
       set((s) => ({ ...s, tasks: all }));
     }
   };
+
+  const moveSubtask = useCallback(
+    (fromTaskId: string, subtaskId: string, toTaskId: string) => {
+      if (fromTaskId === toTaskId) return;
+      const fromTask = state.tasks.find((x) => x.id === fromTaskId);
+      const toTask = state.tasks.find((x) => x.id === toTaskId);
+      const sub = fromTask?.subtasks.find((y) => y.id === subtaskId);
+      if (!fromTask || !toTask || !sub) return;
+      set((s) => ({
+        ...s,
+        tasks: s.tasks.map((t) => {
+          if (t.id === fromTaskId) {
+            return { ...t, subtasks: t.subtasks.filter((y) => y.id !== subtaskId) };
+          }
+          if (t.id === toTaskId) {
+            return { ...t, subtasks: [...t.subtasks, { ...sub }] };
+          }
+          return t;
+        }),
+      }));
+      triggerHaptic("light");
+      toast(`Moved step to ${toTask.title}`, "ok");
+    },
+    [state.tasks, set, toast]
+  );
+
+  const promoteSubtask = useCallback(
+    (taskId: string, subtaskId: string) => {
+      const parent = state.tasks.find((x) => x.id === taskId);
+      const sub = parent?.subtasks.find((y) => y.id === subtaskId);
+      if (!parent || !sub) return;
+      const promoted: Task = {
+        id: uid(),
+        projectId: parent.projectId,
+        title: sub.title,
+        notes: `Promoted from: ${parent.title}`,
+        emoji: null,
+        priority: parent.priority,
+        tags: [...parent.tags],
+        estimateMin: sub.estimateMin ?? 30,
+        due: parent.due,
+        dueTime: null,
+        durationMin: sub.estimateMin ?? 0,
+        snoozedUntil: null,
+        done: sub.done,
+        doneAt: sub.doneAt,
+        createdAt: Date.now(),
+        subtasks: [],
+        recurrence: null,
+        completions: [],
+        privateNote: null,
+      };
+      set((s) => ({
+        ...s,
+        tasks: [
+          promoted,
+          ...s.tasks.map((t) =>
+            t.id === taskId ? { ...t, subtasks: t.subtasks.filter((y) => y.id !== subtaskId) } : t
+          ),
+        ],
+      }));
+      triggerHaptic("medium");
+      toast(`Promoted “${sub.title}” to task`, "ok");
+    },
+    [state.tasks, set, toast]
+  );
+
+  const rerollSubtasks = useCallback(
+    (taskId: string) => {
+      const parent = state.tasks.find((x) => x.id === taskId);
+      if (!parent) return;
+      const unfinished = parent.subtasks.filter((y) => !y.done);
+      if (unfinished.length === 0) return;
+      const tomorrowD = new Date();
+      tomorrowD.setDate(tomorrowD.getDate() + 1);
+      const tomorrowIso = isoDate(tomorrowD);
+      const followUp: Task = {
+        id: uid(),
+        projectId: parent.projectId,
+        title: `${parent.title} (carry-over)`,
+        notes: `Re-rolled from ${fmtDayShort(parent.due || today)}`,
+        emoji: parent.emoji,
+        priority: parent.priority,
+        tags: [...parent.tags],
+        estimateMin: unfinished.reduce((sum, y) => sum + (y.estimateMin ?? 15), 0),
+        due: tomorrowIso,
+        dueTime: null,
+        durationMin: 0,
+        snoozedUntil: null,
+        done: false,
+        doneAt: null,
+        createdAt: Date.now(),
+        subtasks: unfinished.map((y) => ({ ...y, id: uid() })),
+        recurrence: null,
+        completions: [],
+        privateNote: null,
+      };
+      set((s) => ({
+        ...s,
+        tasks: [
+          followUp,
+          ...s.tasks.map((t) =>
+            t.id === taskId ? { ...t, subtasks: t.subtasks.filter((y) => y.done) } : t
+          ),
+        ],
+      }));
+      triggerHaptic("medium");
+      toast(`Re-rolled ${unfinished.length} step${unfinished.length === 1 ? "" : "s"} to Tomorrow`, "ok");
+    },
+    [state.tasks, today, set, toast]
+  );
+
+  const reorderSubtask = useCallback(
+    (taskId: string, subtaskId: string, dirOrTarget: "up" | "down" | { targetSubId: string }) => {
+      set((s) => ({
+        ...s,
+        tasks: s.tasks.map((t) => {
+          if (t.id !== taskId) return t;
+          const next = [...t.subtasks];
+          const srcIdx = next.findIndex((y) => y.id === subtaskId);
+          if (srcIdx === -1) return t;
+          if (dirOrTarget === "up" || dirOrTarget === "down") {
+            const swapIdx = dirOrTarget === "up" ? srcIdx - 1 : srcIdx + 1;
+            if (swapIdx < 0 || swapIdx >= next.length) return t;
+            [next[srcIdx], next[swapIdx]] = [next[swapIdx], next[srcIdx]];
+          } else {
+            const tgtIdx = next.findIndex((y) => y.id === dirOrTarget.targetSubId);
+            if (tgtIdx === -1 || tgtIdx === srcIdx) return t;
+            const [moved] = next.splice(srcIdx, 1);
+            next.splice(tgtIdx, 0, moved);
+          }
+          return { ...t, subtasks: next };
+        }),
+      }));
+    },
+    [set]
+  );
 
   const openProject = (p: Project | null) => {
     setProjDialog({ open: true, project: p });
@@ -926,6 +1065,11 @@ export function TasksView() {
                 setView("notes");
               }}
               onMove={(dir) => moveTask(t.id, dir)}
+              openTargetTasks={openNonLife}
+              onMoveSubtask={moveSubtask}
+              onPromoteSubtask={promoteSubtask}
+              onRerollSubtasks={rerollSubtasks}
+              onReorderSubtask={reorderSubtask}
             />
           ))}
 
@@ -1057,6 +1201,11 @@ function TaskRow({
   onScheduleSubtask,
   onOpenNote,
   onMove,
+  openTargetTasks,
+  onMoveSubtask,
+  onPromoteSubtask,
+  onRerollSubtasks,
+  onReorderSubtask,
 }: {
   t: Task;
   idx: number;
@@ -1076,10 +1225,18 @@ function TaskRow({
   onScheduleSubtask: (subId: string, label: string, est?: number) => void;
   onOpenNote: (noteId: string) => void;
   onMove: (dir: "up" | "down") => void;
+  openTargetTasks: Task[];
+  onMoveSubtask: (fromTaskId: string, subtaskId: string, toTaskId: string) => void;
+  onPromoteSubtask: (taskId: string, subtaskId: string) => void;
+  onRerollSubtasks: (taskId: string) => void;
+  onReorderSubtask: (taskId: string, subtaskId: string, dirOrTarget: "up" | "down" | { targetSubId: string }) => void;
 }) {
   const { state, set, toast } = useApp();
-  const [chainOpen, setChainOpen] = useState(t.subtasks.length > 0);
+  const [chainOpen, setChainOpen] = useState(false);
   const [newSub, setNewSub] = useState("");
+  const [subDropOver, setSubDropOver] = useState(false);
+  const [moveSubMenu, setMoveSubMenu] = useState<string | null>(null);
+  const [moveSubQuery, setMoveSubQuery] = useState("");
   const proj = state.projects.find((p) => p.id === t.projectId);
   const overdue = !t.done && !!t.due && t.due < today;
   const subDone = t.subtasks.filter((s) => s.done).length;
@@ -1145,19 +1302,43 @@ function TaskRow({
       }}
       onDragEnd={onDragEnd}
       onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("application/x-lifelog-subtask") && !t.done) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          setSubDropOver(true);
+          return;
+        }
         if (t.done || sortMode !== "manual" || !e.dataTransfer.types.includes("application/x-lifelog-task")) return;
         e.preventDefault();
         onLiveReorder(t.id, e.clientY, e.currentTarget.getBoundingClientRect());
       }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setSubDropOver(false);
+        }
+      }}
       onDrop={(e) => {
         e.preventDefault();
+        setSubDropOver(false);
+        const raw = e.dataTransfer.getData("application/x-lifelog-subtask");
+        if (raw && !t.done) {
+          try {
+            const payload = JSON.parse(raw) as { type?: string; fromTaskId?: string; subtaskId?: string };
+            if (payload.type === "lifelog-subtask" && payload.fromTaskId && payload.subtaskId && payload.fromTaskId !== t.id) {
+              onMoveSubtask(payload.fromTaskId, payload.subtaskId, t.id);
+              setChainOpen(true);
+              return;
+            }
+          } catch {}
+        }
         onDragEnd();
       }}
       className={cn(
         "group/card transition-colors",
         t.done && "opacity-75",
         isSelected && "border-[var(--accent)] ring-1 ring-[var(--accent)]",
-        isDragging && "opacity-45 border-[var(--accent)]"
+        isDragging && "opacity-45 border-[var(--accent)]",
+        subDropOver && "ring-2 ring-[var(--accent)] bg-[var(--accent-soft)]/30"
       )}
     >
       <div className="flex items-start gap-2.5">
@@ -1275,9 +1456,19 @@ function TaskRow({
           aria-expanded={chainOpen}
         >
           <CheckSquare size={10} />
-          {t.subtasks.length > 0 ? `${subDone}/${t.subtasks.length}` : "Subtasks"}
+          {t.subtasks.length > 0 ? `${subDone}/${t.subtasks.length} steps` : "Subtasks"}
           {chainOpen ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
         </button>
+        {!t.done && t.subtasks.some((s) => !s.done) && (
+          <button
+            type="button"
+            onClick={() => onRerollSubtasks(t.id)}
+            title="Move unfinished steps to Tomorrow"
+            className="chip !py-0.5 cursor-pointer text-[var(--mut)] hover:text-[var(--accent)]"
+          >
+            <RotateCcw size={9} /> Re-roll
+          </button>
+        )}
         {t.done && t.doneAt && (
           <span className="text-[10.5px] font-mono tabular-nums text-[var(--ok)] ml-auto">
             Done {fmtDayShort(isoDate(new Date(t.doneAt)))} {fmtClock(t.doneAt)}
@@ -1287,42 +1478,178 @@ function TaskRow({
 
       {/* Inline CSS grid 0fr -> 1fr subtask accordion */}
       <div className={cn("grid transition-[grid-template-rows] duration-200 ease-out", chainOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
-        <div className="overflow-hidden">
+        <div className={cn(chainOpen && moveSubMenu ? "overflow-visible" : "overflow-hidden")}>
           <div className="mt-2.5 ml-7 pt-2 border-t border-[var(--line)]/60 flex flex-col gap-1">
-            {t.subtasks.map((s) => (
-              <div key={s.id} className="group flex items-center gap-2 rounded-[8px] px-1.5 py-1 hover:bg-[var(--panel2)]">
-                <button
-                  type="button"
-                  onClick={() => toggleSub(s.id)}
-                  aria-label={`Toggle subtask ${s.title}`}
-                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border cursor-pointer"
-                  style={{ borderColor: s.done ? "var(--ok)" : "var(--line)", background: s.done ? "var(--ok)" : "transparent" }}
+            {t.subtasks.map((s, sIdx) => {
+              const filteredTargets = openTargetTasks.filter(
+                (cand) =>
+                  cand.id !== t.id &&
+                  (!moveSubQuery.trim() || cand.title.toLowerCase().includes(moveSubQuery.trim().toLowerCase()))
+              );
+              return (
+                <div
+                  key={s.id}
+                  draggable={!t.done}
+                  onDragStart={(e) => {
+                    e.stopPropagation();
+                    e.dataTransfer.setData(
+                      "application/x-lifelog-subtask",
+                      JSON.stringify({ type: "lifelog-subtask", fromTaskId: t.id, subtaskId: s.id })
+                    );
+                    e.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragOver={(e) => {
+                    if (!t.done && e.dataTransfer.types.includes("application/x-lifelog-subtask")) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }
+                  }}
+                  onDrop={(e) => {
+                    const raw = e.dataTransfer.getData("application/x-lifelog-subtask");
+                    if (!raw || t.done) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setSubDropOver(false);
+                    try {
+                      const payload = JSON.parse(raw) as { type?: string; fromTaskId?: string; subtaskId?: string };
+                      if (payload.type === "lifelog-subtask" && payload.fromTaskId && payload.subtaskId) {
+                        if (payload.fromTaskId === t.id) {
+                          if (payload.subtaskId !== s.id) {
+                            onReorderSubtask(t.id, payload.subtaskId, { targetSubId: s.id });
+                          }
+                        } else {
+                          onMoveSubtask(payload.fromTaskId, payload.subtaskId, t.id);
+                        }
+                      }
+                    } catch {}
+                  }}
+                  className="group relative flex items-center gap-2 rounded-[8px] px-1.5 py-1 hover:bg-[var(--panel2)]"
                 >
-                  {s.done && <Check size={9} strokeWidth={3} style={{ color: "var(--on-accent)" }} />}
-                </button>
-                <span className={cn("flex-1 min-w-0 truncate text-[12.5px]", s.done && "line-through opacity-55")}>{s.title}</span>
-                {!t.done && !s.done && (
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button type="button" onClick={() => cycleSubEstimate(s.id)} className="chip !py-0 !px-1.5 text-[10px] font-mono cursor-pointer">
-                      {s.estimateMin ? `${s.estimateMin}m` : "+est"}
-                    </button>
-                    {!isSleep && !isLifeLogItem && (
-                      <>
-                        <button type="button" onClick={() => onFocusSubtask(s.id)} aria-label={`Focus subtask ${s.title}`} className="p-1 text-[var(--accent)] hover:bg-[var(--panel)] rounded cursor-pointer">
-                          <Play size={11} fill="currentColor" />
+                  {!t.done && (
+                    <span className="hidden sm:inline-flex text-[var(--mut)] opacity-0 group-hover:opacity-60 cursor-grab shrink-0" title="Drag to reorder or drop onto another task">
+                      <GripVertical size={11} />
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => toggleSub(s.id)}
+                    aria-label={`Toggle subtask ${s.title}`}
+                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border cursor-pointer"
+                    style={{ borderColor: s.done ? "var(--ok)" : "var(--line)", background: s.done ? "var(--ok)" : "transparent" }}
+                  >
+                    {s.done && <Check size={9} strokeWidth={3} style={{ color: "var(--on-accent)" }} />}
+                  </button>
+                  <span className={cn("flex-1 min-w-0 truncate text-[12.5px]", s.done && "line-through opacity-55")}>{s.title}</span>
+                  {!t.done && (
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={sIdx === 0}
+                        onClick={() => onReorderSubtask(t.id, s.id, "up")}
+                        aria-label={`Move ${s.title} up`}
+                        title="Move up"
+                        className="p-1 text-[var(--mut)] hover:text-[var(--text)] rounded cursor-pointer disabled:opacity-20 opacity-70 sm:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                      >
+                        <ChevronUp size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={sIdx === t.subtasks.length - 1}
+                        onClick={() => onReorderSubtask(t.id, s.id, "down")}
+                        aria-label={`Move ${s.title} down`}
+                        title="Move down"
+                        className="p-1 text-[var(--mut)] hover:text-[var(--text)] rounded cursor-pointer disabled:opacity-20 opacity-70 sm:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                      >
+                        <ChevronDown size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoveSubQuery("");
+                          setMoveSubMenu((cur) => (cur === s.id ? null : s.id));
+                        }}
+                        aria-label={`Move ${s.title} to another task`}
+                        title="Move to task…"
+                        className="p-1 text-[var(--mut)] hover:text-[var(--accent)] rounded cursor-pointer opacity-80 sm:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                      >
+                        <ArrowRightLeft size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onPromoteSubtask(t.id, s.id)}
+                        aria-label={`Promote ${s.title} to task`}
+                        title="Promote to parent task"
+                        className="p-1 text-[var(--mut)] hover:text-[var(--accent)] rounded cursor-pointer opacity-80 sm:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                      >
+                        <ArrowUpRight size={11} />
+                      </button>
+                      {!s.done && (
+                        <>
+                          <button type="button" onClick={() => cycleSubEstimate(s.id)} className="chip !py-0 !px-1.5 text-[10px] font-mono cursor-pointer">
+                            {s.estimateMin ? `${s.estimateMin}m` : "+est"}
+                          </button>
+                          {!isSleep && !isLifeLogItem && (
+                            <>
+                              <button type="button" onClick={() => onFocusSubtask(s.id)} aria-label={`Focus subtask ${s.title}`} className="p-1 text-[var(--accent)] hover:bg-[var(--panel)] rounded cursor-pointer">
+                                <Play size={11} fill="currentColor" />
+                              </button>
+                              <button type="button" onClick={() => onScheduleSubtask(s.id, s.title, s.estimateMin)} aria-label={`Schedule subtask ${s.title}`} className="p-1 text-[var(--mut)] hover:text-[var(--text)] rounded cursor-pointer">
+                                <CalendarPlus size={11} />
+                              </button>
+                            </>
+                          )}
+                        </>
+                      )}
+                      <button type="button" onClick={() => removeSub(s.id)} aria-label={`Delete subtask ${s.title}`} className="p-1 text-[var(--mut)] hover:text-[var(--danger)] rounded cursor-pointer opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+                        <Trash2 size={11} />
+                      </button>
+                    </div>
+                  )}
+
+                  {moveSubMenu === s.id && (
+                    <div
+                      className="absolute right-0 top-full z-40 mt-1 w-60 rounded-[10px] border border-[var(--line)] bg-[var(--surface-solid)] p-2 shadow-xl"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-[var(--mut)]">Move to task…</span>
+                        <button type="button" onClick={() => setMoveSubMenu(null)} className="text-[10px] text-[var(--mut)] hover:text-[var(--text)] cursor-pointer">
+                          Esc
                         </button>
-                        <button type="button" onClick={() => onScheduleSubtask(s.id, s.title, s.estimateMin)} aria-label={`Schedule subtask ${s.title}`} className="p-1 text-[var(--mut)] hover:text-[var(--text)] rounded cursor-pointer">
-                          <CalendarPlus size={11} />
-                        </button>
-                      </>
-                    )}
-                    <button type="button" onClick={() => removeSub(s.id)} aria-label={`Delete subtask ${s.title}`} className="p-1 text-[var(--mut)] hover:text-[var(--danger)] rounded cursor-pointer opacity-0 group-hover:opacity-100">
-                      <Trash2 size={11} />
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
+                      </div>
+                      <input
+                        type="text"
+                        autoFocus
+                        value={moveSubQuery}
+                        onChange={(e) => setMoveSubQuery(e.target.value)}
+                        onKeyDown={(e) => e.key === "Escape" && setMoveSubMenu(null)}
+                        placeholder="Search open tasks…"
+                        className="inp !py-1 !px-2 text-[11.5px] mb-1.5"
+                      />
+                      <div className="max-h-40 overflow-y-auto flex flex-col gap-0.5">
+                        {filteredTargets.length === 0 ? (
+                          <div className="px-2 py-2 text-[11px] text-[var(--mut)]">No matching tasks</div>
+                        ) : (
+                          filteredTargets.slice(0, 12).map((cand) => (
+                            <button
+                              key={cand.id}
+                              type="button"
+                              onClick={() => {
+                                onMoveSubtask(t.id, s.id, cand.id);
+                                setMoveSubMenu(null);
+                              }}
+                              className="w-full rounded-[7px] px-2 py-1.5 text-left text-[11.5px] text-[var(--text)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] truncate cursor-pointer"
+                            >
+                              {cand.emoji ? `${cand.emoji} ` : ""}{cand.title}
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             {!t.done && (
               <div className="flex items-center gap-2 pt-1">
                 <input

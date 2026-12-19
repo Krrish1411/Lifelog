@@ -441,6 +441,52 @@ ipcMain.handle('lifelog:open-storage-folder', async () => {
   return true;
 });
 
+// 7b. Rolling offline auto-backup writer with atomic rename and pruning
+ipcMain.handle('lifelog:save-auto-backup', async (_event, { filename, payloadText, maxRetained = 7, prunePrefix = 'LifeLog-AutoBackup-' }) => {
+  try {
+    const { dir } = getStoragePaths();
+    const backupsDir = path.join(dir, 'backups');
+    if (!fs.existsSync(backupsDir)) {
+      fs.mkdirSync(backupsDir, { recursive: true });
+    }
+    const safeName = path.basename(String(filename || ''));
+    if (!safeName) return { success: false, error: 'Invalid backup filename' };
+    const targetFile = path.join(backupsDir, safeName);
+    const tmpFile = `${targetFile}.tmp`;
+    fs.writeFileSync(tmpFile, String(payloadText ?? ''), 'utf8');
+    fs.renameSync(tmpFile, targetFile);
+
+    const limit = Math.max(5, Math.min(30, Number(maxRetained) || 7));
+    const prefix = String(prunePrefix || 'LifeLog-AutoBackup-');
+    const files = fs.readdirSync(backupsDir)
+      .filter((name) => name.startsWith(prefix) && !name.endsWith('.tmp'))
+      .map((name) => {
+        const full = path.join(backupsDir, name);
+        return { name, full, mtime: fs.statSync(full).mtimeMs };
+      })
+      .sort((a, b) => b.mtime - a.mtime || b.name.localeCompare(a.name));
+
+    for (const old of files.slice(limit)) {
+      try { fs.unlinkSync(old.full); } catch {}
+    }
+    return { success: true, path: targetFile };
+  } catch (err) {
+    console.error('Failed to save auto-backup:', err);
+    return { success: false, error: String(err) };
+  }
+});
+
+// 7c. Open rolling backups directory
+ipcMain.handle('lifelog:open-auto-backup-folder', async () => {
+  const { dir } = getStoragePaths();
+  const backupsDir = path.join(dir, 'backups');
+  if (!fs.existsSync(backupsDir)) {
+    fs.mkdirSync(backupsDir, { recursive: true });
+  }
+  await shell.openPath(backupsDir);
+  return true;
+});
+
 // 8. Open Timer Popout
 ipcMain.handle('lifelog:open-timer-popout', async () => {
   createTimerPopoutWindow();

@@ -113,14 +113,31 @@ export const DynamicIslandPill = memo(function DynamicIslandPill() {
             </span>
           </button>
           {!expanded && (
-            <button
-              type="button"
-              onClick={togglePause}
-              aria-label={isPaused ? "Resume focus" : "Pause focus"}
-              className="rounded-full p-1 text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer"
-            >
-              {isPaused ? <Play size={12} /> : <Pause size={12} />}
-            </button>
+            <div className="flex items-center gap-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  togglePause();
+                }}
+                aria-label={isPaused ? "Resume focus" : "Pause focus"}
+                className="rounded-full p-1 text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer"
+              >
+                {isPaused ? <Play size={12} /> : <Pause size={12} />}
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  stop();
+                }}
+                aria-label="Stop focus timer"
+                title="Stop focus timer"
+                className="rounded-full p-1 text-[var(--danger)] hover:bg-[var(--danger)]/15 cursor-pointer"
+              >
+                <Square size={11} />
+              </button>
+            </div>
           )}
         </div>
 

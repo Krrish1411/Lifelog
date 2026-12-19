@@ -19,6 +19,7 @@ import {
 import { inferHabitPillar } from "../utils/lifeRings";
 import { playHabitChime, playTimerToggleSound } from "../utils/audio";
 import { HabitHeatmap28 } from "../components/charts/LuminousCharts";
+import { AdherenceSparklineSvg, StreakMilestoneArcSvg } from "../components/charts/ExecutiveSvgCharts";
 import { HabitDialogModal } from "../components/habits/HabitDialogModal";
 import { ActionButton, EmptyState, PageHeader, PillTabs, Surface } from "../ui/primitives";
 import { cn } from "../components/ui";
@@ -95,6 +96,19 @@ export function HabitsView() {
       const max = scheduled.length > 0 ? scheduled.length : active.length;
       const count = active.filter((h) => h.completions.includes(iso)).length;
       return { iso, count, max };
+    });
+  }, [visibleHabits, state.habits, today]);
+
+  const adherenceSparkline = useMemo(() => {
+    const pool = visibleHabits.filter((h) => !h.archived);
+    const active = pool.length > 0 ? pool : state.habits.filter((h) => !h.archived);
+    return Array.from({ length: 14 }, (_, i) => {
+      const iso = addDaysIso(today, i - 13);
+      const scheduled = active.filter((h) => isHabitScheduledOnDay(h, iso));
+      const max = scheduled.length > 0 ? scheduled.length : active.length;
+      const count = active.filter((h) => h.completions.includes(iso)).length;
+      const pct = max > 0 ? Math.round((count / max) * 100) : 0;
+      return { label: fmtDayShort(iso).replace(/^[A-Za-z]+,?\s*/, ""), pct };
     });
   }, [visibleHabits, state.habits, today]);
 
@@ -264,15 +278,15 @@ export function HabitsView() {
 
       {visibleHabits.some((h) => !h.archived) && (
         <Surface padding="md">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="space-y-1 min-w-0">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+            <div className="lg:col-span-5 space-y-2 min-w-0">
               <div className="text-[13.5px] font-semibold text-[var(--text)]">
                 Habit Consistency Matrix
               </div>
               <p className="text-[12px] text-[var(--mut)]">
-                28-day daily completion across active habits · hover any tile for exact totals.
+                14-day adherence trend &amp; 28-day daily completion across active habits.
               </p>
-              <div className="pt-1 flex flex-wrap items-center gap-3 font-mono text-[11.5px] tabular-nums text-[var(--mut)]">
+              <div className="pt-0.5 flex flex-wrap items-center gap-3 font-mono text-[11.5px] tabular-nums text-[var(--mut)]">
                 <span>
                   Today:{" "}
                   <strong className="text-[var(--text)]">
@@ -284,9 +298,14 @@ export function HabitsView() {
                   <strong className="text-[var(--ok)]">{todaySummary.adherence}%</strong>
                 </span>
               </div>
+              <div className="pt-1">
+                <AdherenceSparklineSvg data={adherenceSparkline} height={78} />
+              </div>
             </div>
-            <div className="w-full sm:w-[240px] shrink-0">
-              <HabitHeatmap28 days={heatmapDays} />
+            <div className="lg:col-span-7 flex lg:justify-end min-w-0">
+              <div className="w-full max-w-[360px]">
+                <HabitHeatmap28 days={heatmapDays} />
+              </div>
             </div>
           </div>
         </Surface>
@@ -331,12 +350,31 @@ export function HabitsView() {
                 <div className="flex flex-col gap-2 px-4 py-3.5 border-b border-[var(--line)]">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[var(--line)] bg-[var(--panel2)] text-[16px]">
-                        {h.emoji}
-                      </span>
-                      <span className="truncate text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--text)] leading-snug">
-                        {h.name}
-                      </span>
+                      <StreakMilestoneArcSvg current={st.current} color={h.color || "var(--ok)"} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-[15px] shrink-0">{h.emoji}</span>
+                          <span className="truncate text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--text)] leading-snug">
+                            {h.name}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--mut)]">
+                            {freqLabel}
+                          </span>
+                          {h.archived && (
+                            <span className="rounded-[6px] border border-[var(--line)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--mut)]">
+                              Archived
+                            </span>
+                          )}
+                          {proj && (
+                            <span className="chip !py-0 text-[10px] font-medium">
+                              <span className="h-1.5 w-1.5 rounded-full" style={{ background: proj.color }} />
+                              {proj.name}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-0.5 shrink-0">
@@ -370,32 +408,6 @@ export function HabitsView() {
                         <Trash2 size={13} />
                       </button>
                     </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--mut)]">
-                      {freqLabel}
-                    </span>
-                    <span
-                      className="rounded-[6px] border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums"
-                      style={{
-                        borderColor: st.current > 0 ? "color-mix(in oklab, var(--ok) 40%, transparent)" : "var(--line)",
-                        background: st.current > 0 ? "color-mix(in oklab, var(--ok) 12%, transparent)" : "var(--panel2)",
-                        color: st.current > 0 ? "var(--ok)" : "var(--mut)",
-                      }}
-                    >
-                      {st.current}d streak
-                    </span>
-                    {h.archived && (
-                      <span className="rounded-[6px] border border-[var(--line)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--mut)]">
-                        Archived
-                      </span>
-                    )}
-                    {proj && (
-                      <span className="chip !py-0 text-[10px] font-medium">
-                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: proj.color }} />
-                        {proj.name}
-                      </span>
-                    )}
                   </div>
                   <div className="text-[11px] font-mono tabular-nums flex flex-wrap items-center gap-2 text-[var(--mut)]">
                     {h.time && (
@@ -438,7 +450,7 @@ export function HabitsView() {
                         );
                       }
                     }}
-                    className="relative overflow-hidden flex items-center gap-2.5 rounded-[10px] border px-3.5 py-2.5 transition-colors shrink-0 min-w-[155px] cursor-pointer"
+                    className="relative overflow-hidden flex items-center gap-2 rounded-[10px] border px-3 py-2 transition-colors shrink-0 min-w-[132px] cursor-pointer"
                     style={{
                       borderColor: doneToday ? "var(--ok)" : "var(--line)",
                       background: "var(--panel2)",
@@ -497,8 +509,8 @@ export function HabitsView() {
                     </span>
                   </motion.button>
 
-                  <div className="overflow-x-auto scrollbar-none py-1 min-w-0 flex sm:justify-end">
-                    <div className="inline-flex gap-[2px] shrink-0">
+                  <div className="overflow-x-auto scrollbar-none py-1 min-w-0 flex-1 flex">
+                    <div className="inline-flex gap-[2px] shrink-0 sm:ml-auto">
                       {weeks.map((week, wi) => (
                         <div key={wi} className="flex flex-col gap-[2px]">
                           {week.map((iso) => {
@@ -524,7 +536,7 @@ export function HabitsView() {
                                 onMouseLeave={() => setHoverDay(null)}
                                 disabled={locked}
                                 title={`${fmtDayShort(iso)}${!scheduled && !done ? " · rest day" : ""}${future ? " · future (locked)" : locked ? " · locked — unlock via padlock" : done ? " · done" : ""}`}
-                                className="h-[13px] w-[13px] rounded-[3px] transition-transform"
+                                className="h-[11px] w-[11px] rounded-[2.5px] transition-transform"
                                 style={{
                                   background: fillColor,
                                   border: done

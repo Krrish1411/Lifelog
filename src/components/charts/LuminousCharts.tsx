@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { useContainerWidth } from "../../hooks/useContainerWidth";
 
 /**
  * 1. GlowingAreaChart: Smooth cubic Bezier SVG area curve with vertical gradient,
@@ -15,23 +16,27 @@ export function GlowingAreaChart({
 }) {
   const uid = useId().replace(/:/g, "");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const { ref, width } = useContainerWidth(260);
 
   if (!data.length) return null;
 
-  const width = 760;
-  const padX = 28;
+  const padX = width < 400 ? 18 : 28;
   const padTop = 14;
   const padBottom = 26;
-  const peakRaw = Math.max(0, ...data.map((d) => d.value));
+  const peakRaw = Math.max(0, ...data.map((d) => (Number.isFinite(d.value) ? Math.max(0, d.value) : 0)));
   const maxVal = Math.max(1, peakRaw);
-  const innerW = width - padX * 2;
-  const innerH = height - padTop - padBottom;
+  const innerW = Math.max(1, width - padX * 2);
+  const innerH = Math.max(1, height - padTop - padBottom);
 
-  const pts = data.map((d, i) => ({
-    x: padX + (data.length === 1 ? innerW / 2 : (i / (data.length - 1)) * innerW),
-    y: padTop + innerH - (d.value / maxVal) * innerH,
-    ...d,
-  }));
+  const pts = data.map((d, i) => {
+    const safeVal = Number.isFinite(d.value) ? Math.max(0, d.value) : 0;
+    return {
+      x: padX + (data.length === 1 ? innerW / 2 : (i / (data.length - 1)) * innerW),
+      y: padTop + innerH - (safeVal / maxVal) * innerH,
+      ...d,
+      value: safeVal,
+    };
+  });
 
   const linePath = pts.reduce((acc, p, i) => {
     if (i === 0) return `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
@@ -42,9 +47,11 @@ export function GlowingAreaChart({
 
   const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padTop + innerH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padTop + innerH).toFixed(1)} Z`;
   const active = hoverIdx !== null ? pts[hoverIdx] : null;
+  const maxLabels = Math.max(3, Math.floor(innerW / 54));
+  const labelStep = Math.max(1, Math.ceil(pts.length / maxLabels));
 
   return (
-    <div className="w-full select-none" data-testid="glowing-area-chart">
+    <div ref={ref} className="w-full min-w-0 select-none" data-testid="glowing-area-chart">
       <div className="mb-2 flex items-center justify-between text-[12px] font-mono tabular-nums text-[var(--mut)]">
         <span>{active ? `${active.label}` : "Trend"}</span>
         <span className="font-semibold text-[var(--accent)]">
@@ -53,8 +60,9 @@ export function GlowingAreaChart({
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full overflow-visible"
-        style={{ maxHeight: `${height}px` }}
+        width={width}
+        height={height}
+        className="w-full h-auto block overflow-visible"
         onMouseLeave={() => setHoverIdx(null)}
       >
         <defs>
@@ -108,35 +116,41 @@ export function GlowingAreaChart({
           />
         )}
 
-        {pts.map((p, i) => (
-          <g key={`${p.label}-${i}`} onMouseEnter={() => setHoverIdx(i)} className="cursor-pointer">
-            <rect
-              x={p.x - innerW / Math.max(2, pts.length * 2)}
-              y={padTop}
-              width={innerW / Math.max(1, pts.length)}
-              height={innerH + padBottom}
-              fill="transparent"
-            />
-            <circle
-              cx={p.x}
-              cy={p.y}
-              r={hoverIdx === i ? 5 : 3.2}
-              fill="var(--surface-solid)"
-              stroke="var(--accent)"
-              strokeWidth="2"
-            />
-            <text
-              x={p.x}
-              y={height - 5}
-              textAnchor="middle"
-              fontSize="11"
-              fill="var(--mut)"
-              className="font-mono"
-            >
-              {p.label}
-            </text>
-          </g>
-        ))}
+        {pts.map((p, i) => {
+          const showLabel = i === 0 || i === pts.length - 1 || i % labelStep === 0;
+          return (
+            <g key={`${p.label}-${i}`} onMouseEnter={() => setHoverIdx(i)} className="cursor-pointer">
+              <rect
+                x={p.x - innerW / Math.max(2, pts.length * 2)}
+                y={padTop}
+                width={innerW / Math.max(1, pts.length)}
+                height={innerH + padBottom}
+                fill="transparent"
+              />
+              <circle
+                cx={p.x}
+                cy={p.y}
+                r={hoverIdx === i ? 5 : p.value > 0 ? 3.2 : 2.2}
+                fill="var(--surface-solid)"
+                stroke="var(--accent)"
+                strokeWidth="2"
+                strokeOpacity={p.value > 0 || hoverIdx === i ? 1 : 0.45}
+              />
+              {showLabel && (
+                <text
+                  x={p.x}
+                  y={height - 5}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fill="var(--mut)"
+                  className="font-mono"
+                >
+                  {p.label}
+                </text>
+              )}
+            </g>
+          );
+        })}
       </svg>
     </div>
   );

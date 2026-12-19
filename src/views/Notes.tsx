@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Bold, BookOpen, Calendar, CheckSquare, ChevronDown, ChevronLeft, ChevronRight,
   Code, Download, FileText, Film, Folder, Heading1, Heading2, HelpCircle,
-  Highlighter, ImageIcon, Italic, Link2, List, ListOrdered, ListTodo, Loader2,
-  Lock, Maximize2, Mic, Minimize2, Minus, PanelLeft, Pin, Plus, Quote,
+  Highlighter, ImageIcon, Italic, Link2, List, ListOrdered, ListTodo, ListTree, Loader2,
+  Lock, Maximize2, Mic, Minimize2, Minus, PanelLeft, PanelLeftClose, Pin, Plus, Quote,
   Sparkles, Square, Strikethrough, Trash2, Underline,
 } from "lucide-react";
 import { LIFE_LOG_PROJECT_ID, type Attachment, type Note } from "../types";
@@ -20,7 +20,7 @@ import { Btn, Modal, Select, TextInput, cn } from "../components/ui";
 import { MentionAutocomplete } from "../components/MentionAutocomplete";
 import { NoteSidebarTree } from "../components/notes/NoteSidebarTree";
 import { ActionButton, EmptyState, SlideDrawer, Surface } from "../ui/primitives";
-import { SlidingPillTabs } from "../ui/MotionPrimitives";
+import { HoldToConfirmButton, SlidingPillTabs } from "../ui/MotionPrimitives";
 
 interface Draft { title: string; text: string }
 const MAX_ATTACH = 50 * 1024 * 1024;
@@ -71,6 +71,8 @@ export function NotesView() {
   const [showCheatsheet, setShowCheatsheet] = useState(false);
   const [newTagInput, setNewTagInput] = useState("");
   const [showDailySummary, setShowDailySummary] = useState(true);
+  const [zenMode, setZenMode] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
   const [selectionRange, setSelectionRange] = useState<{ start: number; end: number; text: string } | null>(null);
   const [slashState, setSlashState] = useState({ active: false, triggerIdx: -1, filter: "", selectedIdx: 0 });
 
@@ -232,6 +234,34 @@ export function NotesView() {
     return state.notes.filter((n) => n.id !== selNote.id && (n.outlinks?.some((o) => o.toLowerCase() === target) || (selNote.day && n.outlinks?.includes(selNote.day))));
   }, [state.notes, selNote]);
 
+  const headingOutline = useMemo(() => {
+    const lines = draft.text.split("\n");
+    const items: { level: number; text: string; line: number }[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(/^(#{1,3})\s+(.+)$/);
+      if (m) items.push({ level: m[1].length, text: m[2].trim(), line: i });
+    }
+    return items;
+  }, [draft.text]);
+
+  const scrollToHeading = useCallback((item: { text: string; line: number }) => {
+    const ta = taRef.current;
+    if (ta && (preview === "write" || preview === "split")) {
+      const lines = draftRef.current.text.split("\n");
+      const pos = lines.slice(0, item.line).reduce((acc, l) => acc + l.length + 1, 0);
+      ta.focus();
+      ta.setSelectionRange(pos, pos);
+      const lineHeight = 26;
+      ta.scrollTop = Math.max(0, item.line * lineHeight - 60);
+    }
+    const previewEl = document.querySelector<HTMLElement>("[data-note-preview]");
+    if (previewEl && (preview === "preview" || preview === "split")) {
+      const headings = Array.from(previewEl.querySelectorAll<HTMLElement>("h1,h2,h3"));
+      const match = headings.find((h) => (h.textContent ?? "").trim().toLowerCase() === item.text.toLowerCase());
+      match?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [preview]);
+
   const dailySummary = useMemo(() => {
     if (!selNote?.daily || !selNote?.day) return null;
     const day = selNote.day;
@@ -302,15 +332,27 @@ export function NotesView() {
   const wrap = (b: string, a: string) => { if (taRef.current) applyWrap(taRef.current, b, a, (v) => { setDraft((d) => ({ ...d, text: v })); dirty.current = true; }); };
   const prefix = (p: string) => { if (taRef.current) applyLinePrefix(taRef.current, p, (v) => { setDraft((d) => ({ ...d, text: v })); dirty.current = true; }); };
 
-  const slashCommands = useMemo(() => [
-    { id: "h1", label: "Heading 1", hint: "# Section", insert: "# ", icon: Heading1 },
-    { id: "h2", label: "Heading 2", hint: "## Subsection", insert: "## ", icon: Heading2 },
-    { id: "todo", label: "Checklist", hint: "- [ ] Item", insert: "- [ ] ", icon: CheckSquare },
-    { id: "callout", label: "Quote", hint: "> Note", insert: "> ", icon: Quote },
-    { id: "code", label: "Code Block", hint: "```", insert: "```\n\n```", icon: Code },
-    { id: "hr", label: "Divider", hint: "---", insert: "---\n", icon: Minus },
-    { id: "wiki", label: "Wiki Link", hint: "[[Note]]", insert: "[[", icon: Link2 },
-  ], []);
+  const slashCommands = useMemo(() => {
+    const todaysTasks = state.tasks.filter(
+      (t) =>
+        (state.settings.showLifeLogProject !== false || t.projectId !== LIFE_LOG_PROJECT_ID) &&
+        ((t.due && t.due <= today) || t.timeBlocks?.some((b) => b.date === today))
+    );
+    const tasksBlock =
+      todaysTasks.length > 0
+        ? todaysTasks.map((t) => `- [${t.done ? "x" : " "}] ${t.title}`).join("\n") + "\n"
+        : "- [ ] No tasks scheduled for today\n";
+    return [
+      { id: "h1", label: "Heading 1", hint: "# Section", insert: "# ", icon: Heading1 },
+      { id: "h2", label: "Heading 2", hint: "## Subsection", insert: "## ", icon: Heading2 },
+      { id: "todo", label: "Checklist", hint: "- [ ] Item", insert: "- [ ] ", icon: CheckSquare },
+      { id: "tasks", label: "Insert Today's Tasks", hint: `${todaysTasks.length} tasks`, insert: `## Today's Tasks\n${tasksBlock}`, icon: ListTodo },
+      { id: "callout", label: "Quote", hint: "> Note", insert: "> ", icon: Quote },
+      { id: "code", label: "Code Block", hint: "```", insert: "```\n\n```", icon: Code },
+      { id: "hr", label: "Divider", hint: "---", insert: "---\n", icon: Minus },
+      { id: "wiki", label: "Wiki Link", hint: "[[Note]]", insert: "[[", icon: Link2 },
+    ];
+  }, [state.tasks, state.settings.showLifeLogProject, today]);
 
   const filteredSlash = useMemo(
     () => (slashState.active ? slashCommands.filter((c) => c.label.toLowerCase().includes(slashState.filter.toLowerCase()) || c.id.includes(slashState.filter.toLowerCase())) : []),
@@ -424,21 +466,31 @@ export function NotesView() {
       );
     }
     const words = draft.text.trim() ? draft.text.trim().split(/\s+/).length : 0;
+    const readMin = Math.max(1, Math.ceil(words / 200));
+    const folderName = state.folders.find((f) => f.id === selNote.folderId)?.name ?? "Notes";
     const noteDate = selNote.daily && selNote.day ? `Daily · ${fmtDayShort(selNote.day)}` : `${fmtDayShort(isoOf(selNote.updatedAt))} ${fmtClock(selNote.updatedAt)}`;
 
     return (
       <div className={cn("flex min-h-0 flex-1 flex-col w-full min-w-0", popout && "h-full")}>
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--line)] shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <ActionButton variant="secondary" size="sm" onClick={() => setDrawerOpen(true)} className="md:hidden">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <ActionButton variant="secondary" size="sm" onClick={() => setDrawerOpen(true)} className="md:hidden shrink-0">
               <PanelLeft size={14} /> Notes ({notes.length})
             </ActionButton>
-            <span className="hidden sm:inline-flex items-center gap-1 rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-1 text-[11px] font-mono text-[var(--ok)]">
-              {saveState === "saving" ? <><Loader2 size={11} className="animate-spin text-[var(--warn)]" /> Saving</> : <><Lock size={11} /> AES-256</>}
+            <div className="hidden sm:flex items-center gap-1.5 min-w-0 text-[12px] text-[var(--mut)]">
+              <span className="truncate max-w-[110px] font-medium">{folderName}</span>
+              <span className="opacity-50">/</span>
+              <span className="truncate max-w-[180px] font-semibold text-[var(--text)]">{draft.title || selNote.title || "Untitled"}</span>
+            </div>
+            <span className="hidden lg:inline-flex items-center gap-1 rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-0.5 text-[10.5px] font-mono tabular-nums text-[var(--mut)] shrink-0">
+              {words}w · {readMin} min read
+            </span>
+            <span className="hidden sm:inline-flex items-center gap-1 rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-0.5 text-[10.5px] font-mono text-[var(--ok)] shrink-0">
+              {saveState === "saving" ? <><Loader2 size={10} className="animate-spin text-[var(--warn)]" /> Saving</> : <><Lock size={10} /> AES-256</>}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1 flex-wrap">
             <SlidingPillTabs<"write" | "split" | "preview">
               layoutId="notes-mode-tabs"
               value={preview}
@@ -449,6 +501,34 @@ export function NotesView() {
                 { id: "preview", label: "Read" },
               ]}
             />
+            {!popout && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setZenMode((v) => !v)}
+                  title={zenMode ? "Exit Zen Mode" : "Zen Mode (hide sidebars)"}
+                  aria-pressed={zenMode}
+                  className={cn(
+                    "hidden md:inline-flex p-2 rounded-[8px] hover:bg-[var(--panel2)] cursor-pointer",
+                    zenMode ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--mut)] hover:text-[var(--text)]"
+                  )}
+                >
+                  <PanelLeftClose size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInspectorOpen((v) => !v)}
+                  title={inspectorOpen ? "Hide Inspector" : "Show Outline & Backlinks"}
+                  aria-pressed={inspectorOpen}
+                  className={cn(
+                    "hidden xl:inline-flex p-2 rounded-[8px] hover:bg-[var(--panel2)] cursor-pointer",
+                    inspectorOpen && !zenMode ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--mut)] hover:text-[var(--text)]"
+                  )}
+                >
+                  <ListTree size={15} />
+                </button>
+              </>
+            )}
             <button type="button" onClick={() => setShowCheatsheet(true)} title="Shortcuts" className="p-2 rounded-[8px] text-[var(--mut)] hover:text-[var(--accent)] hover:bg-[var(--panel2)] cursor-pointer"><HelpCircle size={15} /></button>
             <button type="button" onClick={() => download(`${(draft.title || "Note").replace(/[\\/:*?"<>|]/g, "_")}.md`, draft.text, "text/markdown")} title="Export .md" className="p-2 rounded-[8px] text-[var(--mut)] hover:text-[var(--accent)] hover:bg-[var(--panel2)] cursor-pointer"><Download size={15} /></button>
             <button type="button" onClick={() => set((s) => ({ ...s, notes: s.notes.map((x) => (x.id === selNote.id ? { ...x, pinned: !x.pinned } : x)) }))} title="Pin" className="p-2 rounded-[8px] hover:bg-[var(--panel2)] cursor-pointer" style={{ color: selNote.pinned ? "var(--accent)" : "var(--mut)" }}><Pin size={15} /></button>
@@ -599,6 +679,7 @@ export function NotesView() {
 
               {(preview === "preview" || preview === "split") && (
                 <div
+                  data-note-preview="true"
                   className="note-page flex-1 min-h-[300px] rounded-[14px] border border-[var(--line)] bg-[var(--panel2)] p-4 sm:p-5 overflow-y-auto"
                   onClick={(e) => {
                     const chip = (e.target as HTMLElement).closest<HTMLElement>("[data-wiki-type]");
@@ -694,19 +775,141 @@ export function NotesView() {
       </SlideDrawer>
 
       <div className="flex min-h-0 flex-1 w-full min-w-0 gap-3">
-        <Surface
-          padding="sm"
-          className={cn(
-            "hidden md:flex md:w-[250px] shrink-0 flex-col overflow-hidden",
-            bentoTakeover && "lg:hidden"
-          )}
-        >
-          <NoteSidebarTree {...sidebarProps} />
-        </Surface>
+        {!zenMode && (
+          <Surface
+            padding="sm"
+            className={cn(
+              "hidden md:flex md:w-[250px] shrink-0 flex-col overflow-hidden",
+              bentoTakeover && "lg:hidden"
+            )}
+          >
+            <NoteSidebarTree {...sidebarProps} />
+          </Surface>
+        )}
 
         <Surface padding="md" className="flex flex-1 min-h-0 flex-col overflow-hidden">
           {renderEditor(false)}
         </Surface>
+
+        {!zenMode && inspectorOpen && selNote && (
+          <Surface
+            padding="sm"
+            className="hidden xl:flex w-[240px] shrink-0 flex-col gap-4 overflow-y-auto"
+            data-testid="notes-inspector"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--line)] pb-2">
+              <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[var(--mut)]">
+                Inspector
+              </span>
+              <button
+                type="button"
+                onClick={() => setInspectorOpen(false)}
+                className="text-[11px] text-[var(--mut)] hover:text-[var(--text)] cursor-pointer"
+                aria-label="Close inspector"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--mut)]">
+                Outline ({headingOutline.length})
+              </span>
+              {headingOutline.length === 0 ? (
+                <p className="text-[11.5px] text-[var(--mut)]/80">
+                  Add <code className="font-mono"># Headings</code> to build a live table of contents.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-0.5">
+                  {headingOutline.map((h, i) => (
+                    <button
+                      key={`${h.line}-${i}`}
+                      type="button"
+                      onClick={() => scrollToHeading(h)}
+                      className={cn(
+                        "truncate rounded-[6px] px-2 py-1 text-left text-[12px] text-[var(--text)] hover:bg-[var(--panel2)] hover:text-[var(--accent)] cursor-pointer",
+                        h.level === 2 && "pl-4 text-[11.5px] opacity-90",
+                        h.level >= 3 && "pl-6 text-[11px] text-[var(--mut)]"
+                      )}
+                    >
+                      {h.text}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5 border-t border-[var(--line)] pt-3">
+              <span className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--mut)]">
+                Backlinks ({incomingNoteMentions.length})
+              </span>
+              {incomingNoteMentions.length === 0 ? (
+                <p className="text-[11.5px] text-[var(--mut)]/80">
+                  Link notes with <code className="font-mono">[[Title]]</code>.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-1">
+                  {incomingNoteMentions.map((n) => (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => { loadedFor.current = null; setSelId(n.id); }}
+                      className="flex items-center gap-1.5 truncate rounded-[6px] px-2 py-1 text-left text-[12px] text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                    >
+                      <FileText size={11} className="shrink-0" />
+                      <span className="truncate">{n.title}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5 border-t border-[var(--line)] pt-3">
+              <span className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--mut)]">
+                Linked Tasks ({linkedTasks.length})
+              </span>
+              {linkedTasks.length === 0 ? (
+                <p className="text-[11.5px] text-[var(--mut)]/80">Select text to convert into a linked task.</p>
+              ) : (
+                <div className="flex flex-col gap-1">
+                  {linkedTasks.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => openTaskDialog({ taskId: t.id })}
+                      className="flex items-center gap-1.5 truncate rounded-[6px] px-2 py-1 text-left text-[12px] text-[var(--text)] hover:bg-[var(--panel2)] cursor-pointer"
+                    >
+                      <CheckSquare size={11} className="shrink-0 text-[var(--ok)]" />
+                      <span className="truncate">{t.title}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {!selNote.id.startsWith("draft-daily-") && (
+              <div className="mt-auto border-t border-[var(--line)] pt-3">
+                <HoldToConfirmButton
+                  durationMs={900}
+                  label="Hold to delete note"
+                  onConfirm={() => {
+                    const now = Date.now();
+                    set((s) => ({
+                      ...s,
+                      notes: s.notes.filter((x) => x.id !== selNote.id),
+                      deleted: { ...s.deleted, notes: { ...(s.deleted?.notes ?? {}), [selNote.id]: now } },
+                    }));
+                    deleteFromDb("notes", selNote.id).catch(() => {});
+                    setSelId(state.notes.find((x) => x.id !== selNote.id)?.id ?? null);
+                    loadedFor.current = null;
+                    toast("Note deleted", "warn");
+                  }}
+                  className="w-full"
+                />
+              </div>
+            )}
+          </Surface>
+        )}
       </div>
 
       <Modal open={!!editingFolder} onClose={() => setEditingFolder(null)} title="Rename Folder" width={380} footer={

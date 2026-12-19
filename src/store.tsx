@@ -38,6 +38,8 @@ import {
 } from "./utils/native";
 import { playNotificationAlarmSound, playTaskDoneSound, playTimerToggleSound } from "./utils/audio";
 import { syncEngine } from "./sync/syncEngine";
+import { flushPendingAutoBackup, stageAutoBackup } from "./utils/autoBackup";
+import { App as CapApp } from "@capacitor/app";
 import type { PartialStateDelta } from "./sync/syncTypes";
 import { broadcastWindowState, onWindowStateSync, requestLatestState } from "./utils/windowSync";
 import { TimerTickProvider } from "./context/TimerTickContext";
@@ -762,6 +764,55 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [state, pushToast]);
 
+  /* ----- 7-day rolling auto-backup lifecycle triggers ----- */
+  useEffect(() => {
+    if (!state) return;
+    const stageTimer = window.setTimeout(() => {
+      stageAutoBackup(state).catch(() => {});
+    }, 3000);
+    const flushTimer = window.setTimeout(() => {
+      flushPendingAutoBackup("debounced").catch(() => {});
+    }, 30000);
+    return () => {
+      window.clearTimeout(stageTimer);
+      window.clearTimeout(flushTimer);
+    };
+  }, [state]);
+
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === "hidden") {
+        flushPendingAutoBackup("background").catch(() => {});
+      }
+    };
+    const onPageHide = () => {
+      flushPendingAutoBackup("close").catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("pagehide", onPageHide);
+
+    let capRemove: (() => void) | null = null;
+    if (isNative) {
+      CapApp.addListener("appStateChange", ({ isActive }) => {
+        if (!isActive) {
+          flushPendingAutoBackup("background").catch(() => {});
+        }
+      })
+        .then((handle) => {
+          capRemove = () => {
+            handle.remove().catch(() => {});
+          };
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pagehide", onPageHide);
+      if (capRemove) capRemove();
+    };
+  }, []);
+
   /* ----- toast host auto-dismiss ----- */
   useEffect(() => {
     if (toasts.length === 0) return;
@@ -879,8 +930,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={value}>
       <TimerTickProvider hasRunningTimer={hasRunningTimer}>
         {children}
-        {/* toast host: top-right above dock and swipeable on touch screens */}
-        <div className="pointer-events-none fixed top-16 right-4 z-[90] left-4 sm:left-auto sm:w-[350px] flex flex-col gap-2">
+        {/* toast host: bottom-right (lifted above Liquid Glass dock) and swipeable on touch screens */}
+        <div className="ll-toast-host pointer-events-none fixed bottom-6 right-4 z-[90] left-4 sm:left-auto sm:w-[350px] flex flex-col gap-2">
           {toasts.map((t) => (
             <SwipeableToast key={t.id} item={t} onDismiss={dismissToast} />
           ))}
