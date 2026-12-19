@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
   Calendar,
@@ -15,6 +15,7 @@ import {
   Inbox,
   ListChecks,
   Moon,
+  PanelLeft,
   Pencil,
   Play,
   Plus,
@@ -26,6 +27,8 @@ import {
 import type { Priority, Project, Subtask, Task } from "../types";
 import { LIFE_LOG_PROJECT_ID } from "../types";
 import { useApp } from "../store";
+import { useContextualSidebar } from "../context/ContextualSidebarContext";
+import { resolveUiEngine } from "../utils/useApplyTheme";
 import { deleteFromDb } from "../db/database";
 import {
   describeRecurrence,
@@ -48,6 +51,7 @@ import { triggerHaptic } from "../utils/native";
 import { announce } from "../components/LiveAnnouncer";
 import { QuickBlockSchedulerModal } from "../components/QuickBlockSchedulerModal";
 import { LifeLogPanel } from "../components/tasks/LifeLogPanel";
+import { TasksSidebar, type TaskSmartTab } from "../components/tasks/TasksSidebar";
 import {
   Btn,
   ColorPicker,
@@ -85,9 +89,22 @@ export function TasksView() {
     setPendingProjectFilterId,
     pendingTagFilter,
     setPendingTagFilter,
+    view,
     setView,
     setPendingNoteId,
   } = useApp();
+
+  const [isDesktopLg, setIsDesktopLg] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : true
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = () => setIsDesktopLg(mq.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
+  const [railOpen, setRailOpen] = useState(true);
 
   const today = todayIso();
   const [tab, setTab] = useState<TaskTab>("today");
@@ -431,13 +448,145 @@ export function TasksView() {
   const displayedList = tab === "completed" ? list.slice(0, completedLimit) : list;
   const activeHabits = useMemo(() => state.habits.filter((h) => !h.archived), [state.habits]);
 
+  const projectCounts = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const t of state.tasks) {
+      if (!t.done && t.projectId) {
+        out[t.projectId] = (out[t.projectId] ?? 0) + 1;
+      }
+    }
+    return out;
+  }, [state.tasks]);
+
+  const sidebarCounts: Record<TaskSmartTab, number> = useMemo(
+    () => ({
+      today: counts.today,
+      upcoming: counts.upcoming,
+      inbox: counts.inbox,
+      all: counts.all,
+      routines: projectCounts[LIFE_LOG_PROJECT_ID] ?? 0,
+      done: counts.completed,
+    }),
+    [counts, projectCounts]
+  );
+
+  const sidebarTab: TaskSmartTab = isLifeLog
+    ? "routines"
+    : tab === "completed"
+    ? "done"
+    : tab;
+
+  const uiEngine = resolveUiEngine(state.settings.uiEngine);
+  const bentoTasksTakeover = isDesktopLg && view === "tasks" && uiEngine === "bento";
+  const handleTasksBack = useCallback(() => setView("dashboard"), [setView]);
+
+  const handleSelectSidebarTab = useCallback(
+    (next: TaskSmartTab) => {
+      if (next === "routines") {
+        setProjectFilter(LIFE_LOG_PROJECT_ID);
+        setTab("all");
+      } else if (next === "done") {
+        setProjectFilter(null);
+        setTab("completed");
+      } else {
+        setProjectFilter(null);
+        setTab(next);
+      }
+    },
+    []
+  );
+
+  const tasksSidebarNode = useMemo(
+    () => (
+      <TasksSidebar
+        tab={sidebarTab}
+        onSelectTab={handleSelectSidebarTab}
+        projectFilter={projectFilter}
+        onSelectProject={(id) => {
+          setProjectFilter(id);
+          if (id && tab !== "all" && tab !== "completed") setTab("all");
+        }}
+        priorityFilter={priorityFilter ?? "all"}
+        onSelectPriority={(p) => setPriorityFilter(p === "all" ? null : p)}
+        tagFilter={tagFilter}
+        onSelectTag={setTagFilter}
+        counts={sidebarCounts}
+        projects={visibleProjects}
+        projectCounts={projectCounts}
+        tags={allTags}
+        tagColors={state.tagColors}
+        onAddTask={() =>
+          openTaskDialog({
+            projectId: projectFilter && projectFilter !== LIFE_LOG_PROJECT_ID ? projectFilter : undefined,
+          })
+        }
+        onNewProject={() => openProject(null)}
+      />
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      sidebarTab,
+      handleSelectSidebarTab,
+      projectFilter,
+      tab,
+      priorityFilter,
+      tagFilter,
+      sidebarCounts,
+      visibleProjects,
+      projectCounts,
+      allTags,
+      state.tagColors,
+    ]
+  );
+
+  useContextualSidebar(bentoTasksTakeover, {
+    id: "tasks-sidebar",
+    title: "Tasks",
+    onBack: handleTasksBack,
+    content: tasksSidebarNode,
+  });
+
+  const smartViewLabel: Record<TaskTab, string> = {
+    today: "Today",
+    upcoming: "Upcoming",
+    inbox: "Inbox",
+    all: "All Open",
+    completed: "Completed",
+  };
+
+  const headerEyebrow = activeProject
+    ? `${list.length} ${tab === "completed" ? "completed" : "shown"} · ${projectCounts[activeProject.id] ?? 0} open in ${activeProject.name}`
+    : tagFilter
+    ? `${list.length} matching #${tagFilter}`
+    : priorityFilter
+    ? `${list.length} ${PRIORITY_META[priorityFilter].label.toLowerCase()} priority`
+    : tab !== "today"
+    ? `${list.length} in ${smartViewLabel[tab]} · ${counts.all} open`
+    : `${counts.today} due today · ${counts.all} open`;
+
+  const showDesktopSideRail = isDesktopLg && !bentoTasksTakeover && railOpen;
+  const hasDesktopSidebar = bentoTasksTakeover || showDesktopSideRail;
+  const hasActiveSubfilter = Boolean(projectFilter || tagFilter || priorityFilter || query.trim());
+
   return (
     <div className="flex flex-col gap-4 w-full max-w-full overflow-x-hidden">
       <PageHeader
-        eyebrow={`${counts.today} due today · ${counts.all} open`}
+        eyebrow={headerEyebrow}
         title={activeProject ? activeProject.name : tagFilter ? `#${tagFilter}` : "Tasks"}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {!bentoTasksTakeover && (
+              <ActionButton
+                variant="secondary"
+                size="sm"
+                onClick={() => setRailOpen((v) => !v)}
+                className="hidden lg:inline-flex"
+                title={railOpen ? "Hide sidebar rail" : "Show sidebar rail"}
+              >
+                <PanelLeft size={13} />
+                <span>{railOpen ? "Hide Rail" : "Filters"}</span>
+              </ActionButton>
+            )}
             <div className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--line)] bg-[var(--panel2)] p-0.5 text-[12px]">
               <ArrowUpDown size={12} className="text-[var(--mut)] ml-1.5" />
               {(["manual", "due", "priority"] as const).map((m) => (
@@ -468,25 +617,37 @@ export function TasksView() {
         }
       />
 
-      <PillTabs<TaskTab>
-        ariaLabel="Task smart views"
-        value={tab}
-        onChange={(next) => {
-          setTab(next);
-          if (isLifeLog) setProjectFilter(null);
-        }}
-        tabs={[
-          { id: "today", label: "Today", count: counts.today, icon: CalendarPlus },
-          { id: "upcoming", label: "Upcoming", count: counts.upcoming, icon: Calendar },
-          { id: "inbox", label: "Inbox", count: counts.inbox, icon: Inbox },
-          { id: "all", label: "All", count: counts.all, icon: ListChecks },
-          { id: "completed", label: "Completed", count: counts.completed, icon: CheckSquare },
-        ]}
-      />
+      <div className="flex items-start gap-4 w-full min-w-0">
+        {showDesktopSideRail && (
+          <Surface padding="sm" className="hidden lg:block w-[236px] shrink-0" data-testid="tasks-side-rail">
+            {tasksSidebarNode}
+          </Surface>
+        )}
+
+        <div className="flex flex-1 min-w-0 flex-col gap-4">
+
+      {!(bentoTasksTakeover || showDesktopSideRail) && (
+        <PillTabs<TaskTab>
+          ariaLabel="Task smart views"
+          value={tab}
+          onChange={(next) => {
+            setTab(next);
+            if (isLifeLog) setProjectFilter(null);
+          }}
+          tabs={[
+            { id: "today", label: "Today", count: counts.today, icon: CalendarPlus },
+            { id: "upcoming", label: "Upcoming", count: counts.upcoming, icon: Calendar },
+            { id: "inbox", label: "Inbox", count: counts.inbox, icon: Inbox },
+            { id: "all", label: "All", count: counts.all, icon: ListChecks },
+            { id: "completed", label: "Completed", count: counts.completed, icon: CheckSquare },
+          ]}
+        />
+      )}
 
       {/* Inline Project, Tag, Priority & Search Filter Bar */}
       <Surface padding="sm" className="flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
+        {!(bentoTasksTakeover || showDesktopSideRail) && (
+          <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setProjectFilter(null)}
@@ -543,44 +704,84 @@ export function TasksView() {
               </button>
             );
           })}
-        </div>
+          </div>
+        )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          {allTags.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {hasDesktopSidebar ? (
             <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
-              {allTags.slice(0, 12).map((tg) => {
-                const active = tagFilter === tg;
-                return (
-                  <div key={tg} className="inline-flex items-center gap-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setTagFilter(active ? null : tg)}
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-[8px] border px-2 py-0.5 text-[11px] font-medium cursor-pointer",
-                        active ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]" : "border-[var(--line)] bg-[var(--panel2)] text-[var(--mut)] hover:text-[var(--text)]"
-                      )}
-                    >
-                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: active ? "var(--on-accent)" : state.tagColors[tg] ?? "var(--accent)" }} />
-                      #{tg}
-                    </button>
-                    {active && (
+              <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--text)]">
+                <span>{isLifeLog ? "Routines" : smartViewLabel[tab]}</span>
+                <span className="font-mono text-[10.5px] text-[var(--mut)] tabular-nums">{list.length}</span>
+              </span>
+              {activeProject && (
+                <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--text)]">
+                  <span className="h-2 w-2 rounded-full" style={{ background: activeProject.color || "var(--accent)" }} />
+                  {activeProject.name}
+                </span>
+              )}
+              {priorityFilter && (
+                <span className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-1 text-[11px] font-medium text-[var(--text)]">
+                  {PRIORITY_META[priorityFilter].label}
+                </span>
+              )}
+              {tagFilter && (
+                <span className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--line)] bg-[var(--panel2)] px-2 py-1 text-[11px] font-medium text-[var(--text)]">
+                  #{tagFilter}
+                </span>
+              )}
+              {hasActiveSubfilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProjectFilter(null);
+                    setPriorityFilter(null);
+                    setTagFilter(null);
+                    setQuery("");
+                  }}
+                  className="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer px-1"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          ) : (
+            allTags.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
+                {allTags.slice(0, 12).map((tg) => {
+                  const active = tagFilter === tg;
+                  return (
+                    <div key={tg} className="inline-flex items-center gap-0.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          setTagMgr({ open: true, tag: tg });
-                          setTagName(tg);
-                          setTagColor(state.tagColors[tg] ?? "#e8a33d");
-                        }}
-                        aria-label={`Edit tag ${tg}`}
-                        className="p-1 text-[var(--mut)] hover:text-[var(--text)] cursor-pointer"
+                        onClick={() => setTagFilter(active ? null : tg)}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-[8px] border px-2 py-0.5 text-[11px] font-medium cursor-pointer",
+                          active ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]" : "border-[var(--line)] bg-[var(--panel2)] text-[var(--mut)] hover:text-[var(--text)]"
+                        )}
                       >
-                        <Pencil size={11} />
+                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: active ? "var(--on-accent)" : state.tagColors[tg] ?? "var(--accent)" }} />
+                        #{tg}
                       </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                      {active && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTagMgr({ open: true, tag: tg });
+                            setTagName(tg);
+                            setTagColor(state.tagColors[tg] ?? "#e8a33d");
+                          }}
+                          aria-label={`Edit tag ${tg}`}
+                          className="p-1 text-[var(--mut)] hover:text-[var(--text)] cursor-pointer"
+                        >
+                          <Pencil size={11} />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )
           )}
           <div className="w-full sm:w-[230px] ml-auto">
             <SearchInput value={query} onChange={setQuery} placeholder="Search tasks…" />
@@ -736,6 +937,8 @@ export function TasksView() {
           )}
         </div>
       )}
+        </div>
+      </div>
 
       {/* Project Modal */}
       <Modal
@@ -881,6 +1084,7 @@ function TaskRow({
   const subDone = t.subtasks.filter((s) => s.done).length;
   const isSleep = isSleepTask(t);
   const isLifeLogItem = t.projectId === LIFE_LOG_PROJECT_ID;
+  const plannedMin = t.durationMin || t.estimateMin || 0;
   const linkedNote = state.notes.find(
     (n) => (t.linkedNoteIds && t.linkedNoteIds.includes(n.id)) || (n.title && t.title && n.title.toLowerCase().includes(t.title.toLowerCase()))
   );
@@ -1005,11 +1209,11 @@ function TaskRow({
 
         <div className="flex items-center gap-1 shrink-0">
           {t.done && (
-            <button type="button" onClick={onToggle} aria-label={`Reopen ${t.title}`} className="p-1.5 rounded-[8px] text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)] cursor-pointer">
+            <button type="button" onClick={onToggle} aria-label={`Reopen ${t.title}`} className="p-1.5 rounded-[8px] text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)] opacity-100 lg:opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 transition-opacity cursor-pointer">
               <RotateCcw size={13} />
             </button>
           )}
-          <button type="button" onClick={onEdit} aria-label={`Edit ${t.title}`} className="p-1.5 rounded-[8px] text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)] cursor-pointer">
+          <button type="button" onClick={onEdit} aria-label={`Edit ${t.title}`} className="p-1.5 rounded-[8px] text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)] opacity-100 lg:opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 transition-opacity cursor-pointer">
             <Pencil size={13} />
           </button>
           {!t.done && !isSleep && !isLifeLogItem && (
@@ -1045,17 +1249,17 @@ function TaskRow({
           </span>
         )}
         {t.tags.map((tag) => (
-          <span key={tag} className="chip !py-0.5">@{tag}</span>
+          <span key={tag} className="chip !py-0.5">#{tag}</span>
         ))}
         {t.recurrence && (
           <span className="chip !py-0.5 text-[var(--accent)]">
             <Repeat size={9} /> {describeRecurrence(t.recurrence)}
           </span>
         )}
-        {(tracked > 0 || t.estimateMin > 0) && (
+        {(tracked > 0 || plannedMin > 0) && (
           <span className="chip !py-0.5 font-mono tabular-nums">
             <Clock size={10} /> {fmtDur(tracked)}
-            {t.estimateMin > 0 ? ` / ${fmtDur(t.estimateMin)}` : ""}
+            {plannedMin > 0 ? ` / ${fmtDur(plannedMin)}` : ""}
           </span>
         )}
         {linkedNote && (

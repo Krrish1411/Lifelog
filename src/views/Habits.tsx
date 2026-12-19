@@ -18,7 +18,7 @@ import {
 } from "../utils/core";
 import { inferHabitPillar } from "../utils/lifeRings";
 import { playHabitChime, playTimerToggleSound } from "../utils/audio";
-import { LiquidHabitTile } from "../components/softhour/LiquidHabitTile";
+import { HabitHeatmap28 } from "../components/charts/LuminousCharts";
 import { HabitDialogModal } from "../components/habits/HabitDialogModal";
 import { ActionButton, EmptyState, PageHeader, PillTabs, Surface } from "../ui/primitives";
 import { cn } from "../components/ui";
@@ -85,6 +85,18 @@ export function HabitsView() {
     const adherence = weekScheduled > 0 ? Math.round((weekDone / weekScheduled) * 100) : 100;
     return { doneToday: doneTodayCount, scheduledCount: scheduledToday.length, adherence };
   }, [state.habits, today]);
+
+  const heatmapDays = useMemo(() => {
+    const pool = visibleHabits.filter((h) => !h.archived);
+    const active = pool.length > 0 ? pool : state.habits.filter((h) => !h.archived);
+    return Array.from({ length: 28 }, (_, i) => {
+      const iso = addDaysIso(today, i - 27);
+      const scheduled = active.filter((h) => isHabitScheduledOnDay(h, iso));
+      const max = scheduled.length > 0 ? scheduled.length : active.length;
+      const count = active.filter((h) => h.completions.includes(iso)).length;
+      return { iso, count, max };
+    });
+  }, [visibleHabits, state.habits, today]);
 
   const handleSaveHabit = (patch: Partial<Habit>) => {
     if (!patch.name?.trim()) return toast("Habit needs a name", "err");
@@ -250,18 +262,32 @@ export function HabitsView() {
         ]}
       />
 
-      {visibleHabits.filter((h) => !h.archived).length > 0 && (
+      {visibleHabits.some((h) => !h.archived) && (
         <Surface padding="md">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-[13.5px] font-semibold text-[var(--text)]">Today&apos;s Liquid Check-In</span>
-            <span className="font-mono tabular-nums text-[11px] text-[var(--mut)]">Tap tile to log</span>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-            {visibleHabits
-              .filter((h) => !h.archived)
-              .map((h) => (
-                <LiquidHabitTile key={h.id} habit={h} dayIso={today} onToggle={(hb) => toggleDay(hb, today)} />
-              ))}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="space-y-1 min-w-0">
+              <div className="text-[13.5px] font-semibold text-[var(--text)]">
+                Habit Consistency Matrix
+              </div>
+              <p className="text-[12px] text-[var(--mut)]">
+                28-day daily completion across active habits · hover any tile for exact totals.
+              </p>
+              <div className="pt-1 flex flex-wrap items-center gap-3 font-mono text-[11.5px] tabular-nums text-[var(--mut)]">
+                <span>
+                  Today:{" "}
+                  <strong className="text-[var(--text)]">
+                    {todaySummary.doneToday}/{todaySummary.scheduledCount}
+                  </strong>
+                </span>
+                <span>
+                  7d Adherence:{" "}
+                  <strong className="text-[var(--ok)]">{todaySummary.adherence}%</strong>
+                </span>
+              </div>
+            </div>
+            <div className="w-full sm:w-[240px] shrink-0">
+              <HabitHeatmap28 days={heatmapDays} />
+            </div>
           </div>
         </Surface>
       )}
@@ -277,7 +303,7 @@ export function HabitsView() {
           />
         </Surface>
       ) : (
-        <div className="stagger grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="stagger grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {visibleHabits.map((h) => {
             const st = streakStats(h.completions, h);
             const doneToday = h.completions.includes(today);
@@ -302,98 +328,102 @@ export function HabitsView() {
                 padding="none"
                 className={cn("overflow-hidden flex flex-col justify-between", h.archived && "opacity-70")}
               >
-                <div className="flex flex-wrap items-start gap-3 px-4 py-3.5 border-b border-[var(--line)]">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--line)] bg-[var(--panel2)] text-[17px]">
-                    {h.emoji}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--text)] truncate">
-                        {h.name}
+                <div className="flex flex-col gap-2.5 px-4 py-3.5 border-b border-[var(--line)]">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--line)] bg-[var(--panel2)] text-[17px]">
+                        {h.emoji}
                       </span>
-                      <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--mut)]">
-                        {freqLabel}
-                      </span>
-                      {h.archived && (
-                        <span className="rounded-[6px] border border-[var(--line)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--mut)]">
-                          Archived
-                        </span>
-                      )}
-                      {proj && (
-                        <span className="chip !py-0 text-[10px] font-medium">
-                          <span className="h-1.5 w-1.5 rounded-full" style={{ background: proj.color }} />
-                          {proj.name}
-                        </span>
-                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--text)] leading-snug break-words">
+                          {h.name}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--mut)]">
+                            {freqLabel}
+                          </span>
+                          {h.archived && (
+                            <span className="rounded-[6px] border border-[var(--line)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--mut)]">
+                              Archived
+                            </span>
+                          )}
+                          {proj && (
+                            <span className="chip !py-0 text-[10px] font-medium">
+                              <span className="h-1.5 w-1.5 rounded-full" style={{ background: proj.color }} />
+                              {proj.name}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <div className="text-[11px] font-mono tabular-nums flex flex-wrap items-center gap-2 mt-1 text-[var(--mut)]">
-                      {h.time && (
-                        <span className="inline-flex items-center gap-1 text-[var(--text)]">
-                          <Clock size={10} /> {h.time}
-                          {h.durationMin ? ` (${fmtDur(h.durationMin)})` : ""}
-                        </span>
-                      )}
-                      <span>{h.completions.length} total</span>
-                      <span>·</span>
-                      <span>best {st.longest}d</span>
-                      <span>·</span>
-                      <span>skip {st.longestGap}d</span>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <div
+                        className="rounded-[8px] border px-2 py-1 text-right"
+                        style={{
+                          borderColor: st.current > 0 ? "color-mix(in oklab, var(--ok) 40%, transparent)" : "var(--line)",
+                          background: st.current > 0 ? "color-mix(in oklab, var(--ok) 12%, transparent)" : "var(--panel2)",
+                        }}
+                      >
+                        <div
+                          className="font-mono text-[14px] font-bold tabular-nums leading-none"
+                          style={{ color: st.current > 0 ? "var(--ok)" : "var(--mut)" }}
+                        >
+                          {st.current}d
+                        </div>
+                        <div className="text-[8.5px] font-semibold uppercase tracking-[0.06em] text-[var(--mut)] mt-0.5">
+                          Streak
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setBackfillId(editing ? null : h.id)}
+                          title={editing ? "Done editing past days" : "Edit past days"}
+                          className={cn(
+                            "p-1.5 rounded-[8px] border cursor-pointer transition-colors",
+                            editing
+                              ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]"
+                              : "border-transparent text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)]"
+                          )}
+                        >
+                          {editing ? <X size={13} /> : <Lock size={13} />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDialog({ open: true, habit: h })}
+                          title="Edit habit"
+                          className="p-1.5 rounded-[8px] text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)] cursor-pointer"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => remove(h)}
+                          title="Delete habit"
+                          className="p-1.5 rounded-[8px] text-[var(--mut)] hover:text-[var(--danger)] hover:bg-[var(--panel2)] cursor-pointer"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2 shrink-0 ml-auto">
-                    <div
-                      className="rounded-[8px] border px-2.5 py-1 text-right"
-                      style={{
-                        borderColor: st.current > 0 ? "color-mix(in oklab, var(--ok) 40%, transparent)" : "var(--line)",
-                        background: st.current > 0 ? "color-mix(in oklab, var(--ok) 12%, transparent)" : "var(--panel2)",
-                      }}
-                    >
-                      <div
-                        className="font-mono text-[15px] font-bold tabular-nums leading-none"
-                        style={{ color: st.current > 0 ? "var(--ok)" : "var(--mut)" }}
-                      >
-                        {st.current}d
-                      </div>
-                      <div className="text-[9px] font-semibold uppercase tracking-[0.06em] text-[var(--mut)] mt-0.5">
-                        Streak
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setBackfillId(editing ? null : h.id)}
-                        title={editing ? "Done editing past days" : "Edit past days"}
-                        className={cn(
-                          "p-1.5 rounded-[8px] border cursor-pointer transition-colors",
-                          editing
-                            ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]"
-                            : "border-transparent text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)]"
-                        )}
-                      >
-                        {editing ? <X size={13} /> : <Lock size={13} />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDialog({ open: true, habit: h })}
-                        title="Edit habit"
-                        className="p-1.5 rounded-[8px] text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)] cursor-pointer"
-                      >
-                        <Pencil size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => remove(h)}
-                        title="Delete habit"
-                        className="p-1.5 rounded-[8px] text-[var(--mut)] hover:text-[var(--danger)] hover:bg-[var(--panel2)] cursor-pointer"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
+                  <div className="text-[11px] font-mono tabular-nums flex flex-wrap items-center gap-2 text-[var(--mut)]">
+                    {h.time && (
+                      <span className="inline-flex items-center gap-1 text-[var(--text)]">
+                        <Clock size={10} /> {h.time}
+                        {h.durationMin ? ` (${fmtDur(h.durationMin)})` : ""}
+                      </span>
+                    )}
+                    <span>{h.completions.length} total</span>
+                    <span>·</span>
+                    <span>best {st.longest}d</span>
+                    <span>·</span>
+                    <span>skip {st.longestGap}d</span>
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 px-4 py-3.5 min-w-0 overflow-hidden">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3.5 min-w-0">
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.96 }}
@@ -419,14 +449,22 @@ export function HabitsView() {
                         );
                       }
                     }}
-                    className="flex items-center gap-2.5 rounded-[10px] border px-3.5 py-2.5 transition-colors shrink-0 min-w-[155px] cursor-pointer"
+                    className="relative overflow-hidden flex items-center gap-2.5 rounded-[10px] border px-3.5 py-2.5 transition-colors shrink-0 min-w-[155px] cursor-pointer"
                     style={{
                       borderColor: doneToday ? "var(--ok)" : "var(--line)",
-                      background: doneToday ? "color-mix(in oklab, var(--ok) 12%, transparent)" : "var(--panel2)",
+                      background: "var(--panel2)",
                     }}
                   >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-0 transition-[width] duration-300 ease-out"
+                      style={{
+                        width: `${Math.round(multiPct * 100)}%`,
+                        background: "color-mix(in oklab, var(--ok) 18%, transparent)",
+                      }}
+                    />
                     {target > 1 ? (
-                      <div className="relative flex h-8 w-8 items-center justify-center shrink-0">
+                      <div className="relative z-10 flex h-8 w-8 items-center justify-center shrink-0">
                         <svg width="32" height="32" viewBox="0 0 36 36" className="-rotate-90">
                           <circle cx="18" cy="18" r={multiR} fill="none" stroke="var(--line)" strokeWidth="3.5" />
                           <circle
@@ -447,7 +485,7 @@ export function HabitsView() {
                       </div>
                     ) : (
                       <span
-                        className="flex h-7 w-7 items-center justify-center rounded-[7px] border shrink-0 transition-colors"
+                        className="relative z-10 flex h-7 w-7 items-center justify-center rounded-[7px] border shrink-0 transition-colors"
                         style={{
                           background: doneToday ? "var(--ok)" : "var(--panel)",
                           borderColor: doneToday ? "var(--ok)" : "var(--line)",
@@ -460,7 +498,7 @@ export function HabitsView() {
                         />
                       </span>
                     )}
-                    <span className="text-left">
+                    <span className="relative z-10 text-left">
                       <span className="block font-mono text-[12.5px] font-semibold tabular-nums text-[var(--text)]">
                         {target > 1 ? `${todayCount}/${target} today` : doneToday ? "Done today" : scheduledToday ? "Complete" : "Rest (+bonus)"}
                       </span>
@@ -470,10 +508,10 @@ export function HabitsView() {
                     </span>
                   </motion.button>
 
-                  <div className="flex-1 overflow-x-auto scrollbar-none py-1 min-w-0">
-                    <div className="inline-flex gap-[3px]">
+                  <div className="overflow-x-auto scrollbar-none py-1 min-w-0 flex sm:justify-end">
+                    <div className="inline-flex gap-[2px] shrink-0">
                       {weeks.map((week, wi) => (
-                        <div key={wi} className="flex flex-col gap-[3px]">
+                        <div key={wi} className="flex flex-col gap-[2px]">
                           {week.map((iso) => {
                             const done = h.completions.includes(iso);
                             const scheduled = isHabitScheduledOnDay(h, iso);

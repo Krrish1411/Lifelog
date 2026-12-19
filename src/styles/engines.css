@@ -1,6 +1,6 @@
 /* ==========================================================================
-   LifeLog OS — Deep 4-Engine Visual System
-   01: Kinetic Bento | 02: Aura Spatial Liquid Glass | 03: Mono Swiss | 04: Pulse Neo-Pop
+   LifeLog OS — Deep 3-Engine Visual System
+   01: Kinetic Bento | 02: Aura Spatial Liquid Glass | 03: Mono Swiss
    Zero External CDNs · WCAG AAA Contrast · Hardware-Accelerated
    ========================================================================== */
 
@@ -96,7 +96,7 @@
   --engine-surface: color-mix(in oklab, var(--surface-solid) 94%, var(--accent) 2%);
   --engine-subtile: color-mix(in oklab, var(--panel2) 96%, transparent);
   --engine-input-bg: color-mix(in oklab, var(--panel2) 92%, var(--bg));
-  --engine-border: color-mix(in oklab, var(--line) 125%, transparent);
+  --engine-border: color-mix(in oklab, var(--text) 14%, transparent);
   --engine-backdrop: none;
   --engine-shadow:
     inset 0 1px 0 color-mix(in oklab, #ffffff 8%, transparent),
@@ -110,7 +110,9 @@
 
 :root[data-engine="bento"][data-theme="light"] {
   --engine-surface: #ffffff;
-  --engine-border: color-mix(in oklab, var(--ink) 12%, transparent);
+  --engine-subtile: #f6f7fb;
+  --engine-input-bg: #ffffff;
+  --engine-border: rgba(15, 23, 42, 0.14);
   --engine-shadow:
     0 1px 2px rgba(15, 23, 42, 0.05),
     0 12px 28px -18px rgba(15, 23, 42, 0.14);
@@ -207,31 +209,41 @@
 }
 
 /* ==========================================================================
-   ENGINE 02: AURA SPATIAL · iOS 26 LIQUID GLASS
-   Plus Jakarta Sans spatial titles · Luminous aurora wallpaper · Frosted crystal
+   ENGINE 02: AURA SPATIAL · iOS 26 LIQUID GLASS (Apple 2026 Materials HIG)
+   Regular Tinted Glass for readable cards · Clear Glass for Dock & Chrome
    ========================================================================== */
 :root[data-engine="glass"] {
   --engine-radius: 26px;
   --engine-btn-radius: 999px;
-  --engine-input-radius: 16px;
+  --engine-input-radius: 14px;
   --engine-border-w: 1px;
-  --engine-heading-font: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --engine-heading-font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
   --engine-heading-weight: 700;
   --engine-heading-style: normal;
-  --engine-heading-tracking: -0.03em;
-  --glass-specular-top: rgba(255, 255, 255, 0.48);
-  --glass-specular-left: rgba(255, 255, 255, 0.22);
-  --glass-specular-edge: rgba(255, 255, 255, 0.24);
+  --engine-heading-tracking: -0.025em;
+
+  /* Dark Regular Tinted Glass (eliminates opaque cutouts while keeping >= 7:1 text contrast) */
+  --panel: rgba(18, 24, 42, 0.58);
+  --panel2: rgba(255, 255, 255, 0.075);
+  --surface: rgba(18, 24, 42, 0.62);
+  --surface-2: rgba(255, 255, 255, 0.09);
+  --surface-solid: rgba(16, 21, 38, 0.90);
+  --sidebar: rgba(14, 19, 34, 0.72);
+  --line: rgba(255, 255, 255, 0.16);
+
+  --glass-specular-top: rgba(255, 255, 255, 0.42);
+  --glass-specular-left: rgba(255, 255, 255, 0.20);
+  --glass-specular-edge: rgba(255, 255, 255, 0.22);
   --engine-surface: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.13) 0%,
-    rgba(255, 255, 255, 0.04) 55%,
-    rgba(255, 255, 255, 0.09) 100%
+    rgba(24, 31, 56, 0.66) 0%,
+    rgba(14, 19, 36, 0.54) 55%,
+    rgba(22, 28, 50, 0.62) 100%
   );
-  --engine-subtile: rgba(255, 255, 255, 0.075);
-  --engine-input-bg: rgba(255, 255, 255, 0.08);
+  --engine-subtile: rgba(255, 255, 255, 0.07);
+  --engine-input-bg: rgba(10, 14, 26, 0.48);
   --engine-border: var(--glass-specular-edge);
-  --engine-backdrop: blur(10px) saturate(145%);
+  --engine-backdrop: blur(18px) saturate(165%);
   --engine-shadow:
     inset 0 1.5px 0 var(--glass-specular-top),
     inset 1px 0 0 var(--glass-specular-left),
@@ -239,23 +251,32 @@
     0 20px 50px -22px rgba(0, 0, 0, 0.65);
   --engine-spotlight: radial-gradient(
     360px circle at var(--mx, -200px) var(--my, -200px),
-    rgba(255, 255, 255, 0.22),
+    rgba(255, 255, 255, 0.18),
     transparent 62%
   );
 }
 
 :root[data-engine="glass"][data-theme="light"] {
-  --glass-specular-top: rgba(255, 255, 255, 0.95);
-  --glass-specular-left: rgba(255, 255, 255, 0.72);
-  --glass-specular-edge: rgba(255, 255, 255, 0.68);
+  --panel: rgba(255, 255, 255, 0.68);
+  --panel2: rgba(255, 255, 255, 0.52);
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-2: rgba(255, 255, 255, 0.56);
+  --surface-solid: rgba(250, 252, 255, 0.92);
+  --sidebar: rgba(255, 255, 255, 0.74);
+  --line: rgba(15, 23, 42, 0.14);
+
+  --glass-specular-top: rgba(255, 255, 255, 0.96);
+  --glass-specular-left: rgba(255, 255, 255, 0.75);
+  --glass-specular-edge: rgba(15, 23, 42, 0.14);
   --engine-surface: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.68) 0%,
-    rgba(255, 255, 255, 0.42) 55%,
-    rgba(255, 255, 255, 0.56) 100%
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.58) 55%,
+    rgba(255, 255, 255, 0.70) 100%
   );
-  --engine-subtile: rgba(255, 255, 255, 0.46);
-  --engine-input-bg: rgba(255, 255, 255, 0.55);
+  --engine-subtile: rgba(255, 255, 255, 0.54);
+  --engine-input-bg: rgba(255, 255, 255, 0.72);
+  --engine-border: rgba(15, 23, 42, 0.15);
   --engine-shadow:
     inset 0 1.5px 0 var(--glass-specular-top),
     inset 1px 0 0 var(--glass-specular-left),
@@ -265,6 +286,18 @@
     rgba(255, 255, 255, 0.62),
     transparent 62%
   );
+}
+
+/* Allow backdrop-filter to sample aurora wallpaper cleanly without paint containment clipping */
+:root[data-engine="glass"] .ll-surface,
+:root[data-engine="glass"] .card {
+  contain: none !important;
+}
+
+/* Neutralize hardcoded opaque bg-[var(--bg)] boxes nested inside glass cards */
+:root[data-engine="glass"] .ll-surface [class*="bg-[var(--bg)]"],
+:root[data-engine="glass"] .card [class*="bg-[var(--bg)]"] {
+  background-color: var(--engine-subtile) !important;
 }
 
 :root[data-engine="glass"] #root {
@@ -389,105 +422,6 @@
   :root[data-engine="glass"] {
     --engine-backdrop: none;
   }
-}
-
-/* ==========================================================================
-   ENGINE 04: PULSE NEO-POP
-   Syne bold display · 2px tactile ink borders · 4px hard offset neo-shadows · 0 blur
-   ========================================================================== */
-:root[data-engine="neopop"] {
-  --engine-radius: 16px;
-  --engine-btn-radius: 12px;
-  --engine-input-radius: 12px;
-  --engine-border-w: 2px;
-  --engine-heading-font: "Syne", "Space Grotesk", sans-serif;
-  --engine-heading-weight: 800;
-  --engine-heading-style: normal;
-  --engine-heading-tracking: -0.035em;
-  --engine-backdrop: none;
-  --engine-spotlight: none;
-  --neo-lime: #c8ff00;
-  --neo-ink: #0e0e12;
-}
-
-:root[data-engine="neopop"][data-theme="dark"] {
-  --bg: #0e0e12;
-  --bg-image: radial-gradient(circle at 14px 14px, rgba(255, 255, 255, 0.08) 1.2px, transparent 1.5px);
-  --surface-solid: #17171f;
-  --panel: #17171f;
-  --panel2: #21212c;
-  --sidebar: #13131a;
-  --engine-surface: #17171f;
-  --engine-subtile: #21212c;
-  --engine-input-bg: #121218;
-  --engine-border: #3d3d52;
-  --engine-shadow: 4px 4px 0px #000000;
-}
-
-:root[data-engine="neopop"][data-theme="light"] {
-  --bg: #fff9eb;
-  --bg-image: radial-gradient(circle at 14px 14px, rgba(18, 18, 22, 0.11) 1.2px, transparent 1.5px);
-  --surface-solid: #ffffff;
-  --panel: #ffffff;
-  --panel2: #f4eddb;
-  --sidebar: #fff4d8;
-  --text: #121216;
-  --ink: #121216;
-  --mut: #434354;
-  --ink-2: #434354;
-  --ink-3: #505062;
-  --engine-surface: #ffffff;
-  --engine-subtile: #f4eddb;
-  --engine-input-bg: #ffffff;
-  --engine-border: #121216;
-  --engine-shadow: 4px 4px 0px #121216;
-}
-
-:root[data-engine="neopop"] body {
-  background-size: 24px 24px;
-  background-attachment: scroll;
-}
-
-:root[data-engine="neopop"] .ll-btn {
-  border-width: 2px !important;
-  box-shadow: 2.5px 2.5px 0px #000000;
-}
-
-:root[data-engine="neopop"][data-theme="light"] .ll-btn {
-  box-shadow: 2.5px 2.5px 0px #121216;
-}
-
-:root[data-engine="neopop"] .ll-btn:active {
-  transform: translate(1.5px, 1.5px) !important;
-  box-shadow: 1px 1px 0px #000000 !important;
-}
-
-:root[data-engine="neopop"] .inp {
-  border-width: 2px !important;
-}
-
-:root[data-engine="neopop"] .ll-dynamic-island {
-  border-radius: 16px !important;
-  background: var(--surface-solid);
-  border: 2px solid var(--engine-border);
-  box-shadow: var(--engine-shadow);
-}
-
-:root[data-engine="neopop"] .ll-glass-modal {
-  border-radius: 18px !important;
-  border: 2px solid var(--engine-border) !important;
-  box-shadow: 6px 6px 0px #000000 !important;
-}
-
-:root[data-engine="neopop"][data-theme="light"] .ll-glass-modal {
-  box-shadow: 6px 6px 0px #121216 !important;
-}
-
-:root[data-engine="neopop"] .ll-neopop-badge {
-  background: var(--neo-lime);
-  color: var(--neo-ink);
-  border: 2px solid #121216;
-  box-shadow: 2.5px 2.5px 0px #121216;
 }
 
 /* Reduced motion & reduced transparency */

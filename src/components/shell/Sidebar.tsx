@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { ArrowLeft, Moon, PanelLeftClose, PanelLeftOpen, Pause, Play, Plus, Search, Square, Sun } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import type { ViewId } from "../../types";
 import { useApp } from "../../store";
 import { useTimerTick } from "../../context/TimerTickContext";
@@ -8,7 +8,6 @@ import { useContextualSidebarState } from "../../context/ContextualSidebarContex
 import { fmtHMS, sessionSeconds } from "../../utils/core";
 import { playTimerStopSound, playTimerToggleSound } from "../../utils/audio";
 import { dismissRunningTimerNotification, triggerHaptic } from "../../utils/native";
-import { contextualSidebarVariants } from "../../utils/motion";
 import { cn } from "../ui";
 import { Logo } from "./ShellChrome";
 import { PRIMARY_NAV, prefetchView } from "./viewLoaders";
@@ -152,7 +151,7 @@ export const Sidebar = memo(function Sidebar({
       data-testid="engine-shell-bento-sidebar"
       className={cn(
         "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-[var(--line)] bg-[var(--sidebar)] lg:flex select-none overflow-y-auto overflow-x-hidden scrollbar-none transition-[width] duration-150",
-        collapsed ? "w-[64px] px-2 py-3.5" : "w-[216px] px-3 py-3.5"
+        collapsed ? "w-[64px] px-2 py-3.5" : "w-[244px] px-3 py-3.5"
       )}
     >
       <div className={cn("flex items-center", collapsed ? "flex-col gap-2" : "justify-between gap-2 px-0.5")}>
@@ -230,85 +229,77 @@ export const Sidebar = memo(function Sidebar({
             );
           })}
         </nav>
+      ) : contextual ? (
+        <motion.div
+          key={`ctx-${contextual.id}`}
+          initial={{ opacity: 0, x: 14 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+          className="mt-3 flex flex-1 flex-col min-h-0 min-w-0"
+          data-testid="contextual-sidebar-takeover"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic("light");
+              contextual.onBack();
+            }}
+            className="mb-3 flex w-full shrink-0 items-center gap-2 rounded-[10px] border border-[var(--line)] bg-[var(--panel2)] px-2.5 py-2 text-[12.5px] font-semibold text-[var(--text)] hover:border-[var(--accent)] cursor-pointer"
+          >
+            <ArrowLeft size={14} className="shrink-0" />
+            <span className="truncate">Back · {contextual.title}</span>
+          </button>
+          <div className="flex-1 min-h-0 min-w-0 overflow-y-auto scrollbar-none pr-0.5">
+            {contextual.content}
+          </div>
+        </motion.div>
       ) : (
-        <AnimatePresence mode="wait" initial={false}>
-          {contextual ? (
-            <motion.div
-              key={`ctx-${contextual.id}`}
-              custom={1}
-              variants={contextualSidebarVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              className="mt-3 flex flex-1 flex-col min-h-0"
-              data-testid="contextual-sidebar-takeover"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic("light");
-                  contextual.onBack();
-                }}
-                className="mb-3 flex w-full shrink-0 items-center gap-2 rounded-[10px] border border-[var(--line)] bg-[var(--panel2)] px-2.5 py-2 text-[12.5px] font-semibold text-[var(--text)] hover:border-[var(--accent)] cursor-pointer"
-              >
-                <ArrowLeft size={14} />
-                <span className="truncate">Back · {contextual.title}</span>
-              </button>
-              <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none">
-                {contextual.content}
-              </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="main-rail"
-              custom={-1}
-              variants={contextualSidebarVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              className="mt-3 flex flex-1 flex-col min-h-0"
-            >
-              <nav className="flex flex-1 flex-col gap-1 overflow-y-auto scrollbar-none" aria-label="Primary Navigation">
-                {PRIMARY_NAV.map((n) => {
-                  const active = view === n.id || (view === "review" && n.id === "daylog");
-                  const Icon = n.icon;
-                  return (
-                    <button
-                      key={n.id}
-                      type="button"
-                      onClick={() => onSelectView(n.id)}
-                      onMouseEnter={() => prefetchView(n.id)}
-                      onFocus={() => prefetchView(n.id)}
-                      aria-label={n.label}
-                      aria-current={active ? "page" : undefined}
+        <motion.div
+          key="main-rail"
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
+          className="mt-3 flex flex-1 flex-col min-h-0 min-w-0"
+        >
+          <nav className="flex flex-1 flex-col gap-1 overflow-y-auto scrollbar-none" aria-label="Primary Navigation">
+            {PRIMARY_NAV.map((n) => {
+              const active = view === n.id || (view === "review" && n.id === "daylog");
+              const Icon = n.icon;
+              return (
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => onSelectView(n.id)}
+                  onMouseEnter={() => prefetchView(n.id)}
+                  onFocus={() => prefetchView(n.id)}
+                  aria-label={n.label}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "relative flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[13px] font-semibold transition-colors cursor-pointer",
+                    active
+                      ? "bg-[var(--accent)] text-[var(--on-accent)]"
+                      : "text-[var(--mut)] hover:bg-[var(--panel2)] hover:text-[var(--text)]"
+                  )}
+                >
+                  <Icon size={16} strokeWidth={1.85} className="shrink-0" />
+                  <span className="truncate flex-1">{n.label}</span>
+                  {n.id === "tasks" && dueToday > 0 && (
+                    <span
                       className={cn(
-                        "relative flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[13px] font-semibold transition-colors cursor-pointer",
+                        "ml-auto rounded-full px-1.5 py-px font-mono text-[10.5px] font-bold tabular-nums",
                         active
-                          ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                          : "text-[var(--mut)] hover:bg-[var(--panel2)] hover:text-[var(--text)]"
+                          ? "bg-[var(--on-accent)]/20 text-[var(--on-accent)]"
+                          : "bg-[var(--accent-soft)] text-[var(--accent)]"
                       )}
                     >
-                      <Icon size={16} strokeWidth={1.85} className="shrink-0" />
-                      <span className="truncate flex-1">{n.label}</span>
-                      {n.id === "tasks" && dueToday > 0 && (
-                        <span
-                          className={cn(
-                            "ml-auto rounded-full px-1.5 py-px font-mono text-[10.5px] font-bold tabular-nums",
-                            active
-                              ? "bg-[var(--on-accent)]/20 text-[var(--on-accent)]"
-                              : "bg-[var(--accent-soft)] text-[var(--accent)]"
-                          )}
-                        >
-                          {dueToday}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </nav>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                      {dueToday}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </motion.div>
       )}
 
       <div className={cn("mt-auto pt-3 border-t border-[var(--line)] flex flex-col gap-2", collapsed && "items-center")}>

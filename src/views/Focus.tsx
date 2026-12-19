@@ -526,6 +526,13 @@ export function FocusView() {
         )}
 
         <div className="relative flex items-center justify-center w-[210px] h-[210px] sm:w-[260px] sm:h-[260px]">
+          {live && !paused && !settings.reduceMotion && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-4 rounded-full blur-2xl opacity-30 transition-opacity"
+              style={{ background: "radial-gradient(circle, var(--accent) 0%, transparent 68%)" }}
+            />
+          )}
           {!settings.reduceMotion && (
             <div
               aria-hidden="true"
@@ -608,8 +615,8 @@ export function FocusView() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-1 rounded-[10px] bg-[var(--bg)] border border-[var(--line)] p-1">
-          <span className="px-2 text-[11.5px] text-[var(--mut)] flex items-center gap-1.5">
+        <div className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--panel2)] p-1">
+          <span className="px-2.5 text-[11.5px] font-medium text-[var(--mut)] flex items-center gap-1.5">
             <Headphones size={13} /> Sound
           </span>
           {SOUNDSCAPE_PILLS.map((s) => (
@@ -618,8 +625,10 @@ export function FocusView() {
               type="button"
               onClick={() => pickSoundscape(s.id)}
               className={cn(
-                "rounded-[8px] px-2.5 py-1 text-[11.5px] font-medium cursor-pointer transition-colors min-h-[32px]",
-                soundscape === s.id ? "bg-[var(--panel2)] text-[var(--text)] border border-[var(--line)]" : "text-[var(--mut)] hover:text-[var(--text)]"
+                "rounded-full px-3 py-1 text-[11.5px] font-semibold cursor-pointer transition-colors min-h-[30px]",
+                soundscape === s.id
+                  ? "bg-[var(--surface-solid)] text-[var(--text)] border border-[var(--line)] shadow-xs"
+                  : "text-[var(--mut)] hover:text-[var(--text)]"
               )}
             >
               {s.label}

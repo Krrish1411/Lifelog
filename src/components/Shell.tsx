@@ -30,7 +30,6 @@ import { ShellOverlays } from "./shell/ShellOverlays";
 import { DynamicIslandPill } from "./shell/DynamicIslandPill";
 import { MonoSwissShell } from "./shell/MonoSwissShell";
 import { LiquidGlassShell } from "./shell/LiquidGlassShell";
-import { PulseNeoPopShell } from "./shell/PulseNeoPopShell";
 import { useShellWatchdog } from "./shell/useShellWatchdog";
 
 export { ALL_NAV };
@@ -142,7 +141,8 @@ export function Shell() {
       ...s,
       settings: { ...s.settings, softhourTheme: nextPreset, themeMode: nextMode },
     }));
-    toast(`Theme switched to ${nextPreset}`, "ok");
+    const label = nextPreset.charAt(0).toUpperCase() + nextPreset.slice(1);
+    toast(`Theme switched to ${label}`, "ok");
   }, [state.settings.softhourTheme, set, toast]);
 
   const today = todayIso();
@@ -266,18 +266,6 @@ export function Shell() {
           >
             {contentNode}
           </LiquidGlassShell>
-        ) : engine === "neopop" ? (
-          <PulseNeoPopShell
-            view={view}
-            dueToday={dueToday}
-            isLight={isLight}
-            onToggleTheme={toggleTheme}
-            onSelectView={navigateView}
-            onOpenPalette={() => setPaletteOpen(true)}
-            onOpenNewTask={() => openTaskDialog()}
-          >
-            {contentNode}
-          </PulseNeoPopShell>
         ) : (
           <div data-testid="engine-shell-bento">
             <Sidebar
@@ -295,7 +283,7 @@ export function Shell() {
             <main
               className={cn(
                 "zoomable relative z-10 ml-0 w-full px-3.5 pt-[calc(68px+var(--safe-top,0px))] pb-24 transition-[margin,width] duration-150 lg:py-6 lg:px-7",
-                sidebarCollapsed ? "lg:ml-[64px] lg:w-[calc(100%-64px)]" : "lg:ml-[216px] lg:w-[calc(100%-216px)]"
+                sidebarCollapsed ? "lg:ml-[64px] lg:w-[calc(100%-64px)]" : "lg:ml-[244px] lg:w-[calc(100%-244px)]"
               )}
             >
               {contentNode}

@@ -36,7 +36,8 @@ import {
   type CalendarColumnRect,
 } from "../utils/calendarGeometry";
 import { cn } from "../components/ui";
-import { ActionButton, PageHeader, PillTabs, SlideDrawer, Surface } from "../ui/primitives";
+import { ActionButton, PageHeader, SlideDrawer, Surface } from "../ui/primitives";
+import { SlidingPillTabs } from "../ui/MotionPrimitives";
 import { EditSessionModal } from "../components/EditSessionModal";
 import { QuickBlockSchedulerModal } from "../components/QuickBlockSchedulerModal";
 
@@ -1917,24 +1918,23 @@ export function CalendarView() {
         <div
           ref={timelineScrollerRef}
           className={cn(
-            "rounded-[16px] border border-[var(--line)] bg-[var(--panel)] w-full min-w-0 max-h-[calc(100vh-210px)] sm:max-h-[calc(100vh-175px)] overflow-y-auto scrollbar-none",
+            "ll-surface w-full min-w-0 max-h-[calc(100vh-210px)] sm:max-h-[calc(100vh-175px)] overflow-y-auto scrollbar-none",
             view === "day" ? "overflow-x-hidden" : "overflow-x-auto"
           )}
-          style={{ boxShadow: "var(--shadow)" }}
         >
           <div
             className={cn(
               "flex flex-col w-full",
-              view === "day" ? "min-w-0" : view === "3day" ? "min-w-[480px]" : "min-w-[640px]"
+              view === "day" ? "min-w-0" : view === "3day" ? "min-w-[404px]" : "min-w-[876px]"
             )}
           >
           {/* 1. Day headers row */}
           <div
-            className="sticky top-0 z-30 flex border-b bg-[var(--panel)] shadow-sm"
+            className="sticky top-0 z-30 flex border-b bg-[var(--surface-solid)] shadow-sm"
             style={{ borderColor: "var(--line)" }}
           >
             <div
-              className="w-[50px] shrink-0 border-r h-[34px] bg-[var(--panel)]"
+              className="w-[50px] shrink-0 border-r h-[34px] bg-[var(--surface-solid)]"
               style={{ borderColor: "var(--line)" }}
             />
             {days.map((iso) => {
@@ -1947,11 +1947,11 @@ export function CalendarView() {
                   key={iso}
                   className={cn(
                     "flex-1 border-r last:border-r-0 flex h-[34px] items-center justify-between px-2",
-                    view === "day" ? "min-w-0" : "min-w-[150px]"
+                    view === "day" ? "min-w-0" : "min-w-[118px]"
                   )}
                   style={{
                     borderColor: "var(--line)",
-                    background: isToday ? "var(--accent-soft)" : "var(--panel)",
+                    background: isToday ? "var(--accent-soft)" : "var(--surface-solid)",
                   }}
                 >
                   <span className="text-[11.5px] font-bold">
@@ -1978,7 +1978,7 @@ export function CalendarView() {
 
           {/* 2. All-Day Row */}
           <div
-            className="sticky top-[34px] z-20 flex border-b bg-[var(--panel2)]"
+            className="relative z-10 flex border-b bg-[var(--panel2)]"
             style={{ borderColor: "var(--line)" }}
           >
             <div
@@ -1998,7 +1998,7 @@ export function CalendarView() {
                   data-allday-iso={iso}
                   className={cn(
                     "flex-1 border-r last:border-r-0 p-1 flex flex-col gap-1 min-h-[34px] justify-center transition-colors",
-                    view === "day" ? "min-w-0" : "min-w-[150px]",
+                    view === "day" ? "min-w-0" : "min-w-[118px]",
                     isAllDayHot && "bg-[var(--accent-soft)] ring-1 ring-inset ring-[var(--accent)]"
                   )}
                   style={{ borderColor: "var(--line)" }}
@@ -2103,7 +2103,7 @@ export function CalendarView() {
           {/* 3. Hourly Grid */}
           <div className="flex w-full">
             <div
-              className="relative w-[52px] shrink-0 border-r bg-[var(--panel)]"
+              className="relative w-[50px] shrink-0 border-r bg-[var(--panel)]"
               style={{ borderColor: "var(--line)", height: GRID_H }}
             >
               {Array.from({ length: H1 - H0 }, (_, i) => (
@@ -2115,14 +2115,6 @@ export function CalendarView() {
                   {String(H0 + i).padStart(2, "0")}:00
                 </div>
               ))}
-              {nowMin >= H0 * 60 && nowMin <= H1 * 60 && (
-                <div
-                  className="absolute right-1 z-30 px-1 py-0.5 rounded-[4px] text-[10px] font-semibold text-white bg-[#FF4D3D] font-mono tabular-nums leading-none"
-                  style={{ top: ((nowMin - H0 * 60) / 60) * HOUR_H - 7 }}
-                >
-                  {minToTime(nowMin)}
-                </div>
-              )}
             </div>
 
             {days.map((iso) => {
@@ -2146,7 +2138,7 @@ export function CalendarView() {
                   key={iso}
                   className={cn(
                     "relative flex-1 border-r last:border-r-0",
-                    view === "day" ? "min-w-0 w-full" : "min-w-[150px]"
+                    view === "day" ? "min-w-0 w-full" : "min-w-[118px]"
                   )}
                   style={{ borderColor: "var(--line)" }}
                 >
@@ -2203,8 +2195,11 @@ export function CalendarView() {
                         className="pointer-events-none absolute left-0 right-0 z-30 flex items-center"
                         style={{ top: ((nowMin - H0 * 60) / 60) * HOUR_H }}
                       >
-                        <div className="h-2 w-2 rounded-full bg-[#FF4D3D] -ml-1 shrink-0" />
-                        <div className="h-[2px] flex-1 bg-[#FF4D3D]" />
+                        <div className="h-2 w-2 rounded-full bg-[var(--danger)] -ml-1 shrink-0" />
+                        <div className="h-[2px] flex-1 bg-[var(--danger)]" />
+                        <span className="pointer-events-none absolute left-1.5 top-0 -translate-y-1/2 z-20 rounded px-1 py-px bg-[var(--danger)] font-mono text-[9.5px] font-bold leading-none text-white shadow-sm tabular-nums">
+                          {minToTime(nowMin)}
+                        </span>
                       </div>
                     )}
 
@@ -2675,8 +2670,8 @@ function Header({
         }
       />
 
-      <PillTabs<CalView>
-        ariaLabel="Calendar views"
+      <SlidingPillTabs<CalView>
+        layoutId="calendar-view-tabs"
         value={view}
         onChange={setView}
         tabs={[
