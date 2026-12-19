@@ -111,12 +111,12 @@ export function NoteSidebarTree({
             <span className="truncate text-[12.5px]">{n.title || "Untitled note"}</span>
             {(n.attachments?.length ?? 0) > 0 && <Paperclip size={10} className="text-[var(--mut)] shrink-0" />}
           </div>
-          <span className="font-mono text-[10px] text-[var(--mut)] shrink-0 tabular-nums">
+          <span className="font-mono text-[10px] text-[var(--mut)] shrink-0 tabular-nums transition-opacity group-hover/note:opacity-0 group-focus-within/note:opacity-0">
             {fmtDayShort(isoOf(n.updatedAt))}
           </span>
         </button>
 
-        <div className="absolute right-1 top-1/2 -translate-y-1/2 hidden group-hover/note:flex items-center gap-0.5 bg-[var(--surface-solid)] rounded-[6px] p-0.5 border border-[var(--line)] shadow-sm">
+        <div className="pointer-events-none absolute inset-y-0 right-1 flex items-center gap-0.5 rounded-r-[8px] bg-gradient-to-l from-[var(--surface-solid)] via-[var(--surface-solid)] to-transparent pl-5 pr-1 opacity-0 transition-opacity group-hover/note:pointer-events-auto group-hover/note:opacity-100 group-focus-within/note:pointer-events-auto group-focus-within/note:opacity-100">
           <button
             type="button"
             onClick={(e) => {
@@ -239,7 +239,9 @@ export function NoteSidebarTree({
             >
               <FileText size={13} className="shrink-0 text-[var(--mut)]" />
               <span className="truncate flex-1">All notes</span>
-              <span className="font-mono text-[10.5px] text-[var(--mut)] tabular-nums">{allNotes.length}</span>
+              <span className="font-mono text-[10.5px] text-[var(--mut)] tabular-nums">
+                {allNotes.length + (selId?.startsWith("draft-daily-") && folders.some((f) => f.id === "f-daily") ? 1 : 0)}
+              </span>
             </button>
 
             {folders.map((f) => {

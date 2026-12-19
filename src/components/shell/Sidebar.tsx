@@ -305,19 +305,21 @@ export const Sidebar = memo(function Sidebar({
       <div className={cn("mt-auto pt-3 border-t border-[var(--line)] flex flex-col gap-2", collapsed && "items-center")}>
         <SidebarMiniTimer collapsed={collapsed} onOpenFocus={() => onSelectView("focus")} />
         <div className={cn("flex items-center gap-1.5", collapsed ? "flex-col" : "w-full")}>
-          <button
-            type="button"
-            onClick={onOpenNewTask}
-            className={cn(
-              "flex items-center justify-center gap-1.5 rounded-[10px] bg-[var(--accent)] text-[var(--on-accent)] font-semibold transition-transform active:scale-[0.965] hover:brightness-105 cursor-pointer",
-              collapsed ? "h-10 w-10" : "min-h-[38px] flex-1 px-3 text-[13px]"
-            )}
-            title="New task (Ctrl+N)"
-            aria-label="New task"
-          >
-            <Plus size={16} strokeWidth={2.2} />
-            {!collapsed && <span>New Task</span>}
-          </button>
+          {contextual?.id !== "tasks-sidebar" && (
+            <button
+              type="button"
+              onClick={onOpenNewTask}
+              className={cn(
+                "flex items-center justify-center gap-1.5 rounded-[10px] bg-[var(--accent)] text-[var(--on-accent)] font-semibold transition-transform active:scale-[0.965] hover:brightness-105 cursor-pointer",
+                collapsed ? "h-10 w-10" : "min-h-[38px] flex-1 px-3 text-[13px]"
+              )}
+              title="New task (Ctrl+N)"
+              aria-label="New task"
+            >
+              <Plus size={16} strokeWidth={2.2} />
+              {!collapsed && <span>New Task</span>}
+            </button>
+          )}
           <button
             type="button"
             onClick={onToggleTheme}

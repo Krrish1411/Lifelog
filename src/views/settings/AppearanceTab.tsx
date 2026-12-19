@@ -231,7 +231,7 @@ export function AppearanceTab({
                   </span>
                   <span
                     className={cn(
-                      "rounded-[6px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold",
+                      "rounded-[6px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap shrink-0",
                       active
                         ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]"
                         : "border-[var(--line)] bg-[var(--panel2)] text-[var(--mut)]"

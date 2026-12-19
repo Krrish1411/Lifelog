@@ -94,7 +94,7 @@ export function LiquidGlassShell({
         </div>
       </header>
 
-      <main className="zoomable mx-auto w-full max-w-[1260px] px-4 pt-[calc(68px+var(--safe-top,0px))] pb-40 lg:px-8 lg:pt-6 lg:pb-40">
+      <main className="zoomable mx-auto w-full max-w-[1260px] px-4 pt-[calc(68px+var(--safe-top,0px))] pb-44 lg:px-8 lg:pt-6 lg:pb-52">
         {children}
       </main>
 
@@ -129,7 +129,7 @@ export function LiquidGlassShell({
                   "relative flex h-11 w-11 items-center justify-center rounded-[15px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
                   active
                     ? "bg-[var(--accent)] text-[var(--on-accent)] shadow-md"
-                    : "text-[var(--text)]/80 hover:bg-[var(--panel2)] hover:text-[var(--text)]"
+                    : "text-[var(--text)] opacity-80 hover:bg-[var(--panel2)] hover:opacity-100"
                 )}
               >
                 <Icon size={19} strokeWidth={active ? 2.2 : 1.8} />
@@ -152,7 +152,7 @@ export function LiquidGlassShell({
             onClick={onOpenPalette}
             title="Command Palette (⌘K)"
             aria-label="Command Palette"
-            className="flex h-11 w-11 items-center justify-center rounded-[15px] text-[var(--text)]/80 hover:bg-[var(--panel2)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center rounded-[15px] text-[var(--text)] opacity-80 hover:bg-[var(--panel2)] hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
           >
             <Search size={18} />
           </motion.button>
