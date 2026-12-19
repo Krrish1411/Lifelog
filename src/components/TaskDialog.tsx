@@ -62,7 +62,7 @@ export function TaskDialog() {
   const [newCatModal, setNewCatModal] = useState(false);
 
   useBodyScrollLock(taskDialog.open);
-  useEscapeLayer(taskDialog.open && !newCatModal, closeTaskDialog);
+  useEscapeLayer(taskDialog.open && !newCatModal, closeTaskDialog, 70);
 
   const [title, setTitle] = useState("");
   const [projectId, setProjectId] = useState("");
@@ -143,12 +143,18 @@ export function TaskDialog() {
       setTitle(editing.title);
       setProjectId(editing.projectId);
       setEmoji(editing.emoji ?? "");
-      setPriority(editing.priority);
+      const rawPrio = String(editing.priority || "medium").toLowerCase();
+      const normPrio: Priority =
+        rawPrio === "med" ? "medium"
+        : rawPrio === "low" || rawPrio === "medium" || rawPrio === "high" || rawPrio === "urgent"
+          ? rawPrio
+          : "medium";
+      setPriority(normPrio);
       setTags([...editing.tags]);
-      setEstimate(String(editing.estimateMin || ""));
+      setEstimate(String(editing.estimateMin ?? editing.durationMin ?? 30));
       setDue(editing.due ?? "");
       setDueTime(editing.dueTime ?? "");
-      const dMin = editing.durationMin || 60;
+      const dMin = editing.durationMin ?? editing.estimateMin ?? 60;
       setDuration(String(dMin));
       if (editing.dueTime) {
         setEndTime(calcEndTimeFromDuration(editing.dueTime, dMin));
@@ -454,7 +460,7 @@ export function TaskDialog() {
         >
           {/* Dimmed backdrop */}
           <div
-            className="fixed inset-0 bg-black/60"
+            className="fixed inset-0 bg-black/55 backdrop-blur-sm"
             onClick={closeTaskDialog}
             aria-hidden="true"
           />
@@ -769,22 +775,29 @@ export function TaskDialog() {
           </div>
         ) : (
           <>
-            <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3 sm:gap-4">
-              <Labeled label="Priority">
-                <Seg
-                  options={[
-                    { value: "low", label: "Low" },
-                    { value: "medium", label: "Med" },
-                    { value: "high", label: "High" },
-                    { value: "urgent", label: "Urgent" },
-                  ]}
-                  value={priority}
-                  onChange={setPriority}
-                />
-              </Labeled>
-              <Labeled label="Estimate (minutes)" hint="feeds calibration">
-                <TextInput type="number" min={0} step={5} value={estimate} onChange={(e) => setEstimate(e.target.value)} />
-              </Labeled>
+            <div className="grid grid-cols-1 gap-3">
+              <div className="col-span-full">
+                <Labeled label="Priority">
+                  <Seg
+                    options={[
+                      { value: "low", label: "Low" },
+                      { value: "medium", label: "Med" },
+                      { value: "high", label: "High" },
+                      { value: "urgent", label: "Urgent" },
+                    ]}
+                    value={priority}
+                    onChange={setPriority}
+                  />
+                </Labeled>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                <Labeled label="Estimate (minutes)" hint="feeds calibration">
+                  <TextInput type="number" min={0} step={5} value={estimate} onChange={(e) => setEstimate(e.target.value)} className="min-w-0" />
+                </Labeled>
+                <Labeled label="Block length" hint="min">
+                  <TextInput type="number" min={15} step={15} value={duration} onChange={(e) => setDuration(e.target.value)} disabled={!dueTime} className="min-w-0" />
+                </Labeled>
+              </div>
             </div>
 
             <Labeled label="Tags" hint="casing preserved, no # prefix">
@@ -792,18 +805,13 @@ export function TaskDialog() {
             </Labeled>
 
             {/* Standard Due Date & Time */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Labeled label="Due date">
-                <TextInput type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+                <TextInput type="date" value={due} onChange={(e) => setDue(e.target.value)} className="min-w-0 pr-2" />
               </Labeled>
-              <div className="grid grid-cols-2 gap-2 sm:contents">
-                <Labeled label="Time block" hint="start">
-                  <TextInput type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} disabled={!due} />
-                </Labeled>
-                <Labeled label="Block length" hint="min">
-                  <TextInput type="number" min={15} step={15} value={duration} onChange={(e) => setDuration(e.target.value)} disabled={!dueTime} />
-                </Labeled>
-              </div>
+              <Labeled label="Time block" hint="start">
+                <TextInput type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} disabled={!due} className="min-w-0 pr-2" />
+              </Labeled>
             </div>
           </>
         )}

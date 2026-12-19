@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { AlertCircle, Download, Heart, Lock, Radio, Trash2, Upload } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { AlertCircle, Download, FolderOpen, Heart, Lock, Radio, RefreshCw, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { DEFAULT_SETTINGS, STATE_VERSION, type State } from "../../types";
 import { useApp } from "../../store";
 import { decryptBackup, decryptEnvelope, decryptText, encryptBackup } from "../../utils/crypto";
@@ -9,7 +10,22 @@ import { download, todayIso } from "../../utils/core";
 import { clearIDB, saveErasedFlag } from "../../utils/idb";
 import { cleanSeedData, isSeedTask } from "../../utils/cleanSeed";
 import { triggerHaptic } from "../../utils/native";
-import { Btn, Modal } from "../../components/ui";
+import {
+  DEFAULT_AUTO_BACKUP_LIMIT,
+  MAX_AUTO_BACKUP_LIMIT,
+  MIN_AUTO_BACKUP_LIMIT,
+  flushPendingAutoBackup,
+  getLastAutoBackupMeta,
+  getStoredAutoBackupLimit,
+  hasWebBackupDirectory,
+  isAutoBackupEnabled,
+  selectWebBackupDirectory,
+  setAutoBackupEnabled,
+  setStoredAutoBackupLimit,
+  stageAutoBackup,
+} from "../../utils/autoBackup";
+import { Btn, Modal, Toggle } from "../../components/ui";
+import { HoldToConfirmButton } from "../../ui/MotionPrimitives";
 import type { RenderSectionFn } from "./shared";
 
 export function DataBackupTab({ section }: { section: RenderSectionFn }) {
@@ -24,6 +40,57 @@ export function DataBackupTab({ section }: { section: RenderSectionFn }) {
   const [importPw, setImportPw] = useState("");
   const [importPayload, setImportPayload] = useState<string | null>(null);
   const [importErr, setImportErr] = useState("");
+  const [autoEnabled, setAutoEnabledState] = useState(() => isAutoBackupEnabled());
+  const [autoLimit, setAutoLimitState] = useState(() => getStoredAutoBackupLimit());
+  const [lastBackup, setLastBackup] = useState(() => getLastAutoBackupMeta());
+  const [backingUp, setBackingUp] = useState(false);
+  const [webFolderLinked, setWebFolderLinked] = useState(() => hasWebBackupDirectory());
+
+  const isElectron = typeof window !== "undefined" && !!(window as unknown as { electronAPI?: { openAutoBackupFolder?: () => Promise<boolean> } }).electronAPI?.openAutoBackupFolder;
+  const isAndroidNative = typeof window !== "undefined" && Capacitor.isNativePlatform();
+
+  const handleToggleAutoBackup = (next: boolean) => {
+    setAutoBackupEnabled(next);
+    setAutoEnabledState(next);
+    toast(next ? `Rolling auto-backup enabled (${autoLimit} days)` : "Rolling auto-backup paused", "ok");
+  };
+
+  const handleChangeRetention = (next: number) => {
+    const saved = setStoredAutoBackupLimit(next);
+    setAutoLimitState(saved);
+  };
+
+  const handleRunManualAutoBackup = async () => {
+    setBackingUp(true);
+    try {
+      await stageAutoBackup(state);
+      const res = await flushPendingAutoBackup("manual", state);
+      if (res.saved) {
+        setLastBackup(getLastAutoBackupMeta());
+        toast(`Saved ${res.filename ?? "backup"}`, "ok");
+      } else {
+        toast(res.reason ? `Backup skipped: ${res.reason}` : "Backup could not be saved", "warn");
+      }
+    } catch (err) {
+      toast("Backup failed: " + String(err), "err");
+    } finally {
+      setBackingUp(false);
+    }
+  };
+
+  const handleSelectFolder = async () => {
+    if (isElectron) {
+      await (window as unknown as { electronAPI?: { openAutoBackupFolder?: () => Promise<boolean> } }).electronAPI?.openAutoBackupFolder?.();
+      return;
+    }
+    const res = await selectWebBackupDirectory();
+    if (res.ok) {
+      setWebFolderLinked(true);
+      toast(`Auto-backup folder linked: ${res.name ?? "Selected"}`, "ok");
+    } else if (res.error) {
+      toast(res.error, "warn");
+    }
+  };
 
   const demoTasksCount = state.tasks ? state.tasks.filter(isSeedTask).length : 0;
 
@@ -136,6 +203,8 @@ export function DataBackupTab({ section }: { section: RenderSectionFn }) {
         data = await decryptEnvelope<State>(await getActiveVaultKey(), text);
       } else if (env?.kind === "plain") {
         data = JSON.parse(env.d ?? "{}") as State;
+      } else if (env && "schemaVersion" in env && env.data) {
+        data = env.data;
       } else {
         data = env as unknown as State;
       }
@@ -347,6 +416,74 @@ export function DataBackupTab({ section }: { section: RenderSectionFn }) {
       )}
 
       {section(
+        `${DEFAULT_AUTO_BACKUP_LIMIT}-Day Rolling Auto-Backup`,
+        "Automatic same-day snapshots with rolling cleanup (Desktop userData/backups/, Android Downloads/LifeLog/, or manual/linked folder on Web PWA).",
+        (
+          <div className="rounded-xl border p-3.5 flex flex-col gap-3" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <ShieldCheck size={16} className="text-emerald-500 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[13px] font-bold text-[var(--text)]">Enable rolling auto-backup</div>
+                  <div className="text-[11px] text-[var(--mut)]">
+                    {isElectron
+                      ? "Saves silently on close, background, and 30s idle."
+                      : isAndroidNative
+                        ? "Saves to Downloads/LifeLog/ with zero extra permissions."
+                        : webFolderLinked
+                          ? "Linked local folder active — saves silently on changes."
+                          : "Web PWA never spams downloads; use Back Up Now or link a folder."}
+                  </div>
+                </div>
+              </div>
+              <Toggle checked={autoEnabled} onChange={handleToggleAutoBackup} />
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2.5 border-t" style={{ borderColor: "var(--line)" }}>
+              <div className="flex flex-col gap-1 flex-1 min-w-0">
+                <div className="flex items-center justify-between text-[11.5px] font-semibold">
+                  <span className="text-[var(--mut)]">Retention window</span>
+                  <span className="font-mono tabular-nums text-[var(--text)]">{autoLimit} days</span>
+                </div>
+                <input
+                  type="range"
+                  min={MIN_AUTO_BACKUP_LIMIT}
+                  max={MAX_AUTO_BACKUP_LIMIT}
+                  step={1}
+                  value={autoLimit}
+                  onChange={(e) => handleChangeRetention(Number(e.target.value))}
+                  aria-label="Auto-backup retention days"
+                  className="w-full accent-[var(--accent)] cursor-pointer"
+                />
+                <div className="flex justify-between text-[10px] font-mono text-[var(--mut)]">
+                  <span>{MIN_AUTO_BACKUP_LIMIT}d min</span>
+                  <span>{DEFAULT_AUTO_BACKUP_LIMIT}d default</span>
+                  <span>{MAX_AUTO_BACKUP_LIMIT}d max</span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Btn size="sm" variant="primary" onClick={handleRunManualAutoBackup} disabled={backingUp}>
+                  <RefreshCw size={12} className={backingUp ? "animate-spin" : ""} /> Back Up Now
+                </Btn>
+                {!isAndroidNative && (
+                  <Btn size="sm" variant="outline" onClick={handleSelectFolder}>
+                    <FolderOpen size={12} /> {isElectron ? "Open Backup Folder" : webFolderLinked ? "Change Local Folder" : "Select Local Folder"}
+                  </Btn>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[var(--mut)] bg-[var(--panel2)] rounded-lg px-2.5 py-1.5">
+              <span>Last backup: {lastBackup.at ? new Date(lastBackup.at).toLocaleString() : "Not saved yet"}</span>
+              <span className="truncate max-w-full">{lastBackup.file ?? "LifeLog-AutoBackup-YYYY-MM-DD"}</span>
+            </div>
+          </div>
+        ),
+        true
+      )}
+
+      {section(
         "Vault Backups & Migration",
         "Everything is encrypted at rest using your local device key. Export portable snapshots, SQLite vaults, or password-protected backups.",
         (
@@ -418,7 +555,7 @@ export function DataBackupTab({ section }: { section: RenderSectionFn }) {
                   <Upload size={12} /> Import Backup (.lifelog / .json / .db)
                   <input
                     type="file"
-                    accept="*/*,.lifelog,.json,.sqlite3,.db,application/json,text/plain"
+                    accept={isAndroidNative ? "*/*" : "*/*,.lifelog,.json,.sqlite3,.db,application/json,text/plain"}
                     className="hidden"
                     onChange={onImportFile}
                   />
@@ -441,12 +578,15 @@ export function DataBackupTab({ section }: { section: RenderSectionFn }) {
         "Danger Zone",
         "Local-only means local-only: there is no cloud copy to restore from. Erasing removes everything — sample data included — and you start from a blank LifeLog.",
         (
-          <div className="flex flex-col gap-2">
-            <Btn variant="danger" onClick={resetAll}>
-              <Trash2 size={13} /> Erase all data — start blank
-            </Btn>
+          <div className="flex flex-wrap items-center gap-3">
+            <HoldToConfirmButton
+              label="Hold to erase all data"
+              holdingLabel="Keep holding to erase…"
+              durationMs={900}
+              onConfirm={resetAll}
+            />
             <span className="text-[10.5px] font-semibold" style={{ color: "var(--mut)" }}>
-              You will be asked to type DELETE to confirm.
+              Hold 0.9s, then type DELETE to confirm.
             </span>
           </div>
         ),

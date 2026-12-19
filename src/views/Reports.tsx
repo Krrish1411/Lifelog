@@ -26,7 +26,12 @@ import {
   PillTabs,
   Surface,
 } from "../ui/primitives";
-import { RollingNumber } from "../ui/MotionPrimitives";
+import { RollingNumber, SlidingPillTabs } from "../ui/MotionPrimitives";
+import {
+  FocusVsPlannedComboSvg,
+  MoodFocusCorrelationSvg,
+  PillarDonutSvg,
+} from "../components/charts/ExecutiveSvgCharts";
 import {
   DeltaChip,
   GlowingAreaChart,
@@ -38,6 +43,7 @@ import {
 import { ReportsPdfModal, type PrintScope } from "../components/reports/ReportsPdfModal";
 
 type Preset = "last7" | "last30" | "last90" | "month" | "all" | "custom";
+type ReportTab = "overview" | "focus" | "habits";
 
 export function ReportsView() {
   const { state, setView, setPendingProjectFilterId, setPendingTagFilter } = useApp();
@@ -53,6 +59,7 @@ export function ReportsView() {
   const [isPrinting, setIsPrinting] = useState(false);
   const [activePrintScope, setActivePrintScope] = useState<PrintScope>("top5");
   const [calibDim, setCalibDim] = useState<"task" | "project" | "tag">("task");
+  const [reportTab, setReportTab] = useState<ReportTab>("overview");
 
   const applyPreset = (p: Preset) => {
     setPreset(p);
@@ -429,6 +436,61 @@ export function ReportsView() {
 
   const energies = days.map((iso) => ({ iso, log: state.dayLogs[iso] })).filter((x) => x.log);
 
+  const focusVsPlannedData = useMemo(() => {
+    return weeklyTrend.map((wk) => {
+      const we = addDaysIso(wk.ws, 6);
+      let planned = 0;
+      for (const t of state.tasks) {
+        if (t.projectId === LIFE_LOG_PROJECT_ID) continue;
+        if (t.due && t.due >= wk.ws && t.due <= we) {
+          planned += t.durationMin || t.estimateMin || 0;
+        }
+      }
+      const d = parseIso(wk.ws);
+      return {
+        label: `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`,
+        planned,
+        actual: wk.min,
+      };
+    });
+  }, [weeklyTrend, state.tasks]);
+
+  const pillarDonutSlices = useMemo(() => {
+    const palette = ["var(--accent)", "var(--ok)", "var(--info)", "var(--warn)", "var(--mut)"];
+    if (byProject.length > 0) {
+      return byProject.slice(0, 5).map(([pid, min], idx) => {
+        const p = state.projects.find((x) => x.id === pid);
+        return {
+          label: pid === "unassigned" ? "Quick Focus" : p?.name ?? "Other",
+          value: min,
+          color: p?.color || palette[idx % palette.length],
+        };
+      });
+    }
+    return [
+      { label: "Deep Focus", value: totalMin, color: "var(--accent)" },
+      { label: "Life & Routines", value: lifeMin, color: "var(--ok)" },
+    ];
+  }, [byProject, state.projects, totalMin, lifeMin]);
+
+  const moodFocusPoints = useMemo(() => {
+    const focusMap = new Map<string, number>();
+    for (const s of workSessions) {
+      const d = isoDate(new Date(s.startedAt));
+      focusMap.set(d, (focusMap.get(d) ?? 0) + sessionMinutes(s));
+    }
+    return energies
+      .filter((e) => e.log?.energy != null)
+      .map((e) => ({
+        date: fmtDayShort(e.iso),
+        energy: e.log!.energy!,
+        focusMin: focusMap.get(e.iso) ?? 0,
+      }));
+  }, [energies, workSessions]);
+
+  const weekOverWeekFocusDelta = weeklyTrend[7].min - weeklyTrend[6].min;
+  const weekOverWeekDoneDelta = weeklyTrend[7].done - weeklyTrend[6].done;
+
   const insights = useMemo(() => {
     const out: { icon: ReactNode; text: string }[] = [];
     if (totalMin > 0) {
@@ -535,37 +597,62 @@ export function ReportsView() {
         </div>
       </Surface>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 no-print">
+        <SlidingPillTabs<ReportTab>
+          layoutId="reports-executive-tabs"
+          value={reportTab}
+          onChange={setReportTab}
+          tabs={[
+            { id: "overview", label: "Overview" },
+            { id: "focus", label: "Focus & Time" },
+            { id: "habits", label: "Habits & Mood" },
+          ]}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full min-w-0">
         {[
           {
             label: "Focus hours",
             value: fmtDur(totalMin),
+            delta: `${weekOverWeekFocusDelta >= 0 ? "+" : ""}${fmtDur(Math.abs(weekOverWeekFocusDelta))} WoW`,
+            deltaPositive: weekOverWeekFocusDelta >= 0,
             sub: `${new Set(workSessions.map((s) => isoDate(new Date(s.startedAt)))).size}/${days.length} active days`,
             accent: "var(--accent)",
           },
           {
             label: "Completion rate",
             value: `${completionStats.pct}%`,
+            delta: `${weekOverWeekDoneDelta >= 0 ? "+" : ""}${weekOverWeekDoneDelta} done WoW`,
+            deltaPositive: weekOverWeekDoneDelta >= 0,
             sub: `${completedIn.length} done · ${completionStats.totalScope} scoped`,
             accent: "var(--ok)",
           },
           {
-            label: "Avg session",
+            label: "Avg session & streak",
             value: quality ? fmtDur(quality.avg) : "0m",
+            delta: `${bestFocusStreak}d best streak`,
+            deltaPositive: bestFocusStreak > 0,
             sub: `${workSessions.length} sessions · ${quality?.pauses ?? 0} pauses`,
             accent: "var(--info)",
           },
-          {
-            label: "Best streak",
-            value: `${bestFocusStreak}d`,
-            sub: state.habits.length > 0 ? `Top habit ${Math.max(0, ...state.habits.map((h) => streakStats(h.completions).longest))}d` : "consecutive focus days",
-            accent: "var(--warn)",
-          },
         ].map((kpi) => (
           <Surface key={kpi.label} className="flex flex-col justify-between gap-1.5 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: kpi.accent }} />
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--mut)] truncate">{kpi.label}</span>
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: kpi.accent }} />
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--mut)] truncate">{kpi.label}</span>
+              </div>
+              <span
+                className="shrink-0 rounded-[6px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums"
+                style={{
+                  borderColor: kpi.deltaPositive ? "color-mix(in oklab, var(--ok) 40%, transparent)" : "color-mix(in oklab, var(--warn) 40%, transparent)",
+                  color: kpi.deltaPositive ? "var(--ok)" : "var(--warn)",
+                  background: kpi.deltaPositive ? "color-mix(in oklab, var(--ok) 12%, transparent)" : "color-mix(in oklab, var(--warn) 12%, transparent)",
+                }}
+              >
+                {kpi.delta}
+              </span>
             </div>
             <div className="font-mono tabular-nums text-[26px] font-semibold leading-tight text-[var(--text)] truncate">
               <RollingNumber value={kpi.value} />
@@ -575,7 +662,7 @@ export function ReportsView() {
         ))}
       </div>
 
-      {state.settings.showLifeLogProject !== false && (
+      {reportTab === "overview" && state.settings.showLifeLogProject !== false && (
         <LifeBalanceCard
           totalMin={totalMin}
           lifeMin={lifeMin}
@@ -583,6 +670,29 @@ export function ReportsView() {
           lifePct={lifePct}
           lifeCategoryBreakdown={lifeCategoryBreakdown}
         />
+      )}
+
+      {reportTab === "overview" && (
+        <div className="grid gap-4 lg:grid-cols-12 w-full min-w-0">
+          <div className="lg:col-span-7 min-w-0">
+            {widgetCard(
+              "Focus vs Planned",
+              "last 8 weeks",
+              <FocusVsPlannedComboSvg data={focusVsPlannedData} height={196} />
+            )}
+          </div>
+          <div className="lg:col-span-5 min-w-0">
+            {widgetCard(
+              "Time Allocation",
+              "by project",
+              <PillarDonutSvg
+                slices={pillarDonutSlices}
+                centerValue={fmtDur(totalMin)}
+                centerLabel="Focus"
+              />
+            )}
+          </div>
+        </div>
       )}
 
       {!anyWidget && (
@@ -598,7 +708,7 @@ export function ReportsView() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2 [grid-auto-flow:dense] w-full min-w-0">
-        {w.projects &&
+        {reportTab === "overview" && w.projects &&
           widgetCard(
             "Projects",
             "click row to filter tasks",
@@ -636,7 +746,7 @@ export function ReportsView() {
             )
           )}
 
-        {w.tags &&
+        {reportTab === "overview" && w.tags &&
           widgetCard(
             "Tags",
             "click row to filter tasks",
@@ -664,10 +774,10 @@ export function ReportsView() {
             )
           )}
 
-        {w.timeOfDay &&
+        {reportTab === "focus" && w.timeOfDay &&
           widgetCard("Time-of-day rhythm", "24-hour focus distribution", <TimeOfDayChart hourBuckets={hourBuckets} peakHour={peakHour} maxHour={maxHour} />, true)}
 
-        {w.insights &&
+        {reportTab === "overview" && w.insights &&
           widgetCard(
             "Productivity insights",
             "computed locally",
@@ -686,7 +796,7 @@ export function ReportsView() {
             true
           )}
 
-        {w.analytics &&
+        {reportTab === "focus" && w.analytics &&
           widgetCard(
             "Weekly momentum",
             "last 8 weeks",
@@ -715,7 +825,7 @@ export function ReportsView() {
             true
           )}
 
-        {w.weekdays &&
+        {reportTab === "focus" && w.weekdays &&
           widgetCard(
             "Weekday rhythm",
             "minutes per day",
@@ -726,7 +836,7 @@ export function ReportsView() {
             </div>
           )}
 
-        {w.streaks &&
+        {reportTab === "habits" && w.streaks &&
           widgetCard(
             "Habit streaks",
             "current & longest",
@@ -757,7 +867,7 @@ export function ReportsView() {
             )
           )}
 
-        {w.estimates &&
+        {reportTab === "focus" && w.estimates &&
           widgetCard(
             "Estimate vs actual",
             "completed tasks",
@@ -777,7 +887,18 @@ export function ReportsView() {
             )
           )}
 
-        {w.energy &&
+        {reportTab === "habits" && w.energy &&
+          widgetCard(
+            "Mood & Focus correlation",
+            "energy (1–5) vs focus min",
+            moodFocusPoints.length === 0 ? (
+              <div className="py-6 text-center text-[12.5px] text-[var(--mut)]">Log daily energy check-ins to correlate with focus output.</div>
+            ) : (
+              <MoodFocusCorrelationSvg points={moodFocusPoints} height={190} />
+            )
+          )}
+
+        {reportTab === "habits" && w.energy &&
           widgetCard(
             "Energy & mood",
             "daily check-ins",
@@ -808,7 +929,7 @@ export function ReportsView() {
             </div>
           )}
 
-        {w.estimateTasks &&
+        {reportTab === "focus" && w.estimateTasks &&
           widgetCard(
             "Estimate calibration",
             "planned vs actual by item",
@@ -872,7 +993,7 @@ export function ReportsView() {
             true
           )}
 
-        {widgetCard(
+        {reportTab === "focus" && widgetCard(
           "Focus session pause analytics & branch audit",
           `${workSessions.length} logged sessions`,
           <PauseAuditPanel workSessions={workSessions} tasks={state.tasks} projects={state.projects} pauseStats={pauseStats} />,

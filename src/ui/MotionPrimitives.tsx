@@ -50,14 +50,14 @@ export function RollingNumber({
 }) {
   const str = String(value);
   return (
-    <span className={cn("inline-flex overflow-hidden tabular-nums whitespace-nowrap", className)}>
+    <span className={cn("relative inline-flex overflow-hidden h-[1.25em] leading-[1.25em] align-bottom tabular-nums whitespace-nowrap", className)}>
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
           key={str}
-          initial={{ y: "65%", opacity: 0 }}
+          initial={{ y: "100%", opacity: 0 }}
           animate={{ y: "0%", opacity: 1 }}
-          exit={{ y: "-65%", opacity: 0 }}
-          transition={{ duration: 0.24, ease: EASE_ENTER }}
+          exit={{ y: "-100%", opacity: 0 }}
+          transition={{ duration: 0.22, ease: EASE_ENTER }}
           className="inline-block"
         >
           {str}
@@ -170,27 +170,75 @@ export function SlidingPillTabs<T extends string>({
   onChange,
   layoutId = "ll-sliding-pill",
   className,
+  triggerKey,
 }: {
   tabs: { id: T; label: string; icon?: React.ComponentType<{ size?: number | string; className?: string }> }[];
   value: T;
   onChange: (id: T) => void;
   layoutId?: string;
   className?: string;
+  triggerKey?: string | number | boolean;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [pillRect, setPillRect] = useState<{ left: number; width: number } | null>(null);
+
+  const measure = useCallback(() => {
+    const activeBtn = btnRefs.current[value];
+    const parent = containerRef.current;
+    if (!activeBtn || !parent) return;
+    const pRect = parent.getBoundingClientRect();
+    const bRect = activeBtn.getBoundingClientRect();
+    if (bRect.width === 0) return;
+    setPillRect({
+      left: bRect.left - pRect.left + parent.scrollLeft,
+      width: bRect.width,
+    });
+  }, [value]);
+
+  useEffect(() => {
+    measure();
+    const raf = window.requestAnimationFrame(measure);
+    const parent = containerRef.current;
+    if (!parent || typeof ResizeObserver === "undefined") {
+      return () => window.cancelAnimationFrame(raf);
+    }
+    const ro = new ResizeObserver(measure);
+    ro.observe(parent);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [measure, triggerKey, tabs.length]);
+
   return (
     <div
+      ref={containerRef}
       role="tablist"
+      data-layout-id={layoutId}
       className={cn(
-        "inline-flex max-w-full items-center gap-1 overflow-x-auto scrollbar-none rounded-[12px] border border-[var(--line)] bg-[var(--panel2)] p-1",
+        "relative inline-flex max-w-full items-center gap-1 overflow-x-auto scrollbar-none rounded-[12px] border border-[var(--line)] bg-[var(--panel2)] p-1",
         className
       )}
     >
+      {pillRect && (
+        <motion.span
+          aria-hidden="true"
+          initial={false}
+          animate={{ x: pillRect.left - 4, width: pillRect.width }}
+          transition={SPRING_SNAPPY}
+          className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-[9px] bg-[var(--surface-solid)] border border-[var(--line)] shadow-xs"
+        />
+      )}
       {tabs.map((tab) => {
         const active = tab.id === value;
         const Icon = tab.icon;
         return (
           <button
             key={tab.id}
+            ref={(el) => {
+              btnRefs.current[tab.id] = el;
+            }}
             type="button"
             role="tab"
             aria-selected={active}
@@ -199,17 +247,10 @@ export function SlidingPillTabs<T extends string>({
               onChange(tab.id);
             }}
             className={cn(
-              "relative flex shrink-0 items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[12.5px] font-semibold transition-colors cursor-pointer",
+              "relative z-10 flex shrink-0 items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[12.5px] font-semibold transition-colors cursor-pointer",
               active ? "text-[var(--text)]" : "text-[var(--mut)] hover:text-[var(--text)]"
             )}
           >
-            {active && (
-              <motion.span
-                layoutId={layoutId}
-                transition={SPRING_SNAPPY}
-                className="absolute inset-0 rounded-[9px] bg-[var(--surface-solid)] border border-[var(--line)] shadow-xs"
-              />
-            )}
             {Icon && <Icon size={14} className="relative z-10 shrink-0" />}
             <span className="relative z-10 whitespace-nowrap">{tab.label}</span>
           </button>

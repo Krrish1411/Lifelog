@@ -417,23 +417,19 @@ html.ll-theme-switching *::after {
 
 :root[data-engine="glass"] .ll-glass-modal {
   border-radius: var(--engine-radius, 26px) !important;
-  background: linear-gradient(
-    150deg,
-    rgba(22, 26, 44, 0.84) 0%,
-    rgba(12, 16, 28, 0.78) 100%
-  ) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(165%);
-  backdrop-filter: blur(16px) saturate(165%);
+  background: rgba(14, 18, 32, 0.94) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(22px) saturate(165%);
   border: 1px solid var(--glass-specular-edge);
   box-shadow: var(--engine-shadow);
 }
 
 :root[data-engine="glass"][data-theme="light"] .ll-glass-modal {
-  background: linear-gradient(
-    150deg,
-    rgba(255, 255, 255, 0.90) 0%,
-    rgba(248, 250, 255, 0.82) 100%
-  ) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+}
+
+:root[data-engine="glass"] .ll-toast-host {
+  bottom: 96px !important;
 }
 
 /* Android mobile 60fps safeguard: disable blur on <768px scrolling cards while keeping Dock & Island blurred */

@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   deleteAttachment: (id) => ipcRenderer.invoke('lifelog:delete-attachment', id),
   getStorageInfo: () => ipcRenderer.invoke('lifelog:get-storage-info'),
   openStorageFolder: () => ipcRenderer.invoke('lifelog:open-storage-folder'),
+  saveAutoBackup: (opts) => ipcRenderer.invoke('lifelog:save-auto-backup', opts),
+  openAutoBackupFolder: () => ipcRenderer.invoke('lifelog:open-auto-backup-folder'),
   openTimerPopout: () => ipcRenderer.invoke('lifelog:open-timer-popout'),
   focusMainWindow: () => ipcRenderer.invoke('lifelog:focus-main-window'),
   hideMainWindow: () => ipcRenderer.invoke('lifelog:hide-main-window'),

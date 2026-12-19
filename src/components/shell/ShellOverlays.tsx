@@ -364,8 +364,10 @@ export function ShellOverlays({
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.defaultPrevented) return;
       const sc = state.settings.shortcuts ?? {};
       const k = e.key === " " ? "space" : e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (view === "calendar" && (k === "d" || k === "w" || k === "m" || k === "t")) return;
       const action = Object.entries(sc).find(([, key]) => (key || "").toLowerCase() === k.toLowerCase())?.[0];
       if (!action) return;
       e.preventDefault();
@@ -454,6 +456,7 @@ export function ShellOverlays({
     openTaskDialog,
     setPaletteOpen,
     setView,
+    view,
     toast,
     set,
     confirmReq,
