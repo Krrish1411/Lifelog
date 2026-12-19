@@ -8,7 +8,7 @@ export type LayoutMode = "planify" | "control" | "glass" | "zen" | "desk";
 export type MobileLayoutMode = "classic" | "liquid";
 export type ThemeMode = "dark" | "light";
 export type UiMode = "classic" | "softhour";
-export type UiEngine = "bento" | "swiss" | "glass" | "neopop";
+export type UiEngine = "bento" | "swiss" | "glass";
 export type SofthourTheme = "mocha" | "sage" | "blush" | "midnight" | "plum";
 export type AmbientScene =
   | "auto"

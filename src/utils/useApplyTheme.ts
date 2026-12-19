@@ -17,14 +17,14 @@ export function isLightThemePreset(theme: SofthourTheme): boolean {
 
 export const isSofthourLightTheme = isLightThemePreset;
 
-const VALID_ENGINES: ReadonlySet<UiEngine> = new Set(["bento", "swiss", "glass", "neopop"]);
+const VALID_ENGINES: ReadonlySet<UiEngine> = new Set(["bento", "swiss", "glass"]);
 
 export function resolveUiEngine(engine?: UiEngine): UiEngine {
   return engine && VALID_ENGINES.has(engine) ? engine : "bento";
 }
 
 /**
- * Applies LifeLog OS 4-Engine + 5-Theme atmospheric tokens via dataset attributes
+ * Applies LifeLog OS 3-Engine + 5-Theme atmospheric tokens via dataset attributes
  * (`data-theme-preset`, `data-theme`, `data-engine`, `data-ambient-scene`,
  * `data-reduce-motion`, `data-high-contrast`, `--uizoom`, `--font-display`).
  */
@@ -72,11 +72,7 @@ export function useApplyTheme(s: Settings) {
         ? '"Instrument Serif", ui-serif, Georgia, serif'
         : engine === "bento"
         ? '"Space Grotesk", "Inter", system-ui, sans-serif'
-        : engine === "glass"
-        ? '"Plus Jakarta Sans", "Inter", system-ui, sans-serif'
-        : engine === "neopop"
-        ? '"Syne", "Space Grotesk", sans-serif'
-        : bodyFam;
+        : '"Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
 
     root.style.setProperty("--font-body", bodyFam);
     root.style.setProperty("--font-display", displayFam);

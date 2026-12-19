@@ -25,11 +25,17 @@ export function CircadianBudgetBar({
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
         <span className="font-semibold text-[var(--text)]">16h Awake Energy Budget</span>
-        <div className="flex items-center gap-3 font-mono text-[11.5px] tabular-nums text-[var(--mut)]">
+        <div className="flex flex-wrap items-center gap-3 font-mono text-[11.5px] tabular-nums text-[var(--mut)]">
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
             Focus <strong className="text-[var(--text)]"><RollingNumber value={`${focusMin}m`} /></strong>
           </span>
+          {scheduledMin > 0 && (
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[var(--ring-mind)] opacity-75" />
+              Planned <strong className="text-[var(--text)]"><RollingNumber value={`${scheduledMin}m`} /></strong>
+            </span>
+          )}
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-[var(--ring-life)]" />
             Habits <strong className="text-[var(--text)]"><RollingNumber value={`${habitsDone}/${habitsTotal}`} /></strong>

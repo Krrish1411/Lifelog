@@ -836,65 +836,6 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
             </div>
           </div>
         </>
-      ) : engine === "neopop" ? (
-        <>
-          <Surface padding="lg" className="flex flex-col gap-4" data-testid="neopop-hero">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="min-w-0 flex-1 space-y-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="ll-neopop-badge rounded-[8px] px-2.5 py-0.5 font-mono text-[11px] font-extrabold uppercase tracking-wider">
-                    Daily Quests · {openTasksToday} Open
-                  </span>
-                  <span className="font-mono text-[11.5px] font-bold text-[var(--mut)]">
-                    {fmtDateLong(new Date())}
-                  </span>
-                </div>
-
-                <h1 className="ll-page-title text-[22px] sm:text-[34px] lg:text-[40px] leading-[1.08] uppercase break-words [text-wrap:pretty]">
-                  {greetingLine}.
-                </h1>
-
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <ActionButton variant="primary" size="md" onClick={handleEnterFlow}>
-                    <Play size={14} /> Enter Flow
-                  </ActionButton>
-                  <ActionButton
-                    variant="secondary"
-                    size="md"
-                    onClick={() => openTaskDialog({ presetDate: today })}
-                  >
-                    <Plus size={14} /> Quick Task
-                  </ActionButton>
-                  {themeDotsControl}
-                  <ActionButton size="sm" variant="secondary" onClick={() => setResetOpen(true)}>
-                    Sunday Reset
-                  </ActionButton>
-                </div>
-              </div>
-
-              <div className="shrink-0 w-full lg:w-auto">
-                <LifeRingsWidget score={rings} compact onSelectPillar={selectPillar} />
-              </div>
-            </div>
-          </Surface>
-
-          {pinnedFocusCard}
-          {kpiStrip}
-          <BrainDumpBar onNavigate={onNavigate} />
-          {circadianCard}
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-7 flex flex-col gap-4 min-w-0">
-              {tasksCard}
-              {timelineCard}
-            </div>
-            <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
-              {habitsCard}
-              {journalCard}
-              {sundayCard}
-            </div>
-          </div>
-        </>
       ) : (
         <>
           <AmbientWorldBanner

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Check, Layers, LayoutGrid, Minus, RotateCcw, ShieldCheck, Zap } from "lucide-react";
+import { Check, Layers, LayoutGrid, Minus, RotateCcw, ShieldCheck } from "lucide-react";
 import { DEFAULT_SETTINGS, FONT_PAIRS, type FontPair, type SofthourTheme, type UiEngine } from "../../types";
 import { useApp } from "../../store";
 import { contrastRatio } from "../../utils/autoContrast";
@@ -36,13 +36,6 @@ const UI_ENGINES: {
     tag: "03 · Editorial",
     desc: "Daily Dispatch masthead + numbered ledger + Chronograph dossier",
     icon: Minus,
-  },
-  {
-    id: "neopop",
-    label: "Pulse Neo-Pop",
-    tag: "04 · Neo-Brutalist",
-    desc: "Syne bold display + 2px crisp ink borders + tactile neo-shadows",
-    icon: Zap,
   },
 ];
 
@@ -210,8 +203,8 @@ export function AppearanceTab({
     <>
       {section(
         "UI Engine Architecture",
-        "Switch live between Kinetic Bento, Aura Spatial, Mono Swiss, and Pulse Neo-Pop without losing any state.",
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+        "Switch live between Kinetic Bento, Aura Spatial (Liquid Glass), and Mono Swiss without losing any state.",
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
           {UI_ENGINES.map((eng) => {
             const Icon = eng.icon;
             const active = activeEngine === eng.id;
@@ -404,7 +397,7 @@ export function AppearanceTab({
             <div>
               <div className="text-xs font-bold text-[var(--text)]">Font Stack</div>
               <div className="text-[11px] text-[var(--mut)]">
-                Self-hosted Inter, Space Grotesk, Plus Jakarta Sans, Instrument Serif, Syne &amp; JetBrains Mono
+                Self-hosted Inter, Space Grotesk, Instrument Serif &amp; JetBrains Mono
               </div>
             </div>
             <PillTabs

@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Quote, Search, Sparkles, Trash2 } from "lucide-react";
-import { APP_VERSION, QUOTES } from "../../types";
+import { APP_VERSION, QUOTES, type UiEngine } from "../../types";
 import { useApp } from "../../store";
 import { fmtDateLong, greetingFor, sessionMinutes, todayIso } from "../../utils/core";
 import {
@@ -156,6 +156,7 @@ export function ShellOverlays({
 
   useEffect(() => {
     if (
+      !greeting &&
       state.meta?.hasSeenWelcome &&
       state.meta?.hasCompletedNamePrompt &&
       !state.settings.onboardingTourSeen
@@ -163,7 +164,12 @@ export function ShellOverlays({
       const t = setTimeout(() => setTourOpen(true), 450);
       return () => clearTimeout(t);
     }
-  }, [state.meta?.hasSeenWelcome, state.meta?.hasCompletedNamePrompt, state.settings.onboardingTourSeen]);
+  }, [
+    greeting,
+    state.meta?.hasSeenWelcome,
+    state.meta?.hasCompletedNamePrompt,
+    state.settings.onboardingTourSeen,
+  ]);
 
   const showNamePrompt = Boolean(
     state.meta && state.meta.hasSeenWelcome && !state.meta.hasCompletedNamePrompt
@@ -664,7 +670,12 @@ export function ShellOverlays({
                   settings: { ...s.settings, uiEngine: engine },
                 }));
               }, state.settings.reduceMotion);
-              toast(`Switched UI to ${engine}`, "ok");
+              const ENGINE_LABELS: Record<UiEngine, string> = {
+                bento: "Kinetic Bento",
+                swiss: "Mono Swiss",
+                glass: "Aura Spatial",
+              };
+              toast(`Switched UI to ${ENGINE_LABELS[engine]}`, "ok");
             }}
           />
         </Suspense>

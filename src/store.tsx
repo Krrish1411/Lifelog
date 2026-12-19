@@ -879,13 +879,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={value}>
       <TimerTickProvider hasRunningTimer={hasRunningTimer}>
         {children}
-        {/* toast host: swipeable on Android and touch screens */}
-        <div
-          className="pointer-events-none fixed z-[110] left-3.5 right-3.5 sm:left-auto sm:right-5 sm:w-[350px] flex flex-col gap-2"
-          style={{
-            bottom: "calc(78px + var(--safe-bottom, 12px))",
-          }}
-        >
+        {/* toast host: top-right above dock and swipeable on touch screens */}
+        <div className="pointer-events-none fixed top-16 right-4 z-[90] left-4 sm:left-auto sm:w-[350px] flex flex-col gap-2">
           {toasts.map((t) => (
             <SwipeableToast key={t.id} item={t} onDismiss={dismissToast} />
           ))}

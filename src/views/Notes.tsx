@@ -19,7 +19,8 @@ import { consumeDailyNote } from "../utils/nav";
 import { Btn, Modal, Select, TextInput, cn } from "../components/ui";
 import { MentionAutocomplete } from "../components/MentionAutocomplete";
 import { NoteSidebarTree } from "../components/notes/NoteSidebarTree";
-import { ActionButton, EmptyState, PillTabs, SlideDrawer, Surface } from "../ui/primitives";
+import { ActionButton, EmptyState, SlideDrawer, Surface } from "../ui/primitives";
+import { SlidingPillTabs } from "../ui/MotionPrimitives";
 
 interface Draft { title: string; text: string }
 const MAX_ATTACH = 50 * 1024 * 1024;
@@ -438,8 +439,8 @@ export function NotesView() {
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            <PillTabs<"write" | "split" | "preview">
-              ariaLabel="Note mode"
+            <SlidingPillTabs<"write" | "split" | "preview">
+              layoutId="notes-mode-tabs"
               value={preview}
               onChange={setPreview}
               tabs={[
@@ -458,7 +459,7 @@ export function NotesView() {
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-          <div className={cn("mx-auto w-full flex flex-col min-h-full px-2 sm:px-5 pt-4 pb-8", preview === "split" ? "max-w-none" : "max-w-[740px]")}>
+          <div className={cn("mx-auto w-full flex flex-col min-h-full px-2 sm:px-5 pt-4 pb-8", preview === "split" ? "max-w-none" : preview === "preview" ? "max-w-[74ch]" : "max-w-[740px]")}>
             {selNote.daily && selNote.day && (
               <div className="flex items-center gap-1.5 mb-2 flex-wrap">
                 <button type="button" onClick={() => navigateDaily(addDaysIso(selNote.day!, -1))} className="chip cursor-pointer"><ChevronLeft size={12} /> Yesterday</button>
@@ -653,31 +654,33 @@ export function NotesView() {
           </div>
         </div>
 
-        <div className="border-t border-[var(--line)] pt-2 flex items-center gap-1 overflow-x-auto scrollbar-none shrink-0">
-          {[
-            { t: "H1", i: <Heading1 size={13} />, f: () => prefix("# ") },
-            { t: "H2", i: <Heading2 size={13} />, f: () => prefix("## ") },
-            { t: "Bold", i: <Bold size={13} />, f: () => wrap("**", "**") },
-            { t: "Italic", i: <Italic size={13} />, f: () => wrap("*", "*") },
-            { t: "Underline", i: <Underline size={13} />, f: () => wrap("++", "++") },
-            { t: "Strike", i: <Strikethrough size={13} />, f: () => wrap("~~", "~~") },
-            { t: "Highlight", i: <Highlighter size={13} />, f: () => wrap("==", "==") },
-            { t: "Quote", i: <Quote size={13} />, f: () => prefix("> ") },
-            { t: "Bullets", i: <List size={13} />, f: () => prefix("- ") },
-            { t: "Numbered", i: <ListOrdered size={13} />, f: () => prefix("1. ") },
-            { t: "Checklist", i: <ListTodo size={13} />, f: () => prefix("- [ ] ") },
-            { t: "Link", i: <Link2 size={13} />, f: () => wrap("[", "](https://)") },
-          ].map((b) => (
-            <button key={b.t} type="button" title={b.t} onClick={b.f} disabled={preview === "preview"} className="p-1.5 rounded-[8px] text-[var(--mut)] hover:text-[var(--accent)] hover:bg-[var(--panel2)] disabled:opacity-30 cursor-pointer">{b.i}</button>
-          ))}
-          <label className="chip cursor-pointer ml-1"><ImageIcon size={12} /> Photo<input type="file" accept="image/*" className="hidden" onChange={(e) => { onMediaFile(e.target.files?.[0], "image"); e.target.value = ""; }} /></label>
-          <label className="chip cursor-pointer"><Film size={12} /> Video<input type="file" accept="video/*" className="hidden" onChange={(e) => { onMediaFile(e.target.files?.[0], "video"); e.target.value = ""; }} /></label>
-          {recSec === null ? (
-            <button type="button" onClick={startRecording} className="chip cursor-pointer"><Mic size={12} /> Record</button>
-          ) : (
-            <button type="button" onClick={() => stopRecording(true)} className="chip text-[var(--danger)] cursor-pointer"><Square size={10} /> {recSec}s</button>
-          )}
-        </div>
+        {preview !== "preview" && (
+          <div className="border-t border-[var(--line)] pt-2 flex items-center gap-1 overflow-x-auto scrollbar-none shrink-0">
+            {[
+              { t: "H1", i: <Heading1 size={13} />, f: () => prefix("# ") },
+              { t: "H2", i: <Heading2 size={13} />, f: () => prefix("## ") },
+              { t: "Bold", i: <Bold size={13} />, f: () => wrap("**", "**") },
+              { t: "Italic", i: <Italic size={13} />, f: () => wrap("*", "*") },
+              { t: "Underline", i: <Underline size={13} />, f: () => wrap("++", "++") },
+              { t: "Strike", i: <Strikethrough size={13} />, f: () => wrap("~~", "~~") },
+              { t: "Highlight", i: <Highlighter size={13} />, f: () => wrap("==", "==") },
+              { t: "Quote", i: <Quote size={13} />, f: () => prefix("> ") },
+              { t: "Bullets", i: <List size={13} />, f: () => prefix("- ") },
+              { t: "Numbered", i: <ListOrdered size={13} />, f: () => prefix("1. ") },
+              { t: "Checklist", i: <ListTodo size={13} />, f: () => prefix("- [ ] ") },
+              { t: "Link", i: <Link2 size={13} />, f: () => wrap("[", "](https://)") },
+            ].map((b) => (
+              <button key={b.t} type="button" title={b.t} onClick={b.f} className="p-1.5 rounded-[8px] text-[var(--mut)] hover:text-[var(--accent)] hover:bg-[var(--panel2)] cursor-pointer">{b.i}</button>
+            ))}
+            <label className="chip cursor-pointer ml-1"><ImageIcon size={12} /> Photo<input type="file" accept="image/*" className="hidden" onChange={(e) => { onMediaFile(e.target.files?.[0], "image"); e.target.value = ""; }} /></label>
+            <label className="chip cursor-pointer"><Film size={12} /> Video<input type="file" accept="video/*" className="hidden" onChange={(e) => { onMediaFile(e.target.files?.[0], "video"); e.target.value = ""; }} /></label>
+            {recSec === null ? (
+              <button type="button" onClick={startRecording} className="chip cursor-pointer"><Mic size={12} /> Record</button>
+            ) : (
+              <button type="button" onClick={() => stopRecording(true)} className="chip text-[var(--danger)] cursor-pointer"><Square size={10} /> {recSec}s</button>
+            )}
+          </div>
+        )}
       </div>
     );
   };

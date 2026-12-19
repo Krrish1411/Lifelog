@@ -200,7 +200,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         { id: "bento", label: "Kinetic Bento", desc: "Collapsible sidebar & spotlight cards" },
         { id: "glass", label: "Aura Spatial · Liquid Glass", desc: "Focus orb, frosted window & dock" },
         { id: "swiss", label: "Mono Swiss", desc: "Editorial ledger & chronograph dossier" },
-        { id: "neopop", label: "Pulse Neo-Pop", desc: "Neo-brutalist bold ink borders & acid lime" },
       ];
       engines.forEach((eng) => {
         actionList.push({
