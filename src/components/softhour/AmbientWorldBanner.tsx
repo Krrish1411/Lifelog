@@ -49,6 +49,7 @@ interface AmbientWorldBannerProps {
   onSelectPillar?: (pillar: "body" | "mind" | "life") => void;
   sundayHighlight?: boolean;
   onOpenSundayReset?: () => void;
+  className?: string;
 }
 
 export function AmbientWorldBanner({
@@ -60,6 +61,7 @@ export function AmbientWorldBanner({
   onSelectPillar,
   sundayHighlight,
   onOpenSundayReset,
+  className,
 }: AmbientWorldBannerProps) {
   const hour = new Date().getHours();
   const activeScene = resolveSceneForTheme(ambientScene, theme);
@@ -74,7 +76,7 @@ export function AmbientWorldBanner({
         e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
         e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
       }}
-      className="ll-surface relative overflow-hidden px-4 py-4 sm:px-6 sm:py-5"
+      className={cn("ll-surface relative overflow-hidden px-4 py-4 sm:px-6 sm:py-5", className)}
       style={{ contain: "layout paint style" }}
       data-testid="ambient-world-banner"
     >

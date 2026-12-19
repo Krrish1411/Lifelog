@@ -600,7 +600,7 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
           className="py-6"
         />
       ) : (
-        <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <div className={cn("mt-3 grid gap-2.5", activeHabits.length === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2")}>
           {activeHabits.slice(0, 6).map((h) => (
             <LiquidHabitTile key={h.id} habit={h} dayIso={today} onToggle={handleToggleHabit} />
           ))}
@@ -765,6 +765,7 @@ export function TodayRoom({ onNavigate }: TodayRoomProps) {
                 onSelectPillar={selectPillar}
                 sundayHighlight={isSunday}
                 onOpenSundayReset={() => setResetOpen(true)}
+                className="h-full flex flex-col justify-center"
               />
             </div>
             <div className="lg:col-span-4">

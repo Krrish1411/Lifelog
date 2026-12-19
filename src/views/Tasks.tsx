@@ -504,7 +504,7 @@ export function TasksView() {
         projectFilter={projectFilter}
         onSelectProject={(id) => {
           setProjectFilter(id);
-          if (id && tab !== "all" && tab !== "completed") setTab("all");
+          if (id) setTab("all");
         }}
         priorityFilter={priorityFilter ?? "all"}
         onSelectPriority={(p) => setPriorityFilter(p === "all" ? null : p)}
@@ -609,6 +609,7 @@ export function TasksView() {
             <ActionButton
               variant="primary"
               size="sm"
+              className={cn(hasDesktopSidebar && "lg:hidden")}
               onClick={() => openTaskDialog({ projectId: projectFilter && projectFilter !== LIFE_LOG_PROJECT_ID ? projectFilter : undefined })}
             >
               <Plus size={14} /> New Task

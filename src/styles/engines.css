@@ -10,6 +10,13 @@
   animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
+/* 1-frame transition freeze to prevent Mocha <-> Midnight flash when switching theme */
+html.ll-theme-switching *,
+html.ll-theme-switching *::before,
+html.ll-theme-switching *::after {
+  transition: none !important;
+}
+
 /* ==========================================================================
    UNIVERSAL ENGINE-DRIVEN PRIMITIVES (Overrides old .card, .inp, .ll-surface)
    ========================================================================== */
@@ -208,6 +215,11 @@
   transform: scaleX(1);
 }
 
+:root[data-engine="swiss"] .chip,
+:root[data-engine="swiss"] [data-testid="tasks-sidebar"] button {
+  border-radius: var(--engine-btn-radius, 3px) !important;
+}
+
 /* ==========================================================================
    ENGINE 02: AURA SPATIAL · iOS 26 LIQUID GLASS (Apple 2026 Materials HIG)
    Regular Tinted Glass for readable cards · Clear Glass for Dock & Chrome
@@ -223,6 +235,9 @@
   --engine-heading-tracking: -0.025em;
 
   /* Dark Regular Tinted Glass (eliminates opaque cutouts while keeping >= 7:1 text contrast) */
+  --text: #f2f4fa;
+  --ink: #f2f4fa;
+  --mut: #a3aec4;
   --panel: rgba(18, 24, 42, 0.58);
   --panel2: rgba(255, 255, 255, 0.075);
   --surface: rgba(18, 24, 42, 0.62);
@@ -257,6 +272,10 @@
 }
 
 :root[data-engine="glass"][data-theme="light"] {
+  --text: #0f172a;
+  --ink: #0f172a;
+  --mut: #475569;
+  --accent-soft: color-mix(in oklab, var(--accent) 16%, transparent);
   --panel: rgba(255, 255, 255, 0.68);
   --panel2: rgba(255, 255, 255, 0.52);
   --surface: rgba(255, 255, 255, 0.72);

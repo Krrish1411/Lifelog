@@ -328,85 +328,74 @@ export function HabitsView() {
                 padding="none"
                 className={cn("overflow-hidden flex flex-col justify-between", h.archived && "opacity-70")}
               >
-                <div className="flex flex-col gap-2.5 px-4 py-3.5 border-b border-[var(--line)]">
-                  <div className="flex items-start justify-between gap-2.5">
+                <div className="flex flex-col gap-2 px-4 py-3.5 border-b border-[var(--line)]">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--line)] bg-[var(--panel2)] text-[17px]">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[var(--line)] bg-[var(--panel2)] text-[16px]">
                         {h.emoji}
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--text)] leading-snug break-words">
-                          {h.name}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                          <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--mut)]">
-                            {freqLabel}
-                          </span>
-                          {h.archived && (
-                            <span className="rounded-[6px] border border-[var(--line)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--mut)]">
-                              Archived
-                            </span>
-                          )}
-                          {proj && (
-                            <span className="chip !py-0 text-[10px] font-medium">
-                              <span className="h-1.5 w-1.5 rounded-full" style={{ background: proj.color }} />
-                              {proj.name}
-                            </span>
-                          )}
-                        </div>
-                      </div>
+                      <span className="truncate text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--text)] leading-snug">
+                        {h.name}
+                      </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <div
-                        className="rounded-[8px] border px-2 py-1 text-right"
-                        style={{
-                          borderColor: st.current > 0 ? "color-mix(in oklab, var(--ok) 40%, transparent)" : "var(--line)",
-                          background: st.current > 0 ? "color-mix(in oklab, var(--ok) 12%, transparent)" : "var(--panel2)",
-                        }}
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setBackfillId(editing ? null : h.id)}
+                        title={editing ? "Done editing past days" : "Edit past days"}
+                        className={cn(
+                          "p-1.5 rounded-[8px] border cursor-pointer transition-colors",
+                          editing
+                            ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]"
+                            : "border-transparent text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)]"
+                        )}
                       >
-                        <div
-                          className="font-mono text-[14px] font-bold tabular-nums leading-none"
-                          style={{ color: st.current > 0 ? "var(--ok)" : "var(--mut)" }}
-                        >
-                          {st.current}d
-                        </div>
-                        <div className="text-[8.5px] font-semibold uppercase tracking-[0.06em] text-[var(--mut)] mt-0.5">
-                          Streak
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() => setBackfillId(editing ? null : h.id)}
-                          title={editing ? "Done editing past days" : "Edit past days"}
-                          className={cn(
-                            "p-1.5 rounded-[8px] border cursor-pointer transition-colors",
-                            editing
-                              ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]"
-                              : "border-transparent text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)]"
-                          )}
-                        >
-                          {editing ? <X size={13} /> : <Lock size={13} />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDialog({ open: true, habit: h })}
-                          title="Edit habit"
-                          className="p-1.5 rounded-[8px] text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)] cursor-pointer"
-                        >
-                          <Pencil size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => remove(h)}
-                          title="Delete habit"
-                          className="p-1.5 rounded-[8px] text-[var(--mut)] hover:text-[var(--danger)] hover:bg-[var(--panel2)] cursor-pointer"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
+                        {editing ? <X size={13} /> : <Lock size={13} />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDialog({ open: true, habit: h })}
+                        title="Edit habit"
+                        className="p-1.5 rounded-[8px] text-[var(--mut)] hover:text-[var(--text)] hover:bg-[var(--panel2)] cursor-pointer"
+                      >
+                        <Pencil size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => remove(h)}
+                        title="Delete habit"
+                        className="p-1.5 rounded-[8px] text-[var(--mut)] hover:text-[var(--danger)] hover:bg-[var(--panel2)] cursor-pointer"
+                      >
+                        <Trash2 size={13} />
+                      </button>
                     </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-[6px] border border-[var(--line)] bg-[var(--panel2)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--mut)]">
+                      {freqLabel}
+                    </span>
+                    <span
+                      className="rounded-[6px] border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums"
+                      style={{
+                        borderColor: st.current > 0 ? "color-mix(in oklab, var(--ok) 40%, transparent)" : "var(--line)",
+                        background: st.current > 0 ? "color-mix(in oklab, var(--ok) 12%, transparent)" : "var(--panel2)",
+                        color: st.current > 0 ? "var(--ok)" : "var(--mut)",
+                      }}
+                    >
+                      {st.current}d streak
+                    </span>
+                    {h.archived && (
+                      <span className="rounded-[6px] border border-[var(--line)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--mut)]">
+                        Archived
+                      </span>
+                    )}
+                    {proj && (
+                      <span className="chip !py-0 text-[10px] font-medium">
+                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: proj.color }} />
+                        {proj.name}
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] font-mono tabular-nums flex flex-wrap items-center gap-2 text-[var(--mut)]">
                     {h.time && (

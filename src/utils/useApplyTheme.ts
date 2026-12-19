@@ -43,6 +43,8 @@ export function useApplyTheme(s: Settings) {
     const engine = resolveUiEngine(s.uiEngine);
     const comfort = s.highContrast ? "high" : s.eyeComfort ?? "standard";
 
+    root.classList.add("ll-theme-switching");
+
     root.dataset.themePreset = preset;
     root.dataset.theme = mode;
     root.dataset.engine = engine;
@@ -56,6 +58,13 @@ export function useApplyTheme(s: Settings) {
     delete root.dataset.uiMode;
     delete root.dataset.softhourTheme;
     delete root.dataset.mobileEngine;
+
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        root.classList.remove("ll-theme-switching");
+      });
+    });
 
     root.style.setProperty(
       "--uizoom",
@@ -81,5 +90,10 @@ export function useApplyTheme(s: Settings) {
       '"Instrument Serif", ui-serif, Georgia, serif'
     );
     document.body.style.fontFamily = bodyFam;
+
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
   }, [s]);
 }
