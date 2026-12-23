@@ -58,7 +58,14 @@ Before editing or creating ANY file in a new chat session, you MUST:
 3. **Virtualized Large Lists:** Any list capable of exceeding 150 rows (Tasks, Focus History, Notes Tree, LifeLog Timeline) MUST use progressive slicing or `@tanstack/react-virtual`.
 4. **Zero Heavy Chart/Screenshot Bloat:** NEVER install `recharts`, `chart.js`, `d3`, or `html2canvas`. Use our custom responsive SVG chart primitives (`src/components/charts/`) with `useContainerWidth` (`ResizeObserver`) and `html-to-image` for visual exports.
 5. **Latin-Only Local Fonts:** NEVER load Google Fonts from external CDNs at runtime. Load local Latin-subset `.woff2` Inter and JetBrains Mono via `src/styles/fonts.css` (`U+20B9` included).
-6. **File Size Discipline:** Keep individual React components under **400 lines** and domain modules under **500 lines**. Split clean subcomponents/helpers rather than creating 1,500-line monolith files.
+6. **File Size Discipline (Token & Anti-Breakage Guard):**
+   * Target **<= 300 lines** (hard cap **350 lines**) for `.tsx` UI components and `.ts` logic/store files, enforced by `npm run check:lines` (`scripts/check-lines.mjs`).
+   * **Exemptions (soft cap ~650 lines):** `types.ts`, `featureFlags.ts`, `wordlist.ts`, `sampleWorkspaceGenerator.ts`, and `*.test.ts(x)`.
+   * Split cleanly by responsibility (pure logic `.ts` vs UI `.tsx`) — never over-fragment into tiny 15-line files.
+7. **Token-Saving Execution Discipline:**
+   * Apply **targeted surgical edits** on existing files; NEVER rewrite an entire file for a small fix.
+   * NEVER paste full source code back into chat replies; report ONLY changed file paths, commit SHA, and concise gate outputs.
+   * Use quiet verification reporters (`npx vitest run --reporter=dot`, `npm run build -- --logLevel warn`) unless debugging a failure.
 
 ### B. Cross-Platform Bridge Rules
 1. **Runtime Guard ALL Native Imports:** Never statically import `@tauri-apps/api/*` or Capacitor native plugins at top-level in shared UI code without guarding behind `PlatformBridge` (`'__TAURI_INTERNALS__' in window` / `Capacitor.isNativePlatform()`).
@@ -86,6 +93,6 @@ Before editing or creating ANY file in a new chat session, you MUST:
 ## 6. Hard Gate Command Reference
 Every phase commit MUST pass:
 ```bash
-npm run typecheck && npm run lint && npm test && npm run build
+npm run typecheck && npm run lint && npm run check:lines && npm test && npm run build
 ```
 If ANY check fails, fix the root cause before committing. Never silence TypeScript with `@ts-ignore` or `any` unless strictly documented at a third-party boundary.

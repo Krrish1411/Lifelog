@@ -54,6 +54,7 @@ Establish a clean, strict TypeScript + Vite + Tailwind + Vitest foundation with 
        "dev": "vite",
        "typecheck": "tsc -b --noEmit",
        "lint": "eslint src --max-warnings 0",
+       "check:lines": "node scripts/check-lines.mjs",
        "test": "vitest run",
        "build": "vite build",
        "build:tauri": "VITE_BASE=./ vite build"
@@ -77,7 +78,7 @@ Establish a clean, strict TypeScript + Vite + Tailwind + Vitest foundation with 
 test -f src/styles/fonts.css && test -f src/styles/tokens.css && test -f src/styles/motion.css
 ! grep -rn "fonts.googleapis.com" index.html src/
 test ! -f bun.lock && test ! -f yarn.lock && test ! -f pnpm-lock.yaml
-npm run typecheck && npm run lint && npm test && npm run build && npm run build:tauri
+npm run typecheck && npm run lint && npm test && npm run build && npm run build:tauri && npm run check:lines
 ```
 
 ---
@@ -219,5 +220,5 @@ Wire the complete boot flow (`App.tsx`) with lazy-loaded OS route boundaries, 60
 test -f src/modules/onboarding/OnboardingWizard.tsx && test -f src/modules/vault/LockScreen.tsx && test -f src/modules/settings/SettingsModule.tsx
 grep -q "React.lazy" src/App.tsx
 ! grep -rn "dangerouslySetInnerHTML" src/
-npm run typecheck && npm run lint && npm test && npm run build && npm run build:tauri
+npm run typecheck && npm run lint && npm test && npm run build && npm run build:tauri && npm run check:lines
 ```

@@ -18,3 +18,5 @@
 14. **NEVER use `| head` under `set -o pipefail`** in GitHub Actions scripts (causes SIGPIPE exit 141 — use `| sed -n '1,15p'`).
 15. **NEVER statically import `@tauri-apps/api/*`, heavy export libs (`jspdf`, `exceljs`, `html-to-image`), or `demoData`** at module top level in shared UI code.
 16. **NEVER hardcode `appMode === 'pro'`** inside components for sub-features — always check `useFeatureFlag(...)` so granular user toggles work.
+17. **Enforce File Size Cap (`<= 300` target / `<= 350` hard cap for `.ts`/`.tsx` logic & UI; exempt types/registries/demo/tests).** Run `npm run check:lines` before every commit.
+18. **Treat Neon-approved core files (`types.ts`, `vaultCrypto.ts`, `vaultDb.ts`, `eventBus.ts`, `featureFlags.ts`) as read-only** unless the active Phase file explicitly instructs modifying them.
