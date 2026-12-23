@@ -205,6 +205,19 @@ fn get_idle_seconds() -> u64 {
     0
 }
 
+#[tauri::command]
+fn save_manual_file(path: String, bytes: Vec<u8>) -> Result<String, String> {
+    let target = PathBuf::from(path.trim());
+    if target.as_os_str().is_empty() {
+        return Err("Empty save path".to_string());
+    }
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    fs::write(&target, &bytes).map_err(|e| e.to_string())?;
+    Ok(target.to_string_lossy().to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -217,6 +230,7 @@ pub fn run() {
             keyring_get_secret,
             keyring_delete_secret,
             save_rolling_auto_backup,
+            save_manual_file,
             open_local_folder,
             get_idle_seconds
         ])

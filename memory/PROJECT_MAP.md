@@ -26,6 +26,7 @@
 * `scripts/check-lines.mjs` — File size discipline checker (300 soft / 350 hard line cap)
 
 ## Native & CI Shells (populated in Phase 10)
+* `public/` — `favicon.svg`, `version.json`
 * `src-tauri/` — `Cargo.toml`, `build.rs`, `tauri.conf.json`, `capabilities/default.json`, `src/lib.rs`, `src/main.rs`, `icons/` (32/128/256/512 PNG + `.ico` + `.icns`)
-* `android/` — `capacitor.config.ts`, `app/build.gradle`, `app/proguard-rules.pro`, `app/src/main/AndroidManifest.xml`, `MainActivity.java`, `LifeLogStoragePlugin.java`, `LifeLogBiometricPlugin.java`, `LifeLogNotifyChannelPlugin.java`, `res/xml/shortcuts.xml`, `res/raw/keep.xml`, `res/values/strings.xml`
-* `.github/workflows/` — `ci.yml`, `pages.yml` (2-job deploy), `release.yml` (Linux Arch/Deb/RPM/AppImage + Win + non-blocking Mac + Signed Android + serialized `publish-release`), `cleanup-runs.yml` (keep latest 10 runs)
+* `android/` — `gradlew`, `gradlew.bat`, `gradle/`, `build.gradle`, `settings.gradle`, `variables.gradle`, `gradle.properties`, `capacitor.config.ts`, `app/build.gradle`, `app/proguard-rules.pro`, `app/src/main/AndroidManifest.xml`, `MainActivity.java`, `LifeLogStoragePlugin.java`, `LifeLogBiometricPlugin.java`, `LifeLogNotifyChannelPlugin.java`, `res/xml/shortcuts.xml`, `res/xml/file_paths.xml`, `res/raw/keep.xml`, `res/values/strings.xml`, `res/values/styles.xml`
+* `.github/workflows/` — `ci.yml`, `pages.yml` (2-job deploy + `dist/404.html` SPA fallback), `release.yml` (Linux Arch/Deb/RPM/AppImage + Win + non-blocking Mac + Signed Android + serialized `publish-release`), `cleanup-runs.yml` (keep latest 10 runs)

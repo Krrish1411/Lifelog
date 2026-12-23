@@ -17,6 +17,7 @@ import { ToastHost } from './components/common/ToastHost';
 import { CommandPaletteModal } from './components/common/CommandPaletteModal';
 import { AppRuntimeHooks } from './components/common/AppRuntimeHooks';
 import { getPlatformBridge } from './platform/PlatformBridge';
+import { initAutoBackupLifecycleHooks } from './core/backup/rollingBackupService';
 import { initOrchestrator } from './core/events/orchestrator';
 import { ambientSynth } from './core/focus/ambientSynth';
 import { undoManager } from './core/undo/undoManager';
@@ -95,6 +96,14 @@ export function App() {
   useEffect(() => {
     void initialize();
   }, [initialize]);
+
+  useEffect(() => {
+    return initAutoBackupLifecycleHooks(() => ({
+      dek: useVaultStore.getState().dek,
+      settings: useSettingsStore.getState().settings,
+      header: useVaultStore.getState().header,
+    }));
+  }, []);
 
   useEffect(() => {
     applyThemeAttributes({

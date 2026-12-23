@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { initAutoBackupLifecycleHooks } from '../../core/backup/rollingBackupService';
 import { installShortcutListener } from '../../core/config/shortcutListener';
 import {
   checkUpdatesAndNotices,
@@ -35,20 +34,12 @@ export function AppRuntimeHooks() {
   const [updateInfo, setUpdateInfo] = useState<AvailableUpdateInfo | null>(null);
   const [noticeInfo, setNoticeInfo] = useState<DeveloperNotice | null>(null);
 
-  // Rolling auto-backup lifecycle hooks (strict Web anti-download guard inside service)
-  useEffect(() => {
-    return initAutoBackupLifecycleHooks(() => ({
-      dek: useVaultStore.getState().dek,
-      settings: useSettingsStore.getState().settings,
-      header: useVaultStore.getState().header,
-    }));
-  }, []);
-
   // Global customizable keyboard shortcuts dispatcher
   useEffect(() => {
     return installShortcutListener({
       getBindings: () => useSettingsStore.getState().settings.shortcuts,
       onAction: (actionId) => {
+        if (useVaultStore.getState().status !== 'unlocked') return;
         const ui = useUiStore.getState();
         if (actionId === 'global.command_palette') {
           ui.setCommandPaletteOpen(!ui.commandPaletteOpen);
@@ -56,7 +47,10 @@ export function AppRuntimeHooks() {
           ui.setActiveRoute('tasks');
           ui.setCommandPaletteOpen(true);
         } else if (actionId === 'global.privacy_blur') {
-          ui.togglePrivacyBlurOverride();
+          const current = useSettingsStore.getState().settings.privacyBlurActive;
+          void useSettingsStore
+            .getState()
+            .updateSettings({ privacyBlurActive: !current }, useVaultStore.getState().dek);
         } else if (actionId === 'global.undo') {
           void undoManager.undo();
         } else if (actionId === 'global.redo') {

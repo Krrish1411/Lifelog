@@ -1,0 +1,15 @@
+{
+  "notices": [
+    {
+      "id": "lifelog-welcome-v1",
+      "active": false,
+      "severity": "info",
+      "title": "Welcome to LifeLog OS",
+      "message": "100% local-first personal productivity OS. Check Releases for native Linux, Windows, macOS, and Android builds.",
+      "minVersion": "0.1.0",
+      "maxVersion": "99.0.0",
+      "actionLabel": "View Releases",
+      "actionUrl": "https://github.com/krrish1411/Lifelog/releases"
+    }
+  ]
+}

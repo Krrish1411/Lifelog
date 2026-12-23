@@ -36,6 +36,9 @@ jobs:
           VITE_BASE: /Lifelog/
         run: npm run build
 
+      - name: Add GitHub Pages SPA 404 fallback
+        run: cp dist/index.html dist/404.html
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
