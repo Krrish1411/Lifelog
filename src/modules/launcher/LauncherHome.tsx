@@ -26,8 +26,8 @@ export function LauncherHome() {
     ? habits.filter((h) => !h.archived && h.deletedAt === null && isHabitDueOnDate(h, todayKey, toLocalDateKey(new Date(h.createdAt)), logs))
     : [];
   const doneHabits = dueHabits.filter((h) => {
-    if (h.archetype === 'quit') return true;
     const log = logs.find((l) => l.habitId === h.id && l.dateKey === todayKey && l.deletedAt === null);
+    if (h.archetype === 'quit') return log?.status !== 'relapsed';
     return log?.status === 'completed' || log?.status === 'partial';
   }).length;
   const pct = dueHabits.length > 0 ? Math.round((doneHabits / dueHabits.length) * 100) : 0;

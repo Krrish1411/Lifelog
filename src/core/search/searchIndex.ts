@@ -1,18 +1,19 @@
-import type { GlobalTag, Project, Task } from '../db/types';
+import type { GlobalTag, Habit, Project, Task } from '../db/types';
 
 export interface SearchResultItem {
   id: string;
-  kind: 'task' | 'project' | 'tag';
+  kind: 'task' | 'project' | 'tag' | 'habit';
   title: string;
   subtitle?: string;
 }
 
-/** Fast in-memory substring search across Tasks, Projects, and Tags (0ms render). */
+/** Fast in-memory substring search across Tasks, Projects, Tags, and Habits (0ms render). */
 export function buildSearchResults(
   query: string,
   tasks: Task[],
   projects: Project[],
   tags: GlobalTag[],
+  habits: Habit[] = [],
   limit = 20,
 ): SearchResultItem[] {
   const q = query.trim().toLowerCase();
@@ -45,6 +46,14 @@ export function buildSearchResults(
     if (tag.deletedAt !== null) continue;
     if (!q || tag.name.includes(q) || tag.displayName.toLowerCase().includes(q)) {
       results.push({ id: tag.id, kind: 'tag', title: `#${tag.displayName}`, subtitle: 'Tag' });
+    }
+    if (results.length >= limit) return results;
+  }
+
+  for (const habit of habits) {
+    if (habit.deletedAt !== null || habit.archived) continue;
+    if (!q || habit.name.toLowerCase().includes(q)) {
+      results.push({ id: habit.id, kind: 'habit', title: habit.name, subtitle: `Habit • ${habit.routine}` });
     }
     if (results.length >= limit) return results;
   }

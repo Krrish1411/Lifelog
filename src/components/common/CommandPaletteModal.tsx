@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CheckSquare, Folder, Hash, Plus, Search, X } from 'lucide-react';
+import { ArrowRight, CheckSquare, Flame, Folder, Hash, Plus, Search, X } from 'lucide-react';
 import { buildSearchResults } from '../../core/search/searchIndex';
 import { parseQuickCapture } from '../../core/search/nlpQuickCapture';
 import { isFeatureEnabled } from '../../core/config/featureFlags';
+import { useHabitStore } from '../../stores/useHabitStore';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useTaskStore } from '../../stores/useTaskStore';
 import { useUiStore, type OsModuleRoute } from '../../stores/useUiStore';
@@ -12,7 +13,7 @@ interface PaletteAction {
   key: string;
   label: string;
   subtitle?: string;
-  kind: 'quick_add' | 'nav' | 'task' | 'project' | 'tag';
+  kind: 'quick_add' | 'nav' | 'task' | 'project' | 'tag' | 'habit';
   route?: OsModuleRoute;
   entityId?: string;
 }
@@ -25,6 +26,7 @@ export function CommandPaletteModal() {
   const tasks = useTaskStore((s) => s.tasks);
   const projects = useTaskStore((s) => s.projects);
   const tags = useTaskStore((s) => s.tags);
+  const habits = useHabitStore((s) => s.habits);
   const addTask = useTaskStore((s) => s.addTask);
   const ensureTag = useTaskStore((s) => s.ensureTag);
   const addProject = useTaskStore((s) => s.addProject);
@@ -58,11 +60,12 @@ export function CommandPaletteModal() {
         list.push({ key: `nav_${nav.route}`, label: `Go to ${nav.label}`, subtitle: 'Module', kind: 'nav', route: nav.route });
       }
     }
-    for (const hit of buildSearchResults(trimmed, tasks, projects, tags, 12)) {
+    const searchableHabits = isFeatureEnabled(featureFlags, 'module.habits') ? habits : [];
+    for (const hit of buildSearchResults(trimmed, tasks, projects, tags, searchableHabits, 12)) {
       list.push({ key: hit.id, label: hit.title, subtitle: hit.subtitle, kind: hit.kind, entityId: hit.id });
     }
     return list;
-  }, [query, tasks, projects, tags, featureFlags]);
+  }, [query, tasks, projects, tags, habits, featureFlags]);
 
   const safeIndex = Math.min(selectedIndex, Math.max(0, items.length - 1));
 
@@ -92,6 +95,8 @@ export function CommandPaletteModal() {
       setActiveRoute(action.route);
     } else if (action.kind === 'task' || action.kind === 'project' || action.kind === 'tag') {
       setActiveRoute('tasks');
+    } else if (action.kind === 'habit') {
+      setActiveRoute('habits');
     }
     setQuery('');
     setSelectedIndex(0);
@@ -152,6 +157,7 @@ export function CommandPaletteModal() {
                 {item.kind === 'task' && <CheckSquare className="w-4 h-4 shrink-0" />}
                 {item.kind === 'project' && <Folder className="w-4 h-4 shrink-0" />}
                 {item.kind === 'tag' && <Hash className="w-4 h-4 shrink-0" />}
+                {item.kind === 'habit' && <Flame className="w-4 h-4 shrink-0" />}
                 <span className="truncate">{item.label}</span>
               </span>
               {item.subtitle && <span className="text-[11px] text-[var(--ink-muted)] shrink-0">{item.subtitle}</span>}

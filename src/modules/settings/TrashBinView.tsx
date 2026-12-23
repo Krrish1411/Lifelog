@@ -4,6 +4,7 @@ import type { BaseEntity } from '../../core/db/types';
 import { getAllEncrypted, hardDelete, putEncrypted, type EncryptedEntityStoreName } from '../../core/db/vaultDb';
 import { useVaultStore } from '../../stores/useVaultStore';
 import { useTaskStore } from '../../stores/useTaskStore';
+import { useHabitStore } from '../../stores/useHabitStore';
 import { HoldToConfirmButton } from '../../components/common/HoldToConfirmButton';
 
 interface TrashedRow {
@@ -15,6 +16,7 @@ interface TrashedRow {
 const WATCHED_STORES: { store: EncryptedEntityStoreName; label: string }[] = [
   { store: 'tasks', label: 'Task' },
   { store: 'projects', label: 'Project' },
+  { store: 'habits', label: 'Habit' },
   { store: 'notes', label: 'Note' },
 ];
 
@@ -41,6 +43,7 @@ async function restoreTrashedRow(dek: CryptoKey, row: TrashedRow): Promise<void>
 export function TrashBinView() {
   const dek = useVaultStore((s) => s.dek);
   const hydrateTasks = useTaskStore((s) => s.hydrate);
+  const hydrateHabits = useHabitStore((s) => s.hydrate);
   const [items, setItems] = useState<TrashedRow[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -68,6 +71,7 @@ export function TrashBinView() {
     if (!dek) return;
     await restoreTrashedRow(dek, row);
     await hydrateTasks(dek);
+    await hydrateHabits(dek);
     await reload(dek);
   };
 

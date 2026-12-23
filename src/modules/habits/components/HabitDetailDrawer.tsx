@@ -4,6 +4,7 @@ import type { Habit, HabitLogEntry, VacationWindow } from '../../../core/db/type
 import { computeHabitStreaks, computeLoopStrengthScore, computeWeekdayDropoff } from '../../../core/habits/habitMath';
 import { SvgHabitHeatmap } from '../../../components/charts/SvgHabitHeatmap';
 import { useHabitStore } from '../../../stores/useHabitStore';
+import { useFeatureFlag } from '../../../stores/useSettingsStore';
 
 interface HabitDetailDrawerProps {
   habit: Habit | null;
@@ -19,11 +20,12 @@ export function HabitDetailDrawer({ habit, logs, vacationWindows, todayKey, onCl
   const [note, setNote] = useState('');
   const addMicroNote = useHabitStore((s) => s.addMicroNote);
   const deleteHabit = useHabitStore((s) => s.deleteHabit);
+  const showStrength = useFeatureFlag('habits.strengthScore');
 
   if (!habit) return null;
 
   const { currentStreak, bestStreak } = computeHabitStreaks(habit, logs, vacationWindows, todayKey);
-  const strength = computeLoopStrengthScore(habit, logs, vacationWindows, todayKey);
+  const strength = showStrength ? computeLoopStrengthScore(habit, logs, vacationWindows, todayKey) : 0;
   const dropoff = computeWeekdayDropoff(habit, logs, 90, todayKey);
   const weakest = [...dropoff].sort((a, b) => a.completionPct - b.completionPct)[0];
   const recentNotes = logs
@@ -72,7 +74,7 @@ export function HabitDetailDrawer({ habit, logs, vacationWindows, todayKey, onCl
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 text-center">
+        <div className={`grid ${showStrength ? 'grid-cols-3' : 'grid-cols-2'} gap-2 text-center`}>
           <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--canvas)] p-2.5">
             <p className="text-lg font-semibold tabular-nums">{currentStreak}</p>
             <p className="text-[11px] text-[var(--ink-muted)]">Current</p>
@@ -81,10 +83,12 @@ export function HabitDetailDrawer({ habit, logs, vacationWindows, todayKey, onCl
             <p className="text-lg font-semibold tabular-nums">{bestStreak}</p>
             <p className="text-[11px] text-[var(--ink-muted)]">Best</p>
           </div>
-          <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--canvas)] p-2.5">
-            <p className="text-lg font-semibold tabular-nums">{strength}%</p>
-            <p className="text-[11px] text-[var(--ink-muted)]">Strength</p>
-          </div>
+          {showStrength && (
+            <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--canvas)] p-2.5">
+              <p className="text-lg font-semibold tabular-nums">{strength}%</p>
+              <p className="text-[11px] text-[var(--ink-muted)]">Strength</p>
+            </div>
+          )}
         </div>
 
         <div className="space-y-2">
