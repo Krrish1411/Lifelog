@@ -5,6 +5,7 @@ import { computeEffectiveEstimateMinutes, wouldCreateDependencyCycle } from '../
 import { useFeatureFlag } from '../../../stores/useSettingsStore';
 import { useTaskStore } from '../../../stores/useTaskStore';
 import { useUiStore } from '../../../stores/useUiStore';
+import { RemindersListEditor } from '../../calendar/components/RemindersListEditor';
 
 interface TaskDetailDrawerProps {
   taskId: `tsk_${string}` | null;
@@ -313,6 +314,8 @@ export function TaskDetailDrawer({ taskId, onClose }: TaskDetailDrawerProps) {
             </button>
           </div>
         </div>
+
+        <RemindersListEditor entityType="task" entityId={task.id} anchorMs={task.scheduledStart ?? (task.dueDate ? new Date(`${task.dueDate}T09:00:00`).getTime() : null)} defaultLabel={task.title} />
 
         <div className="text-[11px] text-[var(--ink-muted)] border-t border-[var(--border-subtle)] pt-3">
           Linked Notes backlinks slot — connects automatically in Phase 06 (Notes OS).

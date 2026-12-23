@@ -38,6 +38,7 @@ interface TaskState {
   updateTask: (taskId: `tsk_${string}`, patch: Partial<Task>, recordUndo?: boolean) => Promise<boolean>;
   toggleTaskDone: (taskId: `tsk_${string}`) => Promise<{ completed: boolean; allSiblingsDone: boolean; parentId: `tsk_${string}` | null }>;
   softDeleteTask: (taskId: `tsk_${string}`, recordUndo?: boolean) => Promise<void>;
+  scheduleTask: (taskId: `tsk_${string}`, scheduledStart: number | null, scheduledEnd: number | null) => Promise<boolean>;
   moveOverdueTasks: (mode: 'today' | 'backlog', todayKey?: string) => Promise<number>;
 }
 
@@ -265,6 +266,15 @@ export const useTaskStore = create<TaskState>((set, get) => ({
         5000,
       );
     }
+  },
+
+  async scheduleTask(taskId, scheduledStart, scheduledEnd) {
+    const ok = await get().updateTask(taskId, { scheduledStart, scheduledEnd }, true);
+    if (ok && scheduledStart !== null && scheduledEnd !== null) {
+      eventBus.emit('calendar:block_moved', { taskId, scheduledStart, scheduledEnd });
+      eventBus.emit('reminders:resync_needed', { reason: 'task_scheduled' });
+    }
+    return ok;
   },
 
   async moveOverdueTasks(mode, todayKey = toLocalDateKey()) {

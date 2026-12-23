@@ -1,6 +1,9 @@
 import type { FocusSession } from '../db/types';
 import { getAllEncrypted, putEncrypted } from '../db/vaultDb';
 import { eventBus } from './eventBus';
+import { getPlatformBridge } from '../../platform/PlatformBridge';
+import { toLocalDateKey } from '../utils/dateKeys';
+import { useCalendarStore } from '../../stores/useCalendarStore';
 import { useHabitStore } from '../../stores/useHabitStore';
 import { useFocusStore } from '../../stores/useFocusStore';
 import { useTaskStore } from '../../stores/useTaskStore';
@@ -95,10 +98,57 @@ export function initOrchestrator(getDek: () => CryptoKey | null): () => void {
     useUiStore.getState().setActiveRoute('focus');
   });
 
+  const unsubResync = eventBus.on('reminders:resync_needed', () => {
+    void useCalendarStore.getState().resyncNotifications();
+  });
+
+  const unsubTaskUpdated = eventBus.on('task:updated', ({ changedFields }) => {
+    if (changedFields.some((f) => f === 'scheduledStart' || f === 'dueDate' || f === 'status')) {
+      void useCalendarStore.getState().resyncNotifications();
+    }
+  });
+
+  let unsubNotifActions = () => {};
+  let disposed = false;
+  void getPlatformBridge().then((bridge) => {
+    if (disposed) return;
+    unsubNotifActions = bridge.notifications.onActionTriggered((action, payload) => {
+      if (action === 'complete') {
+        if (payload.entityType === 'task') {
+          void useTaskStore.getState().updateTask(payload.entityId as `tsk_${string}`, { status: 'done', completedAt: Date.now() });
+        } else if (payload.entityType === 'habit') {
+          void useHabitStore.getState().toggleBinaryHabit(payload.entityId as `hab_${string}`, toLocalDateKey());
+        }
+        void useCalendarStore.getState().dismissReminder(payload.reminderId as `rem_${string}`);
+      } else if (action === 'snooze_15m') {
+        void useCalendarStore.getState().snoozeReminder(payload.reminderId as `rem_${string}`, 15);
+      } else if (action === 'start_focus') {
+        if (payload.entityType === 'task') {
+          useFocusStore.getState().startSession({ mode: 'pomodoro', linkedTaskId: payload.entityId as `tsk_${string}` });
+          eventBus.emit('nav:jump_to_entity', { entityType: 'focus', entityId: payload.entityId });
+          useUiStore.getState().setActiveRoute('focus');
+        } else if (payload.entityType === 'habit') {
+          useHabitStore.getState().requestFocusForHabit(payload.entityId as `hab_${string}`);
+        }
+      }
+    });
+  });
+
+  const now = new Date();
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5).getTime();
+  const midnightTimer = window.setTimeout(() => {
+    void useCalendarStore.getState().resyncNotifications();
+  }, Math.max(1000, nextMidnight - Date.now()));
+
   return () => {
+    disposed = true;
+    window.clearTimeout(midnightTimer);
     unsubProject();
     unsubTask();
     unsubFocus();
     unsubHabitFocus();
+    unsubResync();
+    unsubTaskUpdated();
+    unsubNotifActions();
   };
 }
