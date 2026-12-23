@@ -1,7 +1,7 @@
 # LifeLog OS — Project State (`memory/STATE.md`)
 
 > **Last Updated:** 2026-12-23
-> **Current Phase:** `PHASE_00` (Blueprint & Governance Initialized — Ready to begin `PHASE_01 / T1.1`)
+> **Current Phase:** `PHASE_01` (`T1.1` complete — Ready for `T1.2`)
 > **Target Version:** `0.1.0-alpha` (Initial Build) → `1.0.0` (Full 10-Phase Release)
 > **Repository:** `https://github.com/krrish1411/Lifelog`
 
@@ -19,5 +19,4 @@
 - [ ] **Phase 10:** Tauri v2 Desktop (Arch/Deb/RPM/AppImage/Win/Mac), Capacitor 8 Android Native Plugins, GitHub Actions CI/CD & 10-Gate QA
 
 ## Next Immediate Task
-* Open a fresh Helium chat, run Proof-of-Read on `AGENTS.md`, `memory/STATE.md`, `memory/DO_NOT_BREAK.md`, and `PHASES/PHASE_01.md`.
-* Start with **`T1.1`**: Scaffold Vite + React + TypeScript + Tailwind + Vitest + ESLint + Latin-only `.woff2` fonts (`npm` only).
+* Execute **`T1.2`** from `PHASES/PHASE_01.md`: Core Types (`src/core/db/types.ts`), Prefixed IDs (`src/core/utils/ids.ts`), Date Keys (`src/core/utils/dateKeys.ts`), Event Bus (`src/core/events/eventBus.ts`), 46-Flag Feature Registry (`src/core/config/featureFlags.ts`), and Defaults (`src/core/config/defaults.ts`).

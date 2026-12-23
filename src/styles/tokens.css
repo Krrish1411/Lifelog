@@ -1,0 +1,190 @@
+/* LifeLog OS — Semantic Design Tokens (5 Visual Themes × Light & Dark) */
+
+:root {
+  /* Surfaces */
+  --canvas: #f7f8fa;
+  --surface-1: #ffffff;
+  --surface-2: #f0f2f5;
+  --surface-elevated: #ffffff;
+  --surface-glass: rgba(255, 255, 255, 0.72);
+  --glass-rim: rgba(255, 255, 255, 0.55);
+
+  /* Ink / Typography */
+  --ink-primary: #111827;
+  --ink-secondary: #475569;
+  --ink-muted: #64748b;
+
+  /* Borders & Rings */
+  --border-subtle: rgba(17, 24, 39, 0.08);
+  --border-strong: rgba(17, 24, 39, 0.16);
+  --focus-ring: color-mix(in srgb, var(--accent) 45%, transparent);
+
+  /* Accent (computed dynamically by accentEngine.ts) */
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.12);
+  --accent-ink: #ffffff;
+
+  /* Semantic Status */
+  --status-success: #10b981;
+  --status-warning: #f59e0b;
+  --status-danger: #ef4444;
+  --status-info: #0ea5e9;
+
+  /* Radii & Geometry */
+  --radius-card: 16px;
+  --radius-modal: 22px;
+  --radius-pill: 9999px;
+  --radius-input: 12px;
+  --border-width: 1px;
+
+  /* Density Scale (comfortable default) */
+  --space-row-y: 10px;
+  --space-card-p: 16px;
+  --font-size-base: 15px;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Density Presets */
+[data-density='compact'] {
+  --space-row-y: 6px;
+  --space-card-p: 12px;
+}
+
+[data-density='spacious'] {
+  --space-row-y: 14px;
+  --space-card-p: 20px;
+}
+
+/* 1. Clean Minimal (First-Boot Default) */
+[data-theme='clean_minimal'][data-mode='light'] {
+  --canvas: #f7f8fa;
+  --surface-1: #ffffff;
+  --surface-2: #f0f2f5;
+  --surface-elevated: #ffffff;
+  --ink-primary: #111827;
+  --ink-secondary: #475569;
+  --ink-muted: #64748b;
+  --border-subtle: rgba(17, 24, 39, 0.08);
+  --border-strong: rgba(17, 24, 39, 0.16);
+}
+
+[data-theme='clean_minimal'][data-mode='dark'] {
+  --canvas: #0f1115;
+  --surface-1: #161920;
+  --surface-2: #1e222b;
+  --surface-elevated: #1e222b;
+  --ink-primary: #f3f4f6;
+  --ink-secondary: #9ca3af;
+  --ink-muted: #6b7280;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+}
+
+/* 2. iOS Liquid Glass (Blur strictly on static chrome only!) */
+[data-theme='liquid_glass'][data-mode='light'] {
+  --canvas: #eef2f7;
+  --surface-1: rgba(255, 255, 255, 0.86);
+  --surface-2: rgba(241, 245, 249, 0.82);
+  --surface-elevated: rgba(255, 255, 255, 0.92);
+  --surface-glass: rgba(255, 255, 255, 0.68);
+  --glass-rim: rgba(255, 255, 255, 0.65);
+  --ink-primary: #0f172a;
+  --ink-secondary: #334155;
+  --ink-muted: #64748b;
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.18);
+  --radius-card: 22px;
+  --radius-modal: 28px;
+}
+
+[data-theme='liquid_glass'][data-mode='dark'] {
+  --canvas: #090c12;
+  --surface-1: rgba(24, 28, 38, 0.88);
+  --surface-2: rgba(30, 36, 48, 0.82);
+  --surface-elevated: rgba(30, 36, 48, 0.94);
+  --surface-glass: rgba(24, 28, 38, 0.66);
+  --glass-rim: rgba(255, 255, 255, 0.14);
+  --ink-primary: #f8fafc;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --radius-card: 22px;
+  --radius-modal: 28px;
+}
+
+/* 3. Warm Paper */
+[data-theme='warm_paper'][data-mode='light'] {
+  --canvas: #f6f1e7;
+  --surface-1: #fbf8f1;
+  --surface-2: #efe8d8;
+  --surface-elevated: #fffdf8;
+  --ink-primary: #2b251f;
+  --ink-secondary: #5c5246;
+  --ink-muted: #7c7061;
+  --border-subtle: rgba(43, 37, 31, 0.1);
+  --border-strong: rgba(43, 37, 31, 0.2);
+}
+
+[data-theme='warm_paper'][data-mode='dark'] {
+  --canvas: #171411;
+  --surface-1: #201c18;
+  --surface-2: #2a241e;
+  --surface-elevated: #2a241e;
+  --ink-primary: #ede5d8;
+  --ink-secondary: #bfb4a3;
+  --ink-muted: #8f8474;
+  --border-subtle: rgba(237, 229, 216, 0.1);
+  --border-strong: rgba(237, 229, 216, 0.2);
+}
+
+/* 4. High Contrast (WCAG AAA, zero blur, 2px borders) */
+[data-theme='high_contrast'][data-mode='light'] {
+  --canvas: #ffffff;
+  --surface-1: #ffffff;
+  --surface-2: #f4f4f5;
+  --surface-elevated: #ffffff;
+  --surface-glass: #ffffff;
+  --ink-primary: #000000;
+  --ink-secondary: #18181b;
+  --ink-muted: #3f3f46;
+  --border-subtle: #000000;
+  --border-strong: #000000;
+  --border-width: 2px;
+}
+
+[data-theme='high_contrast'][data-mode='dark'] {
+  --canvas: #000000;
+  --surface-1: #0a0a0a;
+  --surface-2: #18181b;
+  --surface-elevated: #0a0a0a;
+  --surface-glass: #0a0a0a;
+  --ink-primary: #ffffff;
+  --ink-secondary: #f4f4f5;
+  --ink-muted: #d4d4d8;
+  --border-subtle: #ffffff;
+  --border-strong: #ffffff;
+  --border-width: 2px;
+}
+
+[data-theme='high_contrast'] * {
+  backdrop-filter: none !important;
+}
+
+/* 5. AMOLED True Black */
+[data-theme='amoled_black'][data-mode='light'],
+[data-theme='amoled_black'][data-mode='dark'] {
+  --canvas: #000000;
+  --surface-1: #08080a;
+  --surface-2: #121216;
+  --surface-elevated: #121216;
+  --surface-glass: rgba(8, 8, 10, 0.88);
+  --glass-rim: rgba(255, 255, 255, 0.12);
+  --ink-primary: #f8fafc;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --border-subtle: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.24);
+}

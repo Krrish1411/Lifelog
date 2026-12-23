@@ -1,0 +1,27 @@
+@import 'tailwindcss';
+@import './fonts.css';
+@import './tokens.css';
+@import './motion.css';
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--font-size-base);
+    background-color: var(--canvas);
+    color: var(--ink-primary);
+    touch-action: manipulation;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
