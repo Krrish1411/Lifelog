@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, CheckSquare, Folder, Hash, Plus, Search, X } from 'lucide-react';
 import { buildSearchResults } from '../../core/search/searchIndex';
 import { parseQuickCapture } from '../../core/search/nlpQuickCapture';
+import { isFeatureEnabled } from '../../core/config/featureFlags';
+import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useTaskStore } from '../../stores/useTaskStore';
 import { useUiStore, type OsModuleRoute } from '../../stores/useUiStore';
 import { NAV_ITEMS } from '../../ui/shells/navItems';
@@ -19,6 +21,7 @@ export function CommandPaletteModal() {
   const open = useUiStore((s) => s.commandPaletteOpen);
   const setOpen = useUiStore((s) => s.setCommandPaletteOpen);
   const setActiveRoute = useUiStore((s) => s.setActiveRoute);
+  const featureFlags = useSettingsStore((s) => s.settings.featureFlags);
   const tasks = useTaskStore((s) => s.tasks);
   const projects = useTaskStore((s) => s.projects);
   const tags = useTaskStore((s) => s.tags);
@@ -50,6 +53,7 @@ export function CommandPaletteModal() {
     }
     const qLower = trimmed.toLowerCase();
     for (const nav of NAV_ITEMS) {
+      if (nav.flag && !isFeatureEnabled(featureFlags, nav.flag)) continue;
       if (!qLower || nav.label.toLowerCase().includes(qLower)) {
         list.push({ key: `nav_${nav.route}`, label: `Go to ${nav.label}`, subtitle: 'Module', kind: 'nav', route: nav.route });
       }
@@ -58,7 +62,7 @@ export function CommandPaletteModal() {
       list.push({ key: hit.id, label: hit.title, subtitle: hit.subtitle, kind: hit.kind, entityId: hit.id });
     }
     return list;
-  }, [query, tasks, projects, tags]);
+  }, [query, tasks, projects, tags, featureFlags]);
 
   const safeIndex = Math.min(selectedIndex, Math.max(0, items.length - 1));
 

@@ -2,6 +2,10 @@ import type { FocusSession } from '../db/types';
 import { getAllEncrypted, putEncrypted } from '../db/vaultDb';
 import { eventBus } from './eventBus';
 
+function toDeletedSnapshot(label: string): string {
+  return label.startsWith('Deleted_') ? label : `Deleted_${label}`;
+}
+
 export async function rewriteFocusSnapshotsForProject(
   dek: CryptoKey,
   projectId: `prj_${string}`,
@@ -14,7 +18,7 @@ export async function rewriteFocusSnapshotsForProject(
     const next: FocusSession = {
       ...session,
       linkedProjectId: null,
-      projectSnapshotName: `Deleted_${originalName}`,
+      projectSnapshotName: toDeletedSnapshot(originalName),
       updatedAt: Date.now(),
     };
     await putEncrypted(dek, 'focus_sessions', next);
@@ -35,7 +39,7 @@ export async function rewriteFocusSnapshotsForTask(
     const next: FocusSession = {
       ...session,
       linkedTaskId: null,
-      taskSnapshotTitle: `Deleted_${originalTitle}`,
+      taskSnapshotTitle: toDeletedSnapshot(originalTitle),
       updatedAt: Date.now(),
     };
     await putEncrypted(dek, 'focus_sessions', next);

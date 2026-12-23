@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect } from 'react';
 import { useSettingsStore } from './stores/useSettingsStore';
+import { useTaskStore } from './stores/useTaskStore';
 import { useUiStore } from './stores/useUiStore';
 import { useVaultStore } from './stores/useVaultStore';
 import { applyThemeAttributes } from './ui/themes/themeRegistry';
@@ -71,7 +72,15 @@ export function App() {
   }, [settings.fontFamily, settings.fontSizePx, settings.customFontName]);
 
   useEffect(() => {
-    if (status !== 'unlocked') return;
+    if (status !== 'unlocked') {
+      useTaskStore.getState().resetInMemory();
+      undoManager.clear();
+      return;
+    }
+    const dek = useVaultStore.getState().dek;
+    if (dek && !useTaskStore.getState().hydrated) {
+      void useTaskStore.getState().hydrate(dek);
+    }
     const stopOrchestrator = initOrchestrator(() => useVaultStore.getState().dek);
     const stopUndo = undoManager.installKeyboardListener();
     return () => {

@@ -1,34 +1,23 @@
 import { create } from 'zustand';
-import type { Area, GlobalTag, Project, RecurrenceRule, Section, Task, TaskPriority, TaskStatus } from '../core/db/types';
+import type { Area, GlobalTag, Project, Section, Task } from '../core/db/types';
 import { getAllEncrypted, putEncrypted } from '../core/db/vaultDb';
 import { eventBus } from '../core/events/eventBus';
-import { createEntityId } from '../core/utils/ids';
 import { toLocalDateKey } from '../core/utils/dateKeys';
 import { computeNextRecurrenceDate, recordMissedCycles } from '../core/tasks/recurrence';
 import { wouldCreateDependencyCycle } from '../core/tasks/taskSelectors';
 import { undoManager } from '../core/undo/undoManager';
+import {
+  buildArea,
+  buildNewTask,
+  buildProject,
+  buildSection,
+  buildTag,
+  type CreateTaskInput,
+} from './taskStoreHelpers';
+import { useUiStore } from './useUiStore';
 import { useVaultStore } from './useVaultStore';
 
-export interface CreateTaskInput {
-  title: string;
-  descriptionMd?: string;
-  status?: TaskStatus;
-  priority?: TaskPriority;
-  projectId?: `prj_${string}` | null;
-  sectionId?: `sec_${string}` | null;
-  parentId?: `tsk_${string}` | null;
-  dueDate?: string | null;
-  scheduledStart?: number | null;
-  scheduledEnd?: number | null;
-  doToday?: boolean;
-  estimatedMinutes?: number | null;
-  estimateIsManualOverride?: boolean;
-  urgent?: boolean;
-  important?: boolean;
-  energyLevel?: Task['energyLevel'];
-  tagIds?: `tag_${string}`[];
-  recurrence?: RecurrenceRule | null;
-}
+export type { CreateTaskInput };
 
 interface TaskState {
   areas: Area[];
@@ -48,7 +37,7 @@ interface TaskState {
   addTask: (input: CreateTaskInput) => Promise<Task | null>;
   updateTask: (taskId: `tsk_${string}`, patch: Partial<Task>, recordUndo?: boolean) => Promise<boolean>;
   toggleTaskDone: (taskId: `tsk_${string}`) => Promise<{ completed: boolean; allSiblingsDone: boolean; parentId: `tsk_${string}` | null }>;
-  softDeleteTask: (taskId: `tsk_${string}`) => Promise<void>;
+  softDeleteTask: (taskId: `tsk_${string}`, recordUndo?: boolean) => Promise<void>;
   moveOverdueTasks: (mode: 'today' | 'backlog', todayKey?: string) => Promise<number>;
 }
 
@@ -97,36 +86,16 @@ export const useTaskStore = create<TaskState>((set, get) => ({
 
   async ensureTag(rawName) {
     const clean = rawName.trim().replace(/^#/, '');
-    const normalized = clean.toLowerCase();
-    const existing = get().tags.find((t) => t.name === normalized);
+    const existing = get().tags.find((t) => t.name === clean.toLowerCase());
     if (existing) return existing;
-    const now = Date.now();
-    const tag: GlobalTag = {
-      id: createEntityId('tag'),
-      schemaVersion: 1,
-      createdAt: now,
-      updatedAt: now,
-      deletedAt: null,
-      name: normalized,
-      displayName: clean,
-    };
+    const tag = buildTag(clean);
     await save('tags', tag);
     set((s) => ({ tags: [...s.tags, tag] }));
     return tag;
   },
 
   async addArea(name, colorHex = '#3B82F6') {
-    const now = Date.now();
-    const area: Area = {
-      id: createEntityId('area'),
-      schemaVersion: 1,
-      createdAt: now,
-      updatedAt: now,
-      deletedAt: null,
-      name: name.trim(),
-      colorHex,
-      sortOrder: get().areas.length,
-    };
+    const area = buildArea(name, colorHex, get().areas.length);
     await save('areas', area);
     set((s) => ({ areas: [...s.areas, area] }));
     eventBus.emit('data:mutated', { storeName: 'areas', entityId: area.id, action: 'upsert' });
@@ -134,19 +103,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 
   async addProject(name, areaId = null, colorHex = '#6366F1') {
-    const now = Date.now();
-    const project: Project = {
-      id: createEntityId('prj'),
-      schemaVersion: 1,
-      createdAt: now,
-      updatedAt: now,
-      deletedAt: null,
-      areaId,
-      name: name.trim(),
-      colorHex,
-      archived: false,
-      sortOrder: get().projects.length,
-    };
+    const project = buildProject(name, areaId, colorHex, get().projects.length);
     await save('projects', project);
     set((s) => ({ projects: [...s.projects, project] }));
     eventBus.emit('data:mutated', { storeName: 'projects', entityId: project.id, action: 'upsert' });
@@ -162,17 +119,8 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 
   async addSection(projectId, name) {
-    const now = Date.now();
-    const section: Section = {
-      id: createEntityId('sec'),
-      schemaVersion: 1,
-      createdAt: now,
-      updatedAt: now,
-      deletedAt: null,
-      projectId,
-      name: name.trim(),
-      sortOrder: get().sections.filter((s) => s.projectId === projectId).length,
-    };
+    const count = get().sections.filter((s) => s.projectId === projectId).length;
+    const section = buildSection(projectId, name, count);
     await save('sections', section);
     set((s) => ({ sections: [...s.sections, section] }));
     return section;
@@ -183,6 +131,11 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     if (!project) return;
     const now = Date.now();
     await save('projects', { ...project, deletedAt: now, updatedAt: now });
+    for (const sec of get().sections) {
+      if (sec.projectId === projectId) {
+        await save('sections', { ...sec, deletedAt: now, updatedAt: now });
+      }
+    }
     const nextTasks: Task[] = [];
     for (const task of get().tasks) {
       if (task.projectId !== projectId) {
@@ -212,49 +165,16 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 
   async addTask(input) {
-    const title = input.title.trim();
-    if (!title) return null;
+    if (!input.title.trim()) return null;
     const parent = input.parentId ? get().tasks.find((t) => t.id === input.parentId) : undefined;
     if (parent && parent.depth >= 2) return null;
-    const now = Date.now();
-    const task: Task = {
-      id: createEntityId('tsk'),
-      schemaVersion: 1,
-      createdAt: now,
-      updatedAt: now,
-      deletedAt: null,
-      title,
-      descriptionMd: input.descriptionMd ?? '',
-      status: input.status ?? (input.projectId || input.dueDate || input.doToday ? 'todo' : 'inbox'),
-      priority: input.priority ?? 4,
-      projectId: input.projectId ?? parent?.projectId ?? null,
-      sectionId: input.sectionId ?? parent?.sectionId ?? null,
-      parentId: parent?.id ?? null,
-      depth: parent ? ((parent.depth + 1) as 0 | 1 | 2) : 0,
-      dueDate: input.dueDate ?? null,
-      scheduledStart: input.scheduledStart ?? null,
-      scheduledEnd: input.scheduledEnd ?? null,
-      doToday: input.doToday ?? false,
-      estimatedMinutes: input.estimatedMinutes ?? null,
-      estimateIsManualOverride: input.estimateIsManualOverride ?? false,
-      actualFocusSeconds: 0,
-      urgent: input.urgent ?? false,
-      important: input.important ?? false,
-      energyLevel: input.energyLevel ?? null,
-      defaultFocusPresetId: null,
-      blockedBy: [],
-      tagIds: input.tagIds ?? [],
-      recurrence: input.recurrence ?? null,
-      missedDates: [],
-      completedAt: null,
-      sortOrder: get().tasks.length,
-    };
+    const task = buildNewTask(input, parent, get().tasks.length);
     await save('tasks', task);
     set((s) => ({ tasks: [...s.tasks, task] }));
     eventBus.emit('task:created', { taskId: task.id });
     undoManager.push({
       label: `Add "${task.title}"`,
-      undo: () => get().softDeleteTask(task.id),
+      undo: () => get().softDeleteTask(task.id, false),
       redo: async () => {
         const restored: Task = { ...task, deletedAt: null, updatedAt: Date.now() };
         await save('tasks', restored);
@@ -315,13 +235,36 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     return { completed: completing, allSiblingsDone: false, parentId: task.parentId };
   },
 
-  async softDeleteTask(taskId) {
+  async softDeleteTask(taskId, recordUndo = true) {
     const task = get().tasks.find((t) => t.id === taskId);
     if (!task) return;
     const now = Date.now();
     await save('tasks', { ...task, deletedAt: now, updatedAt: now });
     set((s) => ({ tasks: s.tasks.filter((t) => t.id !== taskId) }));
     eventBus.emit('task:deleted', { taskId, originalTitle: task.title });
+    if (recordUndo) {
+      const restore = async () => {
+        const restored: Task = { ...task, deletedAt: null, updatedAt: Date.now() };
+        await save('tasks', restored);
+        set((s) => ({ tasks: [...s.tasks.filter((t) => t.id !== task.id), restored] }));
+      };
+      undoManager.push({
+        label: `Delete "${task.title}"`,
+        undo: restore,
+        redo: () => get().softDeleteTask(task.id, false),
+      });
+      useUiStore.getState().pushToast(
+        {
+          message: `"${task.title}" moved to Trash`,
+          tone: 'info',
+          actionLabel: 'Undo',
+          onAction: () => {
+            void undoManager.undo();
+          },
+        },
+        5000,
+      );
+    }
   },
 
   async moveOverdueTasks(mode, todayKey = toLocalDateKey()) {

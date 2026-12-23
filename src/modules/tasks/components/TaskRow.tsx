@@ -53,16 +53,37 @@ export function TaskRow({ task, allTasks, onSelect, isMit = false }: TaskRowProp
 
   const handleToggle = async () => {
     const res = await toggleDone(task.id);
-    if (res.allSiblingsDone && res.parentId && autoCompletePrompt) {
+    if (!autoCompletePrompt) return;
+    if (res.allSiblingsDone && res.parentId) {
       const parentId = res.parentId;
-      pushToast({
-        message: 'All subtasks done — complete parent?',
-        tone: 'success',
-        actionLabel: 'Complete',
-        onAction: () => {
-          void toggleDone(parentId);
+      pushToast(
+        {
+          message: 'All subtasks done — complete parent?',
+          tone: 'success',
+          actionLabel: 'Complete',
+          onAction: () => {
+            void toggleDone(parentId);
+          },
         },
-      }, 6500);
+        6500,
+      );
+      return;
+    }
+    const openChildren = children.filter((c) => c.status !== 'done' && c.status !== 'cancelled');
+    if (res.completed && openChildren.length > 0) {
+      pushToast(
+        {
+          message: `Complete ${openChildren.length} open subtask${openChildren.length > 1 ? 's' : ''} too?`,
+          tone: 'info',
+          actionLabel: 'Complete all',
+          onAction: () => {
+            for (const child of openChildren) {
+              void toggleDone(child.id);
+            }
+          },
+        },
+        6500,
+      );
     }
   };
 

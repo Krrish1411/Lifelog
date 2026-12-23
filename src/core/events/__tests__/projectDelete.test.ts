@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { FocusSession, Task } from '../../db/types';
+import type { FocusSession, Section, Task } from '../../db/types';
 import { getAllEncrypted, getEncrypted, getVaultDb, putEncrypted } from '../../db/vaultDb';
 import { eventBus } from '../eventBus';
 import { rewriteFocusSnapshotsForProject } from '../orchestrator';
@@ -58,6 +58,7 @@ describe('Safe 2-Option Project Delete & Snapshot Preservation', () => {
   it('move_to_inbox keeps tasks alive in inbox and rewrites FocusSession snapshot', async () => {
     const dek = useVaultStore.getState().dek!;
     const project = await useTaskStore.getState().addProject('Client Alpha');
+    const section = await useTaskStore.getState().addSection(project.id, 'Backlog');
     const task = await useTaskStore.getState().addTask({
       title: 'Send invoice',
       projectId: project.id,
@@ -67,6 +68,9 @@ describe('Safe 2-Option Project Delete & Snapshot Preservation', () => {
 
     await useTaskStore.getState().deleteProject(project.id, 'move_to_inbox');
     await rewriteFocusSnapshotsForProject(dek, project.id, project.name);
+
+    const storedSection = await getEncrypted<Section>(dek, 'sections', section.id);
+    expect(storedSection?.deletedAt).not.toBeNull();
 
     const storedTask = await getEncrypted<Task>(dek, 'tasks', task!.id);
     expect(storedTask?.deletedAt).toBeNull();
@@ -100,5 +104,16 @@ describe('Safe 2-Option Project Delete & Snapshot Preservation', () => {
     expect(storedSessions).toHaveLength(1);
     expect(storedSessions[0].deletedAt).toBeNull();
     expect(storedSessions[0].projectSnapshotName).toBe('Deleted_Beta Launch');
+  });
+
+  it('does not double-prefix Deleted_ on already-prefixed snapshot labels', async () => {
+    const dek = useVaultStore.getState().dek!;
+    const project = await useTaskStore.getState().addProject('Client Alpha');
+    await seedFocusSession(project.id, project.name);
+
+    await rewriteFocusSnapshotsForProject(dek, project.id, 'Deleted_Client Alpha');
+
+    const storedSessions = await getAllEncrypted<FocusSession>(dek, 'focus_sessions', true);
+    expect(storedSessions[0].projectSnapshotName).toBe('Deleted_Client Alpha');
   });
 });
