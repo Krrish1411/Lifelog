@@ -3,6 +3,7 @@ import { useSettingsStore } from '../../stores/useSettingsStore';
 import { LauncherGridShell } from './LauncherGridShell';
 import { SidebarStudioShell } from './SidebarStudioShell';
 import { CompactMobileShell } from './CompactMobileShell';
+import { GlobalMiniTimerPill } from '../../components/common/GlobalMiniTimerPill';
 
 interface ShellRouterProps {
   children: ReactNode;
@@ -20,11 +21,19 @@ export function ShellRouter({ children }: ShellRouterProps) {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  if (isMobile || layoutShell === 'compact_mobile') {
-    return <CompactMobileShell>{children}</CompactMobileShell>;
-  }
-  if (layoutShell === 'sidebar_studio') {
-    return <SidebarStudioShell>{children}</SidebarStudioShell>;
-  }
-  return <LauncherGridShell>{children}</LauncherGridShell>;
+  const shell =
+    isMobile || layoutShell === 'compact_mobile' ? (
+      <CompactMobileShell>{children}</CompactMobileShell>
+    ) : layoutShell === 'sidebar_studio' ? (
+      <SidebarStudioShell>{children}</SidebarStudioShell>
+    ) : (
+      <LauncherGridShell>{children}</LauncherGridShell>
+    );
+
+  return (
+    <>
+      {shell}
+      <GlobalMiniTimerPill />
+    </>
+  );
 }

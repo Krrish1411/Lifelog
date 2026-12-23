@@ -2,6 +2,9 @@ import type { FocusSession } from '../db/types';
 import { getAllEncrypted, putEncrypted } from '../db/vaultDb';
 import { eventBus } from './eventBus';
 import { useHabitStore } from '../../stores/useHabitStore';
+import { useFocusStore } from '../../stores/useFocusStore';
+import { useTaskStore } from '../../stores/useTaskStore';
+import { useUiStore } from '../../stores/useUiStore';
 
 function toDeletedSnapshot(label: string): string {
   return label.startsWith('Deleted_') ? label : `Deleted_${label}`;
@@ -51,7 +54,8 @@ export async function rewriteFocusSnapshotsForTask(
 
 /**
  * Starts the centralized cross-OS Event Bus listener hub.
- * Preserves historical Focus Sessions on delete and credits linked duration habits.
+ * Preserves historical Focus Sessions on delete, credits linked tasks/habits,
+ * and launches Focus OS when requested from Habit OS.
  */
 export function initOrchestrator(getDek: () => CryptoKey | null): () => void {
   const unsubProject = eventBus.on('project:deleted', ({ projectId, originalName }) => {
@@ -66,15 +70,35 @@ export function initOrchestrator(getDek: () => CryptoKey | null): () => void {
     void rewriteFocusSnapshotsForTask(dek, taskId, originalTitle);
   });
 
-  const unsubFocus = eventBus.on('focus:completed', ({ sessionId, linkedHabitId, netWorkSec, dateKey }) => {
-    if (!linkedHabitId || netWorkSec <= 0) return;
-    const minutes = Math.round((netWorkSec / 60) * 10) / 10;
-    void useHabitStore.getState().logDurationHabit(linkedHabitId, dateKey, minutes, sessionId);
+  const unsubFocus = eventBus.on('focus:completed', ({ sessionId, linkedTaskId, linkedHabitId, netWorkSec, dateKey }) => {
+    if (netWorkSec <= 0) return;
+    if (linkedTaskId) {
+      const task = useTaskStore.getState().tasks.find((t) => t.id === linkedTaskId);
+      if (task) {
+        void useTaskStore
+          .getState()
+          .updateTask(task.id, { actualFocusSeconds: task.actualFocusSeconds + netWorkSec }, false);
+      }
+    }
+    if (linkedHabitId) {
+      const minutes = Math.round((netWorkSec / 60) * 10) / 10;
+      void useHabitStore.getState().logDurationHabit(linkedHabitId, dateKey, minutes, sessionId);
+    }
+  });
+
+  const unsubHabitFocus = eventBus.on('habit:start_focus_requested', ({ habitId, targetMinutes }) => {
+    useFocusStore.getState().startSession({
+      mode: 'countdown',
+      linkedHabitId: habitId,
+      targetWorkSec: Math.max(60, Math.round(targetMinutes * 60)),
+    });
+    useUiStore.getState().setActiveRoute('focus');
   });
 
   return () => {
     unsubProject();
     unsubTask();
     unsubFocus();
+    unsubHabitFocus();
   };
 }

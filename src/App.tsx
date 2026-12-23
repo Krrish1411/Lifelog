@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect } from 'react';
+import { useFocusStore } from './stores/useFocusStore';
 import { useHabitStore } from './stores/useHabitStore';
 import { useSettingsStore } from './stores/useSettingsStore';
 import { useTaskStore } from './stores/useTaskStore';
@@ -41,6 +42,11 @@ const HabitOSModule = React.lazy(() =>
     default: m.HabitOSModule,
   })),
 );
+const FocusOSModule = React.lazy(() =>
+  import('./modules/focus/FocusOSModule').then((m) => ({
+    default: m.FocusOSModule,
+  })),
+);
 
 function RouteFallback() {
   return (
@@ -81,6 +87,7 @@ export function App() {
     if (status !== 'unlocked') {
       useTaskStore.getState().resetInMemory();
       useHabitStore.getState().resetInMemory();
+      useFocusStore.getState().resetInMemory();
       undoManager.clear();
       return;
     }
@@ -90,6 +97,9 @@ export function App() {
     }
     if (dek && !useHabitStore.getState().hydrated) {
       void useHabitStore.getState().hydrate(dek);
+    }
+    if (dek && !useFocusStore.getState().hydrated) {
+      void useFocusStore.getState().hydrate(dek);
     }
     const stopOrchestrator = initOrchestrator(() => useVaultStore.getState().dek);
     const stopUndo = undoManager.installKeyboardListener();
@@ -193,7 +203,7 @@ export function App() {
       case 'habits':
         return <HabitOSModule />;
       case 'focus':
-        return <ModulePlaceholder title="Focus OS" phase="Phase 04" />;
+        return <FocusOSModule />;
       case 'calendar':
         return <ModulePlaceholder title="Calendar OS" phase="Phase 05" />;
       case 'notes':

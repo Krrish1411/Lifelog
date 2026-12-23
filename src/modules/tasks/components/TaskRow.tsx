@@ -5,6 +5,7 @@ import { computeEffectiveEstimateMinutes, getBlockedState, getChildTasks } from 
 import { eventBus } from '../../../core/events/eventBus';
 import { useFeatureFlag } from '../../../stores/useSettingsStore';
 import { useTaskStore } from '../../../stores/useTaskStore';
+import { useFocusStore } from '../../../stores/useFocusStore';
 import { useUiStore } from '../../../stores/useUiStore';
 
 interface TaskRowProps {
@@ -178,6 +179,7 @@ export function TaskRow({ task, allTasks, onSelect, isMit = false }: TaskRowProp
           <button
             type="button"
             onClick={() => {
+              useFocusStore.getState().startSession({ mode: 'pomodoro', linkedTaskId: task.id });
               eventBus.emit('nav:jump_to_entity', { entityType: 'focus', entityId: task.id });
               setActiveRoute('focus');
             }}
