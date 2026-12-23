@@ -1,0 +1,68 @@
+import type { FocusPreset, UserSettings } from '../db/types';
+import { getPresetFlags } from './featureFlags';
+
+export const DEFAULT_FOCUS_PRESETS: FocusPreset[] = [
+  {
+    id: 'classic_25_5',
+    name: 'Classic 25/5',
+    workMinutes: 25,
+    shortBreakMinutes: 5,
+    longBreakMinutes: 15,
+    cyclesBeforeLongBreak: 4,
+    autoStartBreak: false,
+    autoStartWork: false,
+  },
+  {
+    id: 'deep_50_10',
+    name: 'Deep 50/10',
+    workMinutes: 50,
+    shortBreakMinutes: 10,
+    longBreakMinutes: 20,
+    cyclesBeforeLongBreak: 2,
+    autoStartBreak: false,
+    autoStartWork: false,
+  },
+];
+
+export function createDefaultSettings(): UserSettings {
+  return {
+    id: 'user_settings',
+    schemaVersion: 1,
+    onboardingCompleted: false,
+    appMode: 'essentials',
+    featureFlags: getPresetFlags('essentials'),
+    layoutShell: 'launcher_grid',
+    visualTheme: 'clean_minimal',
+    colorMode: 'light',
+    accentHex: '#3B82F6',
+    perModuleAccentTint: false,
+    fontFamily: 'inter',
+    customFontName: null,
+    fontSizePx: 15,
+    density: 'comfortable',
+    motionLevel: 'snappy',
+    hapticsEnabled: true,
+    privacyBlurActive: false,
+    weekStartsOn: 1,
+    dailyWipTaskLimit: 8,
+    dailyWipHoursLimit: 6,
+    pauseLimitAlertMinutes: 10,
+    afkIdleMinutes: 10,
+    activeFocusPresetId: 'classic_25_5',
+    focusPresets: DEFAULT_FOCUS_PRESETS.map((p) => ({ ...p })),
+    mediaCompressionDesktopMobile: 'compressed',
+    autoBackupIncludeMedia: false,
+    autoLockMinutes: 15,
+    autoBackupEnabled: true,
+    autoBackupRetentionDays: 7,
+    desktopBackupFolderPath: null,
+    autoCheckUpdatesAndNotices: true,
+    lastUpdateCheckAt: null,
+    skippedReleaseTag: null,
+    dismissedNoticeIds: [],
+    shortcuts: [],
+    pinnedLauncherKpis: ['tasks_today', 'focus_net_today', 'habits_due'],
+    vacationWindows: [],
+    updatedAt: Date.now(),
+  };
+}

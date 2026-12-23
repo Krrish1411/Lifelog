@@ -1,7 +1,7 @@
 # LifeLog OS — Project State (`memory/STATE.md`)
 
 > **Last Updated:** 2026-12-23
-> **Current Phase:** `PHASE_01` (`T1.1` complete — Ready for `T1.2`)
+> **Current Phase:** `PHASE_01` (`T1.2` complete — Ready for `T1.3`)
 > **Target Version:** `0.1.0-alpha` (Initial Build) → `1.0.0` (Full 10-Phase Release)
 > **Repository:** `https://github.com/krrish1411/Lifelog`
 
@@ -19,4 +19,4 @@
 - [ ] **Phase 10:** Tauri v2 Desktop (Arch/Deb/RPM/AppImage/Win/Mac), Capacitor 8 Android Native Plugins, GitHub Actions CI/CD & 10-Gate QA
 
 ## Next Immediate Task
-* Execute **`T1.2`** from `PHASES/PHASE_01.md`: Core Types (`src/core/db/types.ts`), Prefixed IDs (`src/core/utils/ids.ts`), Date Keys (`src/core/utils/dateKeys.ts`), Event Bus (`src/core/events/eventBus.ts`), 46-Flag Feature Registry (`src/core/config/featureFlags.ts`), and Defaults (`src/core/config/defaults.ts`).
+* Execute **`T1.3`** from `PHASES/PHASE_01.md`: AES-256-GCM Master DEK Vault Crypto (`src/core/crypto/vaultCrypto.ts`, `wordlist.ts`), Migrations (`src/core/db/migrations.ts`), Encrypted IndexedDB (`src/core/db/vaultDb.ts`), and unit tests.
