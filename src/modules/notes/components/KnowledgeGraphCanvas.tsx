@@ -48,8 +48,9 @@ export function KnowledgeGraphCanvas({
   });
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const viewRef = useRef({ ox: 0, oy: 0, scale: 1, dragging: false, lx: 0, ly: 0 });
+  const viewRef = useRef({ ox: 0, oy: 0, scale: 1, dragging: false, moved: false, lx: 0, ly: 0 });
   const simNodesRef = useRef<SimNode[]>([]);
+  const drawRef = useRef<(() => void) | null>(null);
 
   const graph = useMemo(() => {
     const full = buildKnowledgeGraph({ notes, tasks, projects, habits, tags, links });
@@ -146,6 +147,7 @@ export function KnowledgeGraphCanvas({
       }
       ctx.restore();
     };
+    drawRef.current = draw;
 
     const tick = () => {
       if (alpha >= 0.015) {
@@ -200,7 +202,10 @@ export function KnowledgeGraphCanvas({
 
     draw();
     rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      drawRef.current = null;
+    };
   }, [graph, height, centerEntityId, compact]);
 
   const hitTest = (clientX: number, clientY: number): SimNode | null => {
@@ -221,24 +226,33 @@ export function KnowledgeGraphCanvas({
 
   const onPointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
     viewRef.current.dragging = true;
+    viewRef.current.moved = false;
     viewRef.current.lx = e.clientX;
     viewRef.current.ly = e.clientY;
   };
   const onPointerMove = (e: PointerEvent<HTMLCanvasElement>) => {
     if (!viewRef.current.dragging) return;
-    viewRef.current.ox += e.clientX - viewRef.current.lx;
-    viewRef.current.oy += e.clientY - viewRef.current.ly;
+    const dx = e.clientX - viewRef.current.lx;
+    const dy = e.clientY - viewRef.current.ly;
+    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) viewRef.current.moved = true;
+    viewRef.current.ox += dx;
+    viewRef.current.oy += dy;
     viewRef.current.lx = e.clientX;
     viewRef.current.ly = e.clientY;
+    drawRef.current?.();
   };
   const onPointerUp = (e: PointerEvent<HTMLCanvasElement>) => {
+    const wasMoved = viewRef.current.moved;
     viewRef.current.dragging = false;
+    viewRef.current.moved = false;
+    if (wasMoved) return;
     const hit = hitTest(e.clientX, e.clientY);
     if (hit) setSelected(hit);
   };
   const onWheel = (e: WheelEvent<HTMLCanvasElement>) => {
     const factor = e.deltaY < 0 ? 1.1 : 0.9;
     viewRef.current.scale = Math.max(0.4, Math.min(2.8, viewRef.current.scale * factor));
+    drawRef.current?.();
   };
 
   return (

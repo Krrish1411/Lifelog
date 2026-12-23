@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { Eye, FileCode2, ImagePlus, Maximize2, Minimize2, PanelRight, Pin, Trash2, Columns2, X } from 'lucide-react';
 import { computeWordAndReadStats } from '../../../core/notes/safeMarkdown';
 import { renderTemplate } from '../../../core/notes/templateEngine';
-import { detectRuntimePlatform } from '../../../platform/PlatformBridge';
+import { detectRuntimePlatform, getPlatformBridge } from '../../../platform/PlatformBridge';
 import { useNoteStore } from '../../../stores/useNoteStore';
 import { useTaskStore } from '../../../stores/useTaskStore';
 import { useHabitStore } from '../../../stores/useHabitStore';
@@ -45,6 +45,7 @@ export function HybridMarkdownEditor({ zenMode, onToggleZen, onToggleInspector, 
   const [webBannerDismissed, setWebBannerDismissed] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const dialogActiveRef = useRef(false);
   const runtime = detectRuntimePlatform();
 
   if (!draft) {
@@ -92,13 +93,30 @@ export function HybridMarkdownEditor({ zenMode, onToggleZen, onToggleInspector, 
     }
   };
 
+  const endPickerGuard = () => {
+    if (!dialogActiveRef.current) return;
+    dialogActiveRef.current = false;
+    void getPlatformBridge().then((b) => b.dialogs.endSystemDialog());
+  };
+
+  const openImagePicker = () => {
+    void getPlatformBridge().then((b) => {
+      if (!dialogActiveRef.current) {
+        dialogActiveRef.current = true;
+        b.dialogs.beginSystemDialog();
+      }
+      window.addEventListener('focus', () => window.setTimeout(endPickerGuard, 300), { once: true });
+      fileInputRef.current?.click();
+    });
+  };
+
   const handleSlashSelect = (item: SlashCommandItem) => {
     const cursor = textareaRef.current?.selectionStart ?? draft.contentMd.length;
     setSlashQuery(null);
     if (item.action === 'image') {
       const cleaned = draft.contentMd.slice(0, slashStartIdx) + draft.contentMd.slice(cursor);
       void updateDraftContent(cleaned);
-      fileInputRef.current?.click();
+      openImagePicker();
       return;
     }
     if (item.action === 'template' && item.template) {
@@ -109,16 +127,23 @@ export function HybridMarkdownEditor({ zenMode, onToggleZen, onToggleInspector, 
   };
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    const saved = await attachMediaToActiveNote(file);
-    if (!saved) {
-      pushToast({ message: 'Could not attach image.', tone: 'danger' });
-      return;
+    try {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      const wasPersisted = draft.isPersisted;
+      const saved = await attachMediaToActiveNote(file);
+      if (!saved) {
+        pushToast({ message: 'Could not attach image.', tone: 'danger' });
+        return;
+      }
+      if (wasPersisted) {
+        insertAtCursor(`\n![${saved.fileName}](${saved.id})\n`);
+      }
+      pushToast({ message: saved.compressed ? `Compressed image attached (${Math.round(saved.sizeBytes / 1024)} KB).` : 'Original image attached.', tone: 'success' });
+    } finally {
+      endPickerGuard();
     }
-    insertAtCursor(`\n![${saved.fileName}](${saved.id})\n`);
-    pushToast({ message: saved.compressed ? `Compressed image attached (${Math.round(saved.sizeBytes / 1024)} KB).` : 'Original image attached.', tone: 'success' });
   };
 
   const handleToggleChecklist = (lineIndex: number, nextChecked: boolean) => {
@@ -158,7 +183,7 @@ export function HybridMarkdownEditor({ zenMode, onToggleZen, onToggleInspector, 
               </button>
             ))}
           </div>
-          <button type="button" aria-label="Attach image" onClick={() => fileInputRef.current?.click()} className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded hover:bg-[var(--surface-2)] text-[var(--ink-secondary)]">
+          <button type="button" aria-label="Attach image" onClick={openImagePicker} className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded hover:bg-[var(--surface-2)] text-[var(--ink-secondary)]">
             <ImagePlus className="w-4 h-4" />
           </button>
           <input ref={fileInputRef} type="file" accept={runtime === 'capacitor' ? '*/*' : 'image/*'} onChange={(e) => void handleFileChange(e)} className="hidden" />

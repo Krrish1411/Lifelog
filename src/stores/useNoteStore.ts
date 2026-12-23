@@ -238,11 +238,24 @@ export const useNoteStore = create<NoteState>((set, get) => ({
 
   attachMediaToActiveNote: async (file) => {
     const dek = getDek();
-    if (!dek || !get().activeDraft) return null;
-    if (!get().activeDraft?.isPersisted) await get().updateDraftContent(`![${file.name}](pending)`);
-    const noteId = get().activeDraft?.noteId;
-    if (!noteId) return null;
+    const draft = get().activeDraft;
+    if (!dek || !draft) return null;
+    const noteId = draft.noteId ?? createEntityId('not');
     const record = await saveProcessedMediaInDb(dek, noteId, file, useSettingsStore.getState().settings.mediaCompressionDesktopMobile);
+    if (!draft.isPersisted) {
+      const contentMd = `![${record.fileName}](${record.id})\n`;
+      const note = buildNoteRecord(noteId, draft.title, draft.folderId, contentMd, draft.dateKey);
+      await putEncrypted(dek, 'notes', note);
+      set((s) => ({
+        notes: [note, ...s.notes],
+        activeNoteId: note.id,
+        activeDraft: { ...draft, contentMd, isPersisted: true, noteId: note.id },
+        mediaById: { ...s.mediaById, [record.id]: record },
+        saveStatus: 'saved',
+      }));
+      eventBus.emit('note:saved', { noteId: note.id, contentMd });
+      return record;
+    }
     set((s) => ({ mediaById: { ...s.mediaById, [record.id]: record } }));
     return record;
   },

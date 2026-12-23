@@ -103,13 +103,18 @@ export function NotesOSModule() {
 
   const handleImportMdZip = async () => {
     const bridge = await getPlatformBridge();
-    const picked = await bridge.files.pickImportFile(['md', 'markdown', 'zip']);
-    if (!picked) return;
-    const imported = await importMarkdownOrZip(picked.name, picked.bytes);
-    for (const item of imported) {
-      await upsertImportedNote(item.title, item.contentMd, item.folderName, item.dateKey);
+    bridge.dialogs.beginSystemDialog();
+    try {
+      const picked = await bridge.files.pickImportFile(['.md', '.markdown', '.zip']);
+      if (!picked) return;
+      const imported = await importMarkdownOrZip(picked.name, picked.bytes);
+      for (const item of imported) {
+        await upsertImportedNote(item.title, item.contentMd, item.folderName, item.dateKey);
+      }
+      pushToast({ message: `Imported ${imported.length} Markdown note${imported.length === 1 ? '' : 's'}.`, tone: 'success' });
+    } finally {
+      bridge.dialogs.endSystemDialog();
     }
-    pushToast({ message: `Imported ${imported.length} Markdown note${imported.length === 1 ? '' : 's'}.`, tone: 'success' });
   };
 
   const handleInsertTemplate = (tpl: NoteTemplate) => {

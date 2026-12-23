@@ -6,6 +6,7 @@ import { useVaultStore } from '../../stores/useVaultStore';
 import { useTaskStore } from '../../stores/useTaskStore';
 import { useHabitStore } from '../../stores/useHabitStore';
 import { useCalendarStore } from '../../stores/useCalendarStore';
+import { useNoteStore } from '../../stores/useNoteStore';
 import { HoldToConfirmButton } from '../../components/common/HoldToConfirmButton';
 
 interface TrashedRow {
@@ -47,6 +48,7 @@ export function TrashBinView() {
   const hydrateTasks = useTaskStore((s) => s.hydrate);
   const hydrateHabits = useHabitStore((s) => s.hydrate);
   const hydrateCalendar = useCalendarStore((s) => s.hydrate);
+  const hydrateNotes = useNoteStore((s) => s.hydrate);
   const [items, setItems] = useState<TrashedRow[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -76,6 +78,7 @@ export function TrashBinView() {
     await hydrateTasks(dek);
     await hydrateHabits(dek);
     await hydrateCalendar(dek);
+    await hydrateNotes(dek);
     await reload(dek);
   };
 
