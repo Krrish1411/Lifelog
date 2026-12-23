@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { LauncherGridShell } from './LauncherGridShell';
 import { SidebarStudioShell } from './SidebarStudioShell';
@@ -11,6 +11,9 @@ interface ShellRouterProps {
 
 export function ShellRouter({ children }: ShellRouterProps) {
   const layoutShell = useSettingsStore((s) => s.settings.layoutShell);
+  const privacyBlurActive = useSettingsStore((s) => s.settings.privacyBlurActive);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const didMount = useRef(false);
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== 'undefined' && window.innerWidth <= 768,
   );
@@ -20,6 +23,17 @@ export function ShellRouter({ children }: ShellRouterProps) {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  useEffect(() => {
+    if (!didMount.current) {
+      didMount.current = true;
+      return;
+    }
+    wrapRef.current?.animate?.(
+      [{ filter: 'blur(2px)' }, { filter: 'blur(0px)' }],
+      { duration: 160, easing: 'ease-out' },
+    );
+  }, [privacyBlurActive]);
 
   const shell =
     isMobile || layoutShell === 'compact_mobile' ? (
@@ -31,9 +45,9 @@ export function ShellRouter({ children }: ShellRouterProps) {
     );
 
   return (
-    <>
+    <div ref={wrapRef}>
       {shell}
       <GlobalMiniTimerPill />
-    </>
+    </div>
   );
 }

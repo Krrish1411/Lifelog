@@ -4,6 +4,7 @@ import { isFeatureEnabled } from '../../core/config/featureFlags';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useUiStore } from '../../stores/useUiStore';
 import { useVaultStore } from '../../stores/useVaultStore';
+import { PrivacyBlurButton } from '../../components/common/PrivacyBlurButton';
 import { NAV_ITEMS } from './navItems';
 
 interface ShellProps {
@@ -26,6 +27,7 @@ export function CompactMobileShell({ children }: ShellProps) {
       <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] glass-chrome px-3 py-2 flex items-center justify-between">
         <span className="font-semibold text-base tracking-tight">LifeLog OS</span>
         <div className="flex items-center gap-1">
+          <PrivacyBlurButton compact />
           <button
             type="button"
             onClick={() => setActiveRoute('settings')}

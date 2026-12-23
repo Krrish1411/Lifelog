@@ -3,6 +3,7 @@ import { getPlatformBridge, type ScheduledNotificationPayload } from '../../plat
 import { MAX_SCHEDULED_NOTIFICATIONS } from '../../core/notifications/rollingNotificationScheduler';
 import { useCalendarStore } from '../../stores/useCalendarStore';
 import { useUiStore } from '../../stores/useUiStore';
+import { ReviewNudgeSettings } from './ReviewNudgeSettings';
 
 const CHANNELS: { id: ScheduledNotificationPayload['channelId']; label: string; desc: string }[] = [
   { id: 'task_reminders', label: 'Task & Calendar Reminders', desc: 'Scheduled blocks and deadlines' },
@@ -40,56 +41,60 @@ export function NotificationSettingsTab() {
   };
 
   return (
-    <div className="space-y-4 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5">
-      <div className="flex items-start justify-between flex-wrap gap-3">
-        <div>
-          <h2 className="text-sm font-semibold flex items-center gap-1.5">
-            <Bell className="w-4 h-4 text-[var(--accent)]" />
-            <span>Notifications & 14-Day Rolling Scheduler</span>
-          </h2>
-          <p className="text-xs text-[var(--ink-muted)] mt-1 tabular-nums">
-            {reminders.filter((r) => r.deletedAt === null && !r.dismissed).length} total reminders in vault •{' '}
-            <strong>{scheduledCount}/{MAX_SCHEDULED_NOTIFICATIONS}</strong> scheduled in the next 14 days.
-          </p>
-        </div>
+    <div className="space-y-4">
+      <div className="space-y-4 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5">
+        <div className="flex items-start justify-between flex-wrap gap-3">
+          <div>
+            <h2 className="text-sm font-semibold flex items-center gap-1.5">
+              <Bell className="w-4 h-4 text-[var(--accent)]" />
+              <span>Notifications & 14-Day Rolling Scheduler</span>
+            </h2>
+            <p className="text-xs text-[var(--ink-muted)] mt-1 tabular-nums">
+              {reminders.filter((r) => r.deletedAt === null && !r.dismissed).length} total reminders in vault •{' '}
+              <strong>{scheduledCount}/{MAX_SCHEDULED_NOTIFICATIONS}</strong> scheduled in the next 14 days.
+            </p>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void handleRequestPermission()}
-            className="rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] px-3 py-1.5 text-xs font-semibold tactile-press"
-          >
-            Allow Notifications
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleResync()}
-            className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Resync</span>
-          </button>
-        </div>
-      </div>
-
-      <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
-        {CHANNELS.map((ch) => (
-          <div key={ch.id} className="flex items-center justify-between gap-3 py-3 text-xs">
-            <div>
-              <p className="font-medium text-[var(--ink-primary)]">{ch.label}</p>
-              <p className="text-[var(--ink-muted)]">{ch.desc}</p>
-            </div>
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => void handleOpenChannel(ch.id)}
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-1.5 font-medium shrink-0"
+              onClick={() => void handleRequestPermission()}
+              className="rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] px-3 py-1.5 text-xs font-semibold tactile-press"
             >
-              <Volume2 className="w-3.5 h-3.5" />
-              <span>Sound</span>
+              Allow Notifications
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleResync()}
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Resync</span>
             </button>
           </div>
-        ))}
+        </div>
+
+        <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+          {CHANNELS.map((ch) => (
+            <div key={ch.id} className="flex items-center justify-between gap-3 py-3 text-xs">
+              <div>
+                <p className="font-medium text-[var(--ink-primary)]">{ch.label}</p>
+                <p className="text-[var(--ink-muted)]">{ch.desc}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleOpenChannel(ch.id)}
+                className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-1.5 font-medium shrink-0"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                <span>Sound</span>
+              </button>
+            </div>
+          ))}
+        </div>
       </div>
+
+      <ReviewNudgeSettings />
     </div>
   );
 }

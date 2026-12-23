@@ -2,7 +2,9 @@ import React, { Suspense, useEffect } from 'react';
 import { useCalendarStore } from './stores/useCalendarStore';
 import { useFocusStore } from './stores/useFocusStore';
 import { useHabitStore } from './stores/useHabitStore';
+import { useLifeLogStore } from './stores/useLifeLogStore';
 import { useNoteStore } from './stores/useNoteStore';
+import { useReviewStore } from './stores/useReviewStore';
 import { useSettingsStore } from './stores/useSettingsStore';
 import { useTaskStore } from './stores/useTaskStore';
 import { useUiStore } from './stores/useUiStore';
@@ -13,7 +15,6 @@ import { applyTypographyTokens } from './ui/typography/typographyEngine';
 import { ShellRouter } from './ui/shells/ShellRouter';
 import { ToastHost } from './components/common/ToastHost';
 import { CommandPaletteModal } from './components/common/CommandPaletteModal';
-import { ModulePlaceholder } from './modules/placeholder/ModulePlaceholder';
 import { getPlatformBridge } from './platform/PlatformBridge';
 import { initOrchestrator } from './core/events/orchestrator';
 import { ambientSynth } from './core/focus/ambientSynth';
@@ -60,6 +61,21 @@ const NotesOSModule = React.lazy(() =>
     default: m.NotesOSModule,
   })),
 );
+const ReviewOSModule = React.lazy(() =>
+  import('./modules/review/ReviewOSModule').then((m) => ({
+    default: m.ReviewOSModule,
+  })),
+);
+const LifeLogOSModule = React.lazy(() =>
+  import('./modules/lifelog/LifeLogOSModule').then((m) => ({
+    default: m.LifeLogOSModule,
+  })),
+);
+const ReportsOSModule = React.lazy(() =>
+  import('./modules/reports/ReportsOSModule').then((m) => ({
+    default: m.ReportsOSModule,
+  })),
+);
 
 function RouteFallback() {
   return (
@@ -103,6 +119,8 @@ export function App() {
       useFocusStore.getState().resetInMemory();
       useCalendarStore.getState().resetInMemory();
       useNoteStore.getState().resetInMemory();
+      useReviewStore.getState().resetInMemory();
+      useLifeLogStore.getState().resetInMemory();
       ambientSynth.stop();
       undoManager.clear();
       return;
@@ -122,6 +140,12 @@ export function App() {
     }
     if (dek && !useNoteStore.getState().hydrated) {
       void useNoteStore.getState().hydrate(dek);
+    }
+    if (dek && !useReviewStore.getState().hydrated) {
+      void useReviewStore.getState().hydrate(dek);
+    }
+    if (dek && !useLifeLogStore.getState().hydrated) {
+      void useLifeLogStore.getState().hydrate(dek);
     }
     const stopOrchestrator = initOrchestrator(() => useVaultStore.getState().dek);
     const stopUndo = undoManager.installKeyboardListener();
@@ -231,11 +255,11 @@ export function App() {
       case 'notes':
         return <NotesOSModule />;
       case 'review':
-        return <ModulePlaceholder title="Review OS" phase="Phase 07" />;
+        return <ReviewOSModule />;
       case 'lifelog':
-        return <ModulePlaceholder title="LifeLog OS" phase="Phase 07" />;
+        return <LifeLogOSModule />;
       case 'reports':
-        return <ModulePlaceholder title="Reports & Insights OS" phase="Phase 08" />;
+        return <ReportsOSModule />;
     }
   };
 

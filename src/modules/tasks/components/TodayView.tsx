@@ -7,6 +7,7 @@ import { useFeatureFlag, useSettingsStore } from '../../../stores/useSettingsSto
 import { useTaskStore } from '../../../stores/useTaskStore';
 import { QuickCaptureBar } from '../../../components/common/QuickCaptureBar';
 import { TodayHabitStrip } from '../../habits/components/TodayHabitStrip';
+import { MorningStartupBanner } from '../../review/components/MorningStartupBanner';
 import { VirtualizedTaskList } from './VirtualizedTaskList';
 
 interface TodayViewProps {
@@ -21,6 +22,7 @@ export function TodayView({ tasks, onSelect }: TodayViewProps) {
   const wipGuardOn = useFeatureFlag('tasks.wipLimitGuard');
   const habitsModuleOn = useFeatureFlag('module.habits');
   const showHabitStrip = useFeatureFlag('tasks.todayHabitStrip') && habitsModuleOn;
+  const showMorningStartup = useFeatureFlag('review.morningStartup');
   const moveOverdue = useTaskStore((s) => s.moveOverdueTasks);
 
   const todayKey = toLocalDateKey();
@@ -38,6 +40,8 @@ export function TodayView({ tasks, onSelect }: TodayViewProps) {
   return (
     <div className="space-y-4">
       <QuickCaptureBar defaultDueDate={todayKey} defaultDoToday placeholder="Add task for Today..." />
+
+      {showMorningStartup && <MorningStartupBanner />}
 
       {showHabitStrip && <TodayHabitStrip />}
 

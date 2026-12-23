@@ -9,6 +9,7 @@ import { useFocusStore } from '../../stores/useFocusStore';
 import { useTaskStore } from '../../stores/useTaskStore';
 import { useNoteStore } from '../../stores/useNoteStore';
 import { useUiStore } from '../../stores/useUiStore';
+import { syncReviewToNote } from '../review/syncReviewNote';
 
 function toDeletedSnapshot(label: string): string {
   return label.startsWith('Deleted_') ? label : `Deleted_${label}`;
@@ -170,6 +171,24 @@ export function initOrchestrator(getDek: () => CryptoKey | null): () => void {
     }
   });
 
+  const unsubReviewDaily = eventBus.on('review:daily_submitted', ({ reviewId }) => {
+    const dek = getDek();
+    if (!dek) return;
+    void syncReviewToNote(dek, reviewId);
+  });
+
+  const unsubReviewWeekly = eventBus.on('review:weekly_submitted', ({ reviewId }) => {
+    const dek = getDek();
+    if (!dek) return;
+    void syncReviewToNote(dek, reviewId);
+  });
+
+  const unsubReviewMonthly = eventBus.on('review:monthly_submitted', ({ reviewId }) => {
+    const dek = getDek();
+    if (!dek) return;
+    void syncReviewToNote(dek, reviewId);
+  });
+
   return () => {
     disposed = true;
     window.clearTimeout(midnightTimer);
@@ -181,5 +200,8 @@ export function initOrchestrator(getDek: () => CryptoKey | null): () => void {
     unsubTaskUpdated();
     unsubNotifActions();
     unsubJump();
+    unsubReviewDaily();
+    unsubReviewWeekly();
+    unsubReviewMonthly();
   };
 }

@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { Eye, EyeOff, Lock, Settings } from 'lucide-react';
+import { Lock, Settings } from 'lucide-react';
 import { isFeatureEnabled } from '../../core/config/featureFlags';
-import { useFeatureFlag, useSettingsStore } from '../../stores/useSettingsStore';
+import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useUiStore } from '../../stores/useUiStore';
 import { useVaultStore } from '../../stores/useVaultStore';
+import { PrivacyBlurButton } from '../../components/common/PrivacyBlurButton';
 import { NAV_ITEMS } from './navItems';
 
 interface ShellProps {
@@ -13,10 +14,7 @@ interface ShellProps {
 export function LauncherGridShell({ children }: ShellProps) {
   const activeRoute = useUiStore((s) => s.activeRoute);
   const setActiveRoute = useUiStore((s) => s.setActiveRoute);
-  const privacyOverride = useUiStore((s) => s.privacyBlurOverride);
-  const togglePrivacy = useUiStore((s) => s.togglePrivacyBlurOverride);
   const flags = useSettingsStore((s) => s.settings.featureFlags);
-  const showPrivacy = useFeatureFlag('ui.privacyBlurButton');
   const header = useVaultStore((s) => s.header);
   const lock = useVaultStore((s) => s.lock);
 
@@ -56,16 +54,7 @@ export function LauncherGridShell({ children }: ShellProps) {
         </nav>
 
         <div className="flex items-center gap-1.5">
-          {showPrivacy && (
-            <button
-              type="button"
-              onClick={togglePrivacy}
-              aria-label="Toggle privacy blur"
-              className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-[var(--radius-input)] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] tactile-press"
-            >
-              {privacyOverride ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          )}
+          <PrivacyBlurButton />
           <button
             type="button"
             onClick={() => setActiveRoute('settings')}

@@ -25,3 +25,13 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+.pdf-capturing,
+.pdf-capturing * {
+  animation: none !important;
+  transition: none !important;
+}
+
+.pdf-capturing [data-pdf-hide] {
+  display: none !important;
+}

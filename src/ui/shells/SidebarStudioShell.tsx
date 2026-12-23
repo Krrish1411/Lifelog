@@ -4,6 +4,7 @@ import { isFeatureEnabled } from '../../core/config/featureFlags';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useUiStore } from '../../stores/useUiStore';
 import { useVaultStore } from '../../stores/useVaultStore';
+import { PrivacyBlurButton } from '../../components/common/PrivacyBlurButton';
 import { NAV_ITEMS } from './navItems';
 
 interface ShellProps {
@@ -44,6 +45,7 @@ export function SidebarStudioShell({ children }: ShellProps) {
             );
           })}
         </nav>
+        <PrivacyBlurButton label="Privacy Blur" />
         {header?.protectionMode === 'password' && (
           <button
             type="button"
