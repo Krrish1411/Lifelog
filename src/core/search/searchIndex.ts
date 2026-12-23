@@ -1,13 +1,13 @@
-import type { GlobalTag, Habit, Project, Task } from '../db/types';
+import type { GlobalTag, Habit, Note, Project, Task } from '../db/types';
 
 export interface SearchResultItem {
   id: string;
-  kind: 'task' | 'project' | 'tag' | 'habit';
+  kind: 'task' | 'project' | 'tag' | 'habit' | 'note';
   title: string;
   subtitle?: string;
 }
 
-/** Fast in-memory substring search across Tasks, Projects, Tags, and Habits (0ms render). */
+/** Fast in-memory substring search across Tasks, Projects, Tags, Habits, and Notes (0ms render). */
 export function buildSearchResults(
   query: string,
   tasks: Task[],
@@ -15,6 +15,7 @@ export function buildSearchResults(
   tags: GlobalTag[],
   habits: Habit[] = [],
   limit = 20,
+  notes: Note[] = [],
 ): SearchResultItem[] {
   const q = query.trim().toLowerCase();
   const projectMap = new Map(projects.map((p) => [p.id, p.name]));
@@ -54,6 +55,15 @@ export function buildSearchResults(
     if (habit.deletedAt !== null || habit.archived) continue;
     if (!q || habit.name.toLowerCase().includes(q)) {
       results.push({ id: habit.id, kind: 'habit', title: habit.name, subtitle: `Habit • ${habit.routine}` });
+    }
+    if (results.length >= limit) return results;
+  }
+
+  for (const note of notes) {
+    if (note.deletedAt !== null) continue;
+    const hay = `${note.title} ${note.contentMd}`.toLowerCase();
+    if (!q || hay.includes(q)) {
+      results.push({ id: note.id, kind: 'note', title: note.title, subtitle: `Note • ${note.wordCount}w` });
     }
     if (results.length >= limit) return results;
   }

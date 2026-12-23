@@ -2,6 +2,7 @@ import React, { Suspense, useEffect } from 'react';
 import { useCalendarStore } from './stores/useCalendarStore';
 import { useFocusStore } from './stores/useFocusStore';
 import { useHabitStore } from './stores/useHabitStore';
+import { useNoteStore } from './stores/useNoteStore';
 import { useSettingsStore } from './stores/useSettingsStore';
 import { useTaskStore } from './stores/useTaskStore';
 import { useUiStore } from './stores/useUiStore';
@@ -54,6 +55,11 @@ const CalendarOSModule = React.lazy(() =>
     default: m.CalendarOSModule,
   })),
 );
+const NotesOSModule = React.lazy(() =>
+  import('./modules/notes/NotesOSModule').then((m) => ({
+    default: m.NotesOSModule,
+  })),
+);
 
 function RouteFallback() {
   return (
@@ -96,6 +102,7 @@ export function App() {
       useHabitStore.getState().resetInMemory();
       useFocusStore.getState().resetInMemory();
       useCalendarStore.getState().resetInMemory();
+      useNoteStore.getState().resetInMemory();
       ambientSynth.stop();
       undoManager.clear();
       return;
@@ -112,6 +119,9 @@ export function App() {
     }
     if (dek && !useCalendarStore.getState().hydrated) {
       void useCalendarStore.getState().hydrate(dek);
+    }
+    if (dek && !useNoteStore.getState().hydrated) {
+      void useNoteStore.getState().hydrate(dek);
     }
     const stopOrchestrator = initOrchestrator(() => useVaultStore.getState().dek);
     const stopUndo = undoManager.installKeyboardListener();
@@ -219,7 +229,7 @@ export function App() {
       case 'calendar':
         return <CalendarOSModule />;
       case 'notes':
-        return <ModulePlaceholder title="Notes OS" phase="Phase 06" />;
+        return <NotesOSModule />;
       case 'review':
         return <ModulePlaceholder title="Review OS" phase="Phase 07" />;
       case 'lifelog':

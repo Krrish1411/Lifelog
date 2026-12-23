@@ -7,6 +7,7 @@ import { useCalendarStore } from '../../stores/useCalendarStore';
 import { useHabitStore } from '../../stores/useHabitStore';
 import { useFocusStore } from '../../stores/useFocusStore';
 import { useTaskStore } from '../../stores/useTaskStore';
+import { useNoteStore } from '../../stores/useNoteStore';
 import { useUiStore } from '../../stores/useUiStore';
 
 function toDeletedSnapshot(label: string): string {
@@ -149,6 +150,26 @@ export function initOrchestrator(getDek: () => CryptoKey | null): () => void {
   };
   scheduleNextMidnight();
 
+  const unsubJump = eventBus.on('nav:jump_to_entity', ({ entityType, entityId, openInSplitPane }) => {
+    const ui = useUiStore.getState();
+    if (entityType === 'note') {
+      useNoteStore.getState().openNote(entityId as `not_${string}`);
+      if (openInSplitPane) {
+        ui.setSecondaryRoute('notes');
+      } else {
+        ui.setActiveRoute('notes');
+      }
+    } else if (entityType === 'task' || entityType === 'project') {
+      ui.setActiveRoute('tasks');
+    } else if (entityType === 'habit') {
+      ui.setActiveRoute('habits');
+    } else if (entityType === 'calendar') {
+      ui.setActiveRoute('calendar');
+    } else if (entityType === 'focus') {
+      ui.setActiveRoute('focus');
+    }
+  });
+
   return () => {
     disposed = true;
     window.clearTimeout(midnightTimer);
@@ -159,5 +180,6 @@ export function initOrchestrator(getDek: () => CryptoKey | null): () => void {
     unsubResync();
     unsubTaskUpdated();
     unsubNotifActions();
+    unsubJump();
   };
 }

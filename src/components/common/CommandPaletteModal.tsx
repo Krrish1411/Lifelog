@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CheckSquare, Flame, Folder, Hash, Plus, Search, X } from 'lucide-react';
+import { ArrowRight, CheckSquare, FileText, Flame, Folder, Hash, Plus, Search, X } from 'lucide-react';
 import { buildSearchResults } from '../../core/search/searchIndex';
 import { parseQuickCapture } from '../../core/search/nlpQuickCapture';
 import { isFeatureEnabled } from '../../core/config/featureFlags';
 import { useHabitStore } from '../../stores/useHabitStore';
+import { useNoteStore } from '../../stores/useNoteStore';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useTaskStore } from '../../stores/useTaskStore';
 import { useUiStore, type OsModuleRoute } from '../../stores/useUiStore';
@@ -13,7 +14,7 @@ interface PaletteAction {
   key: string;
   label: string;
   subtitle?: string;
-  kind: 'quick_add' | 'nav' | 'task' | 'project' | 'tag' | 'habit';
+  kind: 'quick_add' | 'nav' | 'task' | 'project' | 'tag' | 'habit' | 'note';
   route?: OsModuleRoute;
   entityId?: string;
 }
@@ -27,6 +28,8 @@ export function CommandPaletteModal() {
   const projects = useTaskStore((s) => s.projects);
   const tags = useTaskStore((s) => s.tags);
   const habits = useHabitStore((s) => s.habits);
+  const notes = useNoteStore((s) => s.notes);
+  const openNote = useNoteStore((s) => s.openNote);
   const addTask = useTaskStore((s) => s.addTask);
   const ensureTag = useTaskStore((s) => s.ensureTag);
   const addProject = useTaskStore((s) => s.addProject);
@@ -61,11 +64,12 @@ export function CommandPaletteModal() {
       }
     }
     const searchableHabits = isFeatureEnabled(featureFlags, 'module.habits') ? habits : [];
-    for (const hit of buildSearchResults(trimmed, tasks, projects, tags, searchableHabits, 12)) {
+    const searchableNotes = isFeatureEnabled(featureFlags, 'module.notes') ? notes : [];
+    for (const hit of buildSearchResults(trimmed, tasks, projects, tags, searchableHabits, 14, searchableNotes)) {
       list.push({ key: hit.id, label: hit.title, subtitle: hit.subtitle, kind: hit.kind, entityId: hit.id });
     }
     return list;
-  }, [query, tasks, projects, tags, habits, featureFlags]);
+  }, [query, tasks, projects, tags, habits, notes, featureFlags]);
 
   const safeIndex = Math.min(selectedIndex, Math.max(0, items.length - 1));
 
@@ -97,6 +101,9 @@ export function CommandPaletteModal() {
       setActiveRoute('tasks');
     } else if (action.kind === 'habit') {
       setActiveRoute('habits');
+    } else if (action.kind === 'note' && action.entityId) {
+      openNote(action.entityId as `not_${string}`);
+      setActiveRoute('notes');
     }
     setQuery('');
     setSelectedIndex(0);
@@ -158,6 +165,7 @@ export function CommandPaletteModal() {
                 {item.kind === 'project' && <Folder className="w-4 h-4 shrink-0" />}
                 {item.kind === 'tag' && <Hash className="w-4 h-4 shrink-0" />}
                 {item.kind === 'habit' && <Flame className="w-4 h-4 shrink-0" />}
+                {item.kind === 'note' && <FileText className="w-4 h-4 shrink-0" />}
                 <span className="truncate">{item.label}</span>
               </span>
               {item.subtitle && <span className="text-[11px] text-[var(--ink-muted)] shrink-0">{item.subtitle}</span>}

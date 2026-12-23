@@ -6,6 +6,7 @@ import { useFeatureFlag } from '../../../stores/useSettingsStore';
 import { useTaskStore } from '../../../stores/useTaskStore';
 import { useUiStore } from '../../../stores/useUiStore';
 import { RemindersListEditor } from '../../calendar/components/RemindersListEditor';
+import { LinkedNotesSection } from '../../notes/components/LinkedNotesSection';
 
 interface TaskDetailDrawerProps {
   taskId: `tsk_${string}` | null;
@@ -336,9 +337,7 @@ export function TaskDetailDrawer({ taskId, onClose }: TaskDetailDrawerProps) {
         </div>
         <RemindersListEditor entityType="task" entityId={task.id} anchorMs={task.scheduledStart ?? (task.dueDate ? new Date(`${task.dueDate}T09:00:00`).getTime() : null)} defaultLabel={task.title} />
 
-        <div className="text-[11px] text-[var(--ink-muted)] border-t border-[var(--border-subtle)] pt-3">
-          Linked Notes backlinks slot — connects automatically in Phase 06 (Notes OS).
-        </div>
+        <LinkedNotesSection entityType="task" entityId={task.id} suggestedTitle={task.title} />
       </aside>
     </div>
   );

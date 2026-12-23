@@ -5,6 +5,7 @@ import { computeHabitStreaks, computeLoopStrengthScore, computeWeekdayDropoff } 
 import { SvgHabitHeatmap } from '../../../components/charts/SvgHabitHeatmap';
 import { useHabitStore } from '../../../stores/useHabitStore';
 import { useFeatureFlag } from '../../../stores/useSettingsStore';
+import { LinkedNotesSection } from '../../notes/components/LinkedNotesSection';
 
 interface HabitDetailDrawerProps {
   habit: Habit | null;
@@ -124,9 +125,7 @@ export function HabitDetailDrawer({ habit, logs, vacationWindows, todayKey, onCl
           ))}
         </div>
 
-        <div className="text-[11px] text-[var(--ink-muted)] border-t border-[var(--border-subtle)] pt-3">
-          Linked Notes slot — connects automatically in Phase 06 (Notes OS).
-        </div>
+        <LinkedNotesSection entityType="habit" entityId={habit.id} suggestedTitle={habit.name} />
       </aside>
     </div>
   );
