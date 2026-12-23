@@ -15,6 +15,7 @@ import { applyTypographyTokens } from './ui/typography/typographyEngine';
 import { ShellRouter } from './ui/shells/ShellRouter';
 import { ToastHost } from './components/common/ToastHost';
 import { CommandPaletteModal } from './components/common/CommandPaletteModal';
+import { AppRuntimeHooks } from './components/common/AppRuntimeHooks';
 import { getPlatformBridge } from './platform/PlatformBridge';
 import { initOrchestrator } from './core/events/orchestrator';
 import { ambientSynth } from './core/focus/ambientSynth';
@@ -148,10 +149,8 @@ export function App() {
       void useLifeLogStore.getState().hydrate(dek);
     }
     const stopOrchestrator = initOrchestrator(() => useVaultStore.getState().dek);
-    const stopUndo = undoManager.installKeyboardListener();
     return () => {
       stopOrchestrator();
-      stopUndo();
     };
   }, [status]);
 
@@ -267,6 +266,7 @@ export function App() {
     <ShellRouter>
       <Suspense fallback={<RouteFallback />}>{renderRoute()}</Suspense>
       <CommandPaletteModal />
+      <AppRuntimeHooks />
       <ToastHost />
     </ShellRouter>
   );

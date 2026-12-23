@@ -4,12 +4,14 @@ import { ALL_THEMES } from '../../ui/themes/themeRegistry';
 import { ACCENT_PRESETS } from '../../ui/accents/accentEngine';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useVaultStore } from '../../stores/useVaultStore';
+import { loadSampleWorkspace } from '../../core/demo/sampleWorkspaceService';
 
 export function OnboardingWizard() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [password, setPassword] = useState('');
   const [usePassword, setUsePassword] = useState(true);
   const [includeRecovery, setIncludeRecovery] = useState(true);
+  const [loadSample, setLoadSample] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const settings = useSettingsStore((s) => s.settings);
@@ -27,6 +29,10 @@ export function OnboardingWizard() {
         await createWithPassword(password, includeRecovery);
       } else {
         await createWithoutPassword();
+      }
+      if (loadSample) {
+        const dek = useVaultStore.getState().dek;
+        if (dek) await loadSampleWorkspace(dek);
       }
     } finally {
       setBusy(false);
@@ -235,6 +241,19 @@ export function OnboardingWizard() {
                 ))}
               </div>
             </div>
+
+            <label className="flex items-start gap-2.5 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] p-3 text-xs cursor-pointer">
+              <input
+                type="checkbox"
+                checked={loadSample}
+                onChange={(e) => setLoadSample(e.target.checked)}
+                className="w-4 h-4 mt-0.5 accent-[var(--accent)] shrink-0"
+              />
+              <span>
+                <strong className="block text-[var(--ink-primary)]">Load Sample Workspace</strong>
+                <span className="text-[var(--ink-muted)]">Pre-fill 14 days of realistic Tasks, Habits, Focus sessions, Notes & Reviews. Removable anytime in 1 click.</span>
+              </span>
+            </label>
 
             <div className="flex justify-between">
               <button

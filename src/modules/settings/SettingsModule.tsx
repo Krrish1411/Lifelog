@@ -9,9 +9,12 @@ import type { ColorMode, DensityLevel, LayoutShellId, MotionLevel } from '../../
 import { NotificationSettingsTab } from './NotificationSettingsTab';
 import { SecuritySettingsTab } from './SecuritySettingsTab';
 import { TrashBinView } from './TrashBinView';
+import { BackupSettingsPanel } from './components/BackupSettingsPanel';
+import { ShortcutsSettingsPanel } from './components/ShortcutsSettingsPanel';
+import { AboutUpdatesPanel } from './components/AboutUpdatesPanel';
 
 export function SettingsModule() {
-  const [tab, setTab] = useState<'appearance' | 'features' | 'notifications' | 'security' | 'trash'>('appearance');
+  const [tab, setTab] = useState<'appearance' | 'features' | 'notifications' | 'security' | 'backup' | 'shortcuts' | 'trash' | 'about'>('appearance');
   const [openCat, setOpenCat] = useState<string>('Modules');
   const settings = useSettingsStore((s) => s.settings);
   const updateSettings = useSettingsStore((s) => s.updateSettings);
@@ -26,7 +29,7 @@ export function SettingsModule() {
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-xl font-semibold">Settings</h1>
         <div className="flex flex-wrap gap-1 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-1">
-          {(['appearance', 'features', 'notifications', 'security', 'trash'] as const).map((t) => (
+          {(['appearance', 'features', 'notifications', 'security', 'backup', 'shortcuts', 'trash', 'about'] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -225,7 +228,10 @@ export function SettingsModule() {
 
       {tab === 'notifications' && <NotificationSettingsTab />}
       {tab === 'security' && <SecuritySettingsTab />}
+      {tab === 'backup' && <BackupSettingsPanel />}
+      {tab === 'shortcuts' && <ShortcutsSettingsPanel />}
       {tab === 'trash' && <TrashBinView />}
+      {tab === 'about' && <AboutUpdatesPanel />}
     </div>
   );
 }

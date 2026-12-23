@@ -39,10 +39,7 @@ export function CommandPaletteModal() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setOpen(!useUiStore.getState().commandPaletteOpen);
-      } else if (e.key === 'Escape' && useUiStore.getState().commandPaletteOpen) {
+      if (e.key === 'Escape' && useUiStore.getState().commandPaletteOpen) {
         setOpen(false);
       }
     };

@@ -14,6 +14,7 @@ import { getVaultHeader, putVaultHeader } from '../core/db/vaultDb';
 import { getPlatformBridge } from '../platform/PlatformBridge';
 import { eventBus } from '../core/events/eventBus';
 import { useSettingsStore } from './useSettingsStore';
+import { setSessionBackupPassword } from '../core/backup/rollingBackupService';
 
 interface VaultState {
   status: 'loading' | 'onboarding' | 'locked' | 'unlocked';
@@ -96,6 +97,7 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     };
 
     await putVaultHeader(header);
+    setSessionBackupPassword(password);
     await useSettingsStore.getState().updateSettings({ onboardingCompleted: true }, dek);
     eventBus.emit('vault:unlocked', { vaultId });
     if (recoveryPhrase) {
@@ -154,6 +156,7 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     };
 
     await putVaultHeader(nextHeader);
+    setSessionBackupPassword(newPassword);
     const bridge = await getPlatformBridge();
     await bridge.keyring.deleteDek(header.vaultId);
     await bridge.biometrics.clearBiometricSecret(header.vaultId);
@@ -184,6 +187,7 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     };
 
     await putVaultHeader(nextHeader);
+    setSessionBackupPassword(null);
     set({ header: nextHeader, error: null });
   },
 
@@ -226,6 +230,7 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       );
       const dek = await unwrapDek(header.passwordWrappedDek, kek);
       await useSettingsStore.getState().loadSettings(dek);
+      setSessionBackupPassword(password);
       eventBus.emit('vault:unlocked', { vaultId: header.vaultId });
       set({ status: 'unlocked', dek, error: null });
       return true;

@@ -4,6 +4,7 @@ import { LauncherGridShell } from './LauncherGridShell';
 import { SidebarStudioShell } from './SidebarStudioShell';
 import { CompactMobileShell } from './CompactMobileShell';
 import { GlobalMiniTimerPill } from '../../components/common/GlobalMiniTimerPill';
+import { SampleDataBanner } from '../../components/common/SampleDataBanner';
 
 interface ShellRouterProps {
   children: ReactNode;
@@ -35,13 +36,20 @@ export function ShellRouter({ children }: ShellRouterProps) {
     );
   }, [privacyBlurActive]);
 
+  const shellContent = (
+    <>
+      <SampleDataBanner />
+      {children}
+    </>
+  );
+
   const shell =
     isMobile || layoutShell === 'compact_mobile' ? (
-      <CompactMobileShell>{children}</CompactMobileShell>
+      <CompactMobileShell>{shellContent}</CompactMobileShell>
     ) : layoutShell === 'sidebar_studio' ? (
-      <SidebarStudioShell>{children}</SidebarStudioShell>
+      <SidebarStudioShell>{shellContent}</SidebarStudioShell>
     ) : (
-      <LauncherGridShell>{children}</LauncherGridShell>
+      <LauncherGridShell>{shellContent}</LauncherGridShell>
     );
 
   return (
