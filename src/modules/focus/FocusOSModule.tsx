@@ -8,6 +8,7 @@ import { useFocusStore } from '../../stores/useFocusStore';
 import { useHabitStore } from '../../stores/useHabitStore';
 import { useFeatureFlag, useSettingsStore } from '../../stores/useSettingsStore';
 import { useTaskStore } from '../../stores/useTaskStore';
+import { useVaultStore } from '../../stores/useVaultStore';
 import { useLiveFocusMetrics } from './useLiveFocusTick';
 import { AmbientMixerBar } from './components/AmbientMixerBar';
 import { FocusBanners } from './components/FocusBanners';
@@ -52,8 +53,8 @@ export function FocusOSModule() {
 
   const [selectedMode, setSelectedMode] = useState<FocusMode>('pomodoro');
   const [targetKey, setTargetKey] = useState('');
-  const [sound, setSound] = useState<AmbientSoundType>('off');
-  const [volume, setVolume] = useState(0.4);
+  const [sound, setSound] = useState<AmbientSoundType>(() => ambientSynth.getSound());
+  const [volume, setVolume] = useState<number>(() => ambientSynth.getVolume());
   const [zenOpen, setZenOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [trimTarget, setTrimTarget] = useState<FocusSession | null>(null);
@@ -263,7 +264,7 @@ export function FocusOSModule() {
               <select
                 aria-label="Focus preset"
                 value={settings.activeFocusPresetId}
-                onChange={(e) => void updateSettings({ activeFocusPresetId: e.target.value })}
+                onChange={(e) => void updateSettings({ activeFocusPresetId: e.target.value }, useVaultStore.getState().dek)}
                 className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-3 py-2 text-xs"
               >
                 {settings.focusPresets.map((p) => (
@@ -329,7 +330,7 @@ export function FocusOSModule() {
         onEndSession={() => void handleFinish(false)}
       />
 
-      <ManualFocusLogModal open={manualOpen} editingSession={trimTarget} onClose={() => { setManualOpen(false); setTrimTarget(null); }} />
+      <ManualFocusLogModal key={trimTarget?.id ?? (manualOpen ? 'new' : 'closed')} open={manualOpen} editingSession={trimTarget} onClose={() => { setManualOpen(false); setTrimTarget(null); }} />
       <ZenFocusOverlay open={zenOpen} sound={sound} onToggleSound={() => handleSelectSound(sound === 'off' ? 'brown_noise' : 'off')} onStop={() => void handleFinish(false)} onClose={() => setZenOpen(false)} />
       <PostSessionRatingToast />
     </div>

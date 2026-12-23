@@ -14,6 +14,7 @@ import { CommandPaletteModal } from './components/common/CommandPaletteModal';
 import { ModulePlaceholder } from './modules/placeholder/ModulePlaceholder';
 import { getPlatformBridge } from './platform/PlatformBridge';
 import { initOrchestrator } from './core/events/orchestrator';
+import { ambientSynth } from './core/focus/ambientSynth';
 import { undoManager } from './core/undo/undoManager';
 
 const OnboardingWizard = React.lazy(() =>
@@ -88,6 +89,7 @@ export function App() {
       useTaskStore.getState().resetInMemory();
       useHabitStore.getState().resetInMemory();
       useFocusStore.getState().resetInMemory();
+      ambientSynth.stop();
       undoManager.clear();
       return;
     }

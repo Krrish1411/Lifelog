@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, Pause, Pin, Play, Square } from 'lucide-react';
 import { formatTimerClock } from '../../core/focus/focusEngine';
+import { ambientSynth } from '../../core/focus/ambientSynth';
 import { detectRuntimePlatform, getPlatformBridge } from '../../platform/PlatformBridge';
 import { useFocusStore } from '../../stores/useFocusStore';
 import { useFeatureFlag } from '../../stores/useSettingsStore';
@@ -20,7 +21,7 @@ export function GlobalMiniTimerPill() {
   const [expanded, setExpanded] = useState(false);
   const [pinnedTop, setPinnedTop] = useState(false);
   const isTauri = detectRuntimePlatform() === 'tauri';
-  const metrics = useLiveFocusMetrics(active);
+  const metrics = useLiveFocusMetrics(showPill && activeRoute !== 'focus' ? active : null);
 
   if (!showPill || !active || activeRoute === 'focus') return null;
 
@@ -42,6 +43,8 @@ export function GlobalMiniTimerPill() {
     const res = await finishSession();
     if (res.needsShortConfirm) {
       setActiveRoute('focus');
+    } else if (res.session) {
+      ambientSynth.stop();
     }
     setExpanded(false);
   };
