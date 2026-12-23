@@ -7,9 +7,10 @@ import { ALL_THEMES } from '../../ui/themes/themeRegistry';
 import { ACCENT_PRESETS } from '../../ui/accents/accentEngine';
 import type { ColorMode, DensityLevel, LayoutShellId, MotionLevel } from '../../core/db/types';
 import { SecuritySettingsTab } from './SecuritySettingsTab';
+import { TrashBinView } from './TrashBinView';
 
 export function SettingsModule() {
-  const [tab, setTab] = useState<'appearance' | 'features' | 'security'>('appearance');
+  const [tab, setTab] = useState<'appearance' | 'features' | 'security' | 'trash'>('appearance');
   const [openCat, setOpenCat] = useState<string>('Modules');
   const settings = useSettingsStore((s) => s.settings);
   const updateSettings = useSettingsStore((s) => s.updateSettings);
@@ -24,7 +25,7 @@ export function SettingsModule() {
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-xl font-semibold">Settings</h1>
         <div className="flex gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-1">
-          {(['appearance', 'features', 'security'] as const).map((t) => (
+          {(['appearance', 'features', 'security', 'trash'] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -222,6 +223,7 @@ export function SettingsModule() {
       )}
 
       {tab === 'security' && <SecuritySettingsTab />}
+      {tab === 'trash' && <TrashBinView />}
     </div>
   );
 }

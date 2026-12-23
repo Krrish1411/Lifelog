@@ -17,12 +17,12 @@
 * `PHASES/PHASE_01.md` .. `PHASES/PHASE_10.md` — Atomic surgical implementation prompts
 
 ## Application Source (`src/` — populated during Phases 1–9)
-* `src/core/` — `crypto/`, `db/`, `events/`, `config/`, `utils/`, `backup/`, `search/`, `graph/`, `analytics/`, `notifications/`, `updates/`, `undo/`, `demo/`
+* `src/core/` — `crypto/`, `db/`, `events/` (`eventBus.ts`, `orchestrator.ts`), `config/`, `utils/`, `tasks/`, `search/`, `undo/`, `backup/`, `graph/`, `analytics/`, `notifications/`, `updates/`, `demo/`
 * `src/platform/` — `PlatformBridge.ts`, `tauriAdapter.ts`, `capacitorAdapter.ts`, `webAdapter.ts`
-* `src/stores/` — Decoupled Zustand domain stores (`useVaultStore`, `useSettingsStore`, `useUiStore`)
+* `src/stores/` — Decoupled Zustand domain stores (`useVaultStore`, `useSettingsStore`, `useUiStore`, `useTaskStore`)
 * `src/ui/` — `shells/`, `themes/`, `accents/`, `typography/`
-* `src/components/` — Shared primitives, custom SVG charts, modals, command palette, toasts
-* `src/modules/` — Lazy-loaded OS modules (`onboarding/`, `vault/`, `launcher/`, `placeholder/`, `tasks/`, `habits/`, `focus/`, `calendar/`, `notes/`, `review/`, `lifelog/`, `reports/`, `settings/`)
+* `src/components/` — Shared primitives (`QuickCaptureBar`, `CommandPaletteModal`, `HoldToConfirmButton`, `ToastHost`, `useSlidingPill`), custom SVG charts, modals
+* `src/modules/` — Lazy-loaded OS modules (`onboarding/`, `vault/`, `launcher/`, `placeholder/`, `tasks/`, `habits/`, `focus/`, `calendar/`, `notes/`, `review/`, `lifelog/`, `reports/`, `settings/` incl. `SecuritySettingsTab` & `TrashBinView`)
 * `scripts/check-lines.mjs` — File size discipline checker (300 soft / 350 hard line cap)
 
 ## Native & CI Shells (populated during Phase 10)

@@ -7,8 +7,11 @@ import { applyAccentTokens } from './ui/accents/accentEngine';
 import { applyTypographyTokens } from './ui/typography/typographyEngine';
 import { ShellRouter } from './ui/shells/ShellRouter';
 import { ToastHost } from './components/common/ToastHost';
+import { CommandPaletteModal } from './components/common/CommandPaletteModal';
 import { ModulePlaceholder } from './modules/placeholder/ModulePlaceholder';
 import { getPlatformBridge } from './platform/PlatformBridge';
+import { initOrchestrator } from './core/events/orchestrator';
+import { undoManager } from './core/undo/undoManager';
 
 const OnboardingWizard = React.lazy(() =>
   import('./modules/onboarding/OnboardingWizard').then((m) => ({
@@ -24,6 +27,11 @@ const LauncherHome = React.lazy(() =>
 const SettingsModule = React.lazy(() =>
   import('./modules/settings/SettingsModule').then((m) => ({
     default: m.SettingsModule,
+  })),
+);
+const TaskOSModule = React.lazy(() =>
+  import('./modules/tasks/TaskOSModule').then((m) => ({
+    default: m.TaskOSModule,
   })),
 );
 
@@ -61,6 +69,16 @@ export function App() {
   useEffect(() => {
     applyTypographyTokens(settings.fontFamily, settings.fontSizePx, settings.customFontName);
   }, [settings.fontFamily, settings.fontSizePx, settings.customFontName]);
+
+  useEffect(() => {
+    if (status !== 'unlocked') return;
+    const stopOrchestrator = initOrchestrator(() => useVaultStore.getState().dek);
+    const stopUndo = undoManager.installKeyboardListener();
+    return () => {
+      stopOrchestrator();
+      stopUndo();
+    };
+  }, [status]);
 
   useEffect(() => {
     if (
@@ -152,7 +170,7 @@ export function App() {
       case 'settings':
         return <SettingsModule />;
       case 'tasks':
-        return <ModulePlaceholder title="Task OS" phase="Phase 02" />;
+        return <TaskOSModule />;
       case 'habits':
         return <ModulePlaceholder title="Habit OS" phase="Phase 03" />;
       case 'focus':
@@ -173,6 +191,7 @@ export function App() {
   return (
     <ShellRouter>
       <Suspense fallback={<RouteFallback />}>{renderRoute()}</Suspense>
+      <CommandPaletteModal />
       <ToastHost />
     </ShellRouter>
   );
