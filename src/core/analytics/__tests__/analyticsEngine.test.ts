@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FocusSession, Habit, HabitLogEntry, LifeLogEntry, Project, Task } from '../../db/types';
 import {
+  computeDailySeries,
   computeEstimateVsActual,
   computeFocusSummary,
   computeHourlyHeatmap,
@@ -171,6 +172,22 @@ describe('analyticsEngine', () => {
     expect(report.createdCount).toBe(2);
     expect(report.completedCount).toBe(1);
     expect(report.scheduleAdherencePct).toBe(50);
+  });
+
+  it('excludes subtasks so parent tasks and subtasks are never double-counted', () => {
+    const tasks = [
+      makeTask({ id: 'tsk_parent', parentId: null, status: 'done' }),
+      makeTask({ id: 'tsk_sub_1', parentId: 'tsk_parent', depth: 1, status: 'done' }),
+      makeTask({ id: 'tsk_sub_2', parentId: 'tsk_parent', depth: 1, status: 'done' }),
+    ];
+    const range = { startKey: '2026-04-10', endKey: '2026-04-10', dayCount: 1 };
+    const velocity = computeTaskVelocityAndAdherence(tasks, [], range);
+    expect(velocity.createdCount).toBe(1);
+    expect(velocity.completedCount).toBe(1);
+
+    const series = computeDailySeries(range, [], tasks);
+    expect(series).toHaveLength(1);
+    expect(series[0].completedTasks).toBe(1);
   });
 });
 

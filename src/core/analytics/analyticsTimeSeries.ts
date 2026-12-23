@@ -187,7 +187,7 @@ export function computeTaskVelocityAndAdherence(
   sessions: FocusSession[],
   range: Pick<DateRangeKeys, 'startKey' | 'endKey'>,
 ): VelocityAndAdherenceReport {
-  const activeTasks = tasks.filter((t) => t.deletedAt === null);
+  const activeTasks = tasks.filter((t) => t.deletedAt === null && t.parentId === null);
   const createdCount = activeTasks.filter((t) => {
     const dk = toLocalDateKey(new Date(t.createdAt));
     return dk >= range.startKey && dk <= range.endKey;
@@ -237,7 +237,7 @@ export function computeDailySeries(
     pt.breakMin += Math.round(s.totalBreakSec / 60);
   }
   for (const t of tasks) {
-    if (t.deletedAt !== null || t.status !== 'done' || !t.completedAt) continue;
+    if (t.deletedAt !== null || t.parentId !== null || t.status !== 'done' || !t.completedAt) continue;
     const pt = byDay.get(toLocalDateKey(new Date(t.completedAt)));
     if (pt) pt.completedTasks += 1;
   }

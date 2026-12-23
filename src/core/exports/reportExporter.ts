@@ -3,19 +3,9 @@ import type { EstimateVsActualReport, FocusSummary, VelocityAndAdherenceReport }
 import { useNoteStore } from '../../stores/useNoteStore';
 import { toLocalDateKey } from '../utils/dateKeys';
 import { formatSafeCsvRow, pdfSafeText, sanitizeSpreadsheetCell } from './exportSanitizers';
+import { getPlatformBridge } from '../../platform/PlatformBridge';
 
 export type PdfExportMode = 'white_paper' | 'dark_screen';
-
-function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 function waitTwoFrames(): Promise<void> {
   return new Promise((resolve) => {
@@ -58,7 +48,8 @@ export async function exportVisualReportPdf(
       if (savedDataTheme === 'amoled_black') {
         root.setAttribute('data-theme', 'clean_minimal');
       }
-    } else if (savedDataMode !== 'dark') {
+    } else {
+      root.classList.add('dark');
       root.setAttribute('data-mode', 'dark');
     }
 
@@ -111,7 +102,10 @@ export async function exportVisualReportPdf(
       heightLeft -= usableH;
     }
 
-    pdf.save(filename.endsWith('.pdf') ? filename : `${filename}.pdf`);
+    const safeName = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
+    const bytes = new Uint8Array(pdf.output('arraybuffer'));
+    const bridge = await getPlatformBridge();
+    await bridge.files.saveManualFile(safeName, bytes, 'application/pdf');
   } finally {
     root.classList.remove('pdf-capturing');
     if (savedHadDarkClass) root.classList.add('dark');
@@ -204,18 +198,21 @@ export async function exportAnalyticsExcel(
   }
 
   const buffer = await wb.xlsx.writeBuffer();
-  downloadBlob(
-    new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-    filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`,
+  const bytes = new Uint8Array(buffer as ArrayBuffer);
+  const safeName = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
+  const bridge = await getPlatformBridge();
+  await bridge.files.saveManualFile(
+    safeName,
+    bytes,
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   );
 }
 
-export function exportAnalyticsCsv(rows: unknown[][], filename: string): void {
+export async function exportAnalyticsCsv(rows: unknown[][], filename: string): Promise<void> {
   const csv = rows.map(formatSafeCsvRow).join('\n');
-  downloadBlob(
-    new Blob([csv], { type: 'text/csv;charset=utf-8' }),
-    filename.endsWith('.csv') ? filename : `${filename}.csv`,
-  );
+  const safeName = filename.endsWith('.csv') ? filename : `${filename}.csv`;
+  const bridge = await getPlatformBridge();
+  await bridge.files.saveManualFile(safeName, csv, 'text/csv;charset=utf-8');
 }
 
 export async function saveReportDigestToNotes(

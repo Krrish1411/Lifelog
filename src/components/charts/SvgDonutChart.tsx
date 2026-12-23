@@ -64,20 +64,35 @@ export function SvgDonutChart({
         </defs>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-2)" strokeWidth={stroke} />
         {segments.map((seg, idx) => (
-          <circle
-            key={seg.slice.key}
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            fill="none"
-            stroke={highContrast && idx % 2 === 1 ? `url(#donut_hatch_${uid})` : seg.slice.colorHex}
-            strokeWidth={stroke}
-            strokeDasharray={`${Math.max(1, seg.dashLen)} ${c}`}
-            strokeDashoffset={seg.offset}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          >
-            <title>{`${seg.slice.label}: ${seg.slice.value} (${seg.pct}%)`}</title>
-          </circle>
+          <g key={seg.slice.key}>
+            <circle
+              cx={size / 2}
+              cy={size / 2}
+              r={r}
+              fill="none"
+              stroke={seg.slice.colorHex}
+              strokeWidth={stroke}
+              strokeDasharray={`${Math.max(1, seg.dashLen)} ${c}`}
+              strokeDashoffset={seg.offset}
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            >
+              <title>{`${seg.slice.label}: ${seg.slice.value} (${seg.pct}%)`}</title>
+            </circle>
+            {highContrast && idx % 2 === 1 && (
+              <circle
+                cx={size / 2}
+                cy={size / 2}
+                r={r}
+                fill="none"
+                stroke={`url(#donut_hatch_${uid})`}
+                strokeWidth={stroke}
+                strokeDasharray={`${Math.max(1, seg.dashLen)} ${c}`}
+                strokeDashoffset={seg.offset}
+                transform={`rotate(-90 ${size / 2} ${size / 2})`}
+                pointerEvents="none"
+              />
+            )}
+          </g>
         ))}
         <text x={size / 2} y={size / 2 - 4} textAnchor="middle" fontSize="16" fontWeight="700" fill="var(--ink-primary)" className="tabular-nums">
           {centerValue ?? total}

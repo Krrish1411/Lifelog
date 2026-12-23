@@ -145,7 +145,7 @@ export function computeDailyRecap(
 ): DailyRecapMetrics {
   const activeTasks = tasks.filter((t) => t.deletedAt === null);
   const completedTasks = activeTasks.filter(
-    (t) => t.status === 'done' && t.completedAt !== null && dateKeyFromMs(t.completedAt) === dateKey,
+    (t) => t.parentId === null && t.status === 'done' && t.completedAt !== null && dateKeyFromMs(t.completedAt) === dateKey,
   );
   const incompleteTodayTasks = activeTasks.filter(
     (t) =>
@@ -200,6 +200,7 @@ export function computeWeeklyRecap(
   const completedTasks = tasks.filter(
     (t) =>
       t.deletedAt === null &&
+      t.parentId === null &&
       t.status === 'done' &&
       t.completedAt !== null &&
       dateKeyFromMs(t.completedAt) >= startKey &&
@@ -243,10 +244,20 @@ export function computeMonthlyRecap(
   const prevSessions = sessions.filter((s) => s.deletedAt === null && s.dateKey.startsWith(prevMonthKey));
 
   const monthTasks = tasks.filter(
-    (t) => t.deletedAt === null && t.status === 'done' && t.completedAt !== null && dateKeyFromMs(t.completedAt).startsWith(monthKey),
+    (t) =>
+      t.deletedAt === null &&
+      t.parentId === null &&
+      t.status === 'done' &&
+      t.completedAt !== null &&
+      dateKeyFromMs(t.completedAt).startsWith(monthKey),
   );
   const prevTasks = tasks.filter(
-    (t) => t.deletedAt === null && t.status === 'done' && t.completedAt !== null && dateKeyFromMs(t.completedAt).startsWith(prevMonthKey),
+    (t) =>
+      t.deletedAt === null &&
+      t.parentId === null &&
+      t.status === 'done' &&
+      t.completedAt !== null &&
+      dateKeyFromMs(t.completedAt).startsWith(prevMonthKey),
   );
 
   const monthLogs = habitLogs.filter(
