@@ -115,7 +115,10 @@ export function initOrchestrator(getDek: () => CryptoKey | null): () => void {
     unsubNotifActions = bridge.notifications.onActionTriggered((action, payload) => {
       if (action === 'complete') {
         if (payload.entityType === 'task') {
-          void useTaskStore.getState().updateTask(payload.entityId as `tsk_${string}`, { status: 'done', completedAt: Date.now() });
+          const task = useTaskStore.getState().tasks.find((t) => t.id === payload.entityId);
+          if (task && task.status !== 'done') {
+            void useTaskStore.getState().toggleTaskDone(task.id);
+          }
         } else if (payload.entityType === 'habit') {
           void useHabitStore.getState().toggleBinaryHabit(payload.entityId as `hab_${string}`, toLocalDateKey());
         }
@@ -134,11 +137,17 @@ export function initOrchestrator(getDek: () => CryptoKey | null): () => void {
     });
   });
 
-  const now = new Date();
-  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5).getTime();
-  const midnightTimer = window.setTimeout(() => {
-    void useCalendarStore.getState().resyncNotifications();
-  }, Math.max(1000, nextMidnight - Date.now()));
+  let midnightTimer = 0;
+  const scheduleNextMidnight = () => {
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5).getTime();
+    midnightTimer = window.setTimeout(() => {
+      if (disposed) return;
+      void useCalendarStore.getState().resyncNotifications();
+      scheduleNextMidnight();
+    }, Math.max(1000, nextMidnight - Date.now()));
+  };
+  scheduleNextMidnight();
 
   return () => {
     disposed = true;

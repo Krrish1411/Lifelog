@@ -5,6 +5,7 @@ import { getAllEncrypted, hardDelete, putEncrypted, type EncryptedEntityStoreNam
 import { useVaultStore } from '../../stores/useVaultStore';
 import { useTaskStore } from '../../stores/useTaskStore';
 import { useHabitStore } from '../../stores/useHabitStore';
+import { useCalendarStore } from '../../stores/useCalendarStore';
 import { HoldToConfirmButton } from '../../components/common/HoldToConfirmButton';
 
 interface TrashedRow {
@@ -18,6 +19,7 @@ const WATCHED_STORES: { store: EncryptedEntityStoreName; label: string }[] = [
   { store: 'projects', label: 'Project' },
   { store: 'habits', label: 'Habit' },
   { store: 'notes', label: 'Note' },
+  { store: 'calendar_events', label: 'Event' },
 ];
 
 async function fetchTrashedRows(dek: CryptoKey): Promise<TrashedRow[]> {
@@ -44,6 +46,7 @@ export function TrashBinView() {
   const dek = useVaultStore((s) => s.dek);
   const hydrateTasks = useTaskStore((s) => s.hydrate);
   const hydrateHabits = useHabitStore((s) => s.hydrate);
+  const hydrateCalendar = useCalendarStore((s) => s.hydrate);
   const [items, setItems] = useState<TrashedRow[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -72,6 +75,7 @@ export function TrashBinView() {
     await restoreTrashedRow(dek, row);
     await hydrateTasks(dek);
     await hydrateHabits(dek);
+    await hydrateCalendar(dek);
     await reload(dek);
   };
 

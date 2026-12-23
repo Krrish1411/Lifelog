@@ -15,13 +15,18 @@ interface TaskDetailDrawerProps {
 const scrollFieldIntoView = (e: FocusEvent<HTMLElement>) => {
   e.target.scrollIntoView?.({ block: 'nearest' });
 };
-
+function toLocalDt(ms: number | null): string {
+  if (ms === null) return '';
+  const d = new Date(ms), p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 export function TaskDetailDrawer({ taskId, onClose }: TaskDetailDrawerProps) {
   const tasks = useTaskStore((s) => s.tasks);
   const projects = useTaskStore((s) => s.projects);
   const sections = useTaskStore((s) => s.sections);
   const tags = useTaskStore((s) => s.tags);
   const updateTask = useTaskStore((s) => s.updateTask);
+  const scheduleTask = useTaskStore((s) => s.scheduleTask);
   const ensureTag = useTaskStore((s) => s.ensureTag);
   const softDeleteTask = useTaskStore((s) => s.softDeleteTask);
   const pushToast = useUiStore((s) => s.pushToast);
@@ -315,6 +320,20 @@ export function TaskDetailDrawer({ taskId, onClose }: TaskDetailDrawerProps) {
           </div>
         </div>
 
+        <div className="space-y-1.5 text-xs border-t border-[var(--border-subtle)] pt-3">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-[var(--ink-secondary)]">Time Block</span>
+            {task.scheduledStart !== null && (
+              <button type="button" onClick={() => void scheduleTask(task.id, null, null)} className="text-[11px] text-[var(--status-danger)] hover:underline">Unschedule</button>
+            )}
+          </div>
+          <input type="datetime-local" aria-label="Scheduled start" value={toLocalDt(task.scheduledStart)} className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-1.5 tabular-nums" onChange={(e) => {
+            const start = e.target.value ? new Date(e.target.value).getTime() : null;
+            if (start === null || !Number.isFinite(start)) return;
+            const dur = task.scheduledStart && task.scheduledEnd ? Math.max(5 * 60_000, task.scheduledEnd - task.scheduledStart) : (task.estimatedMinutes ?? 30) * 60_000;
+            void scheduleTask(task.id, start, start + dur);
+          }} />
+        </div>
         <RemindersListEditor entityType="task" entityId={task.id} anchorMs={task.scheduledStart ?? (task.dueDate ? new Date(`${task.dueDate}T09:00:00`).getTime() : null)} defaultLabel={task.title} />
 
         <div className="text-[11px] text-[var(--ink-muted)] border-t border-[var(--border-subtle)] pt-3">

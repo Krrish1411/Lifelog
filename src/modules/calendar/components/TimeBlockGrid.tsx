@@ -1,4 +1,4 @@
-import { useEffect, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { CalendarEvent, FocusSession, Habit, Task } from '../../../core/db/types';
 import { toLocalDateKey } from '../../../core/utils/dateKeys';
 
@@ -59,6 +59,7 @@ export function TimeBlockGrid({
 }: TimeBlockGridProps) {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [drag, setDrag] = useState<DragState | null>(null);
+  const didDragRef = useRef(false);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
@@ -67,24 +68,36 @@ export function TimeBlockGrid({
 
   const todayKey = toLocalDateKey(new Date(nowMs));
   const nowMinutes = minutesSinceMidnight(nowMs);
+  const hasAllDay = days.some((d) => {
+    const key = toLocalDateKey(d);
+    return events.some((ev) => ev.deletedAt === null && ev.allDay && toLocalDateKey(new Date(ev.startAt)) === key);
+  });
 
   const beginDrag = (e: ReactPointerEvent, state: DragState) => {
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    didDragRef.current = false;
     setDrag(state);
   };
 
   const finishDrag = (e: ReactPointerEvent) => {
     if (!drag) return;
+    if (Math.abs(e.clientY - drag.originY) > 4) didDragRef.current = true;
     const deltaMin = ((e.clientY - drag.originY) / HOUR_PX) * 60;
     const snappedDelta = snapMinutes(Math.abs(deltaMin), e.altKey || e.shiftKey) * Math.sign(deltaMin);
     const deltaMs = snappedDelta * 60_000;
     if (deltaMs !== 0) {
-      const nextStart = drag.mode === 'move' ? drag.origStartMs + deltaMs : drag.origStartMs;
+      const dayStart = dayStartMs(new Date(drag.origStartMs));
+      const dayEnd = dayStart + 24 * 60 * 60_000;
+      const dur = drag.origEndMs - drag.origStartMs;
+      const nextStart =
+        drag.mode === 'move'
+          ? Math.max(dayStart, Math.min(dayEnd - dur, drag.origStartMs + deltaMs))
+          : drag.origStartMs;
       const nextEnd =
         drag.mode === 'move'
-          ? drag.origEndMs + deltaMs
-          : Math.max(drag.origStartMs + 5 * 60_000, drag.origEndMs + deltaMs);
+          ? nextStart + dur
+          : Math.min(dayEnd, Math.max(drag.origStartMs + 5 * 60_000, drag.origEndMs + deltaMs));
       if (drag.kind === 'task') {
         onMoveTask(drag.id as `tsk_${string}`, nextStart, nextEnd);
       } else {
@@ -115,6 +128,31 @@ export function TimeBlockGrid({
               );
             })}
           </div>
+
+          {hasAllDay && (
+            <div className="grid border-b border-[var(--border-subtle)] bg-[var(--surface-1)]" style={{ gridTemplateColumns: `52px repeat(${days.length}, minmax(0, 1fr))` }}>
+              <div className="px-1 py-1.5 text-right text-[10px] text-[var(--ink-muted)] self-center">All day</div>
+              {days.map((day) => {
+                const key = toLocalDateKey(day);
+                const allDayEvents = events.filter((ev) => ev.deletedAt === null && ev.allDay && toLocalDateKey(new Date(ev.startAt)) === key);
+                return (
+                  <div key={key} className="border-l border-[var(--border-subtle)] p-1 flex flex-col gap-1 min-w-0">
+                    {allDayEvents.map((ev) => (
+                      <button
+                        key={ev.id}
+                        type="button"
+                        onClick={() => onEditEvent(ev)}
+                        style={{ borderLeftColor: ev.colorHex }}
+                        className="w-full text-left truncate rounded border border-[var(--border-subtle)] border-l-4 bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] font-medium hover:opacity-90"
+                      >
+                        {ev.title}
+                      </button>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           <div className="max-h-[560px] overflow-y-auto relative">
             <div className="grid" style={{ gridTemplateColumns: `52px repeat(${days.length}, minmax(0, 1fr))`, height: HOUR_PX * 24 }}>
@@ -198,11 +236,23 @@ export function TimeBlockGrid({
                           key={ev.id}
                           onPointerDown={(e) => beginDrag(e, { kind: 'event', mode: 'move', id: ev.id, originY: e.clientY, origStartMs: ev.startAt, origEndMs: ev.endAt })}
                           onPointerUp={finishDrag}
-                          onClick={(e) => { e.stopPropagation(); onEditEvent(ev); }}
+                          onPointerCancel={() => setDrag(null)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (didDragRef.current) { didDragRef.current = false; return; }
+                            onEditEvent(ev);
+                          }}
                           style={{ top: (startMin / 60) * HOUR_PX, height: Math.max(22, (durMin / 60) * HOUR_PX), borderLeftColor: ev.colorHex, width: plannedVsActual ? '48%' : undefined }}
                           className={`absolute left-1 ${plannedVsActual ? '' : 'right-1'} rounded bg-[var(--surface-2)] border border-[var(--border-subtle)] border-l-4 px-1.5 py-0.5 text-[10px] cursor-pointer overflow-hidden z-10`}
                         >
                           <p className="font-semibold truncate">{ev.title}</p>
+                          <div
+                            onPointerDown={(e) => beginDrag(e, { kind: 'event', mode: 'resize', id: ev.id, originY: e.clientY, origStartMs: ev.startAt, origEndMs: ev.endAt })}
+                            onPointerUp={finishDrag}
+                            onPointerCancel={() => setDrag(null)}
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize bg-[var(--ink-muted)]/30"
+                          />
                         </div>
                       );
                     })}
@@ -217,7 +267,12 @@ export function TimeBlockGrid({
                           key={task.id}
                           onPointerDown={(e) => beginDrag(e, { kind: 'task', mode: 'move', id: task.id, originY: e.clientY, origStartMs: startMs, origEndMs: endMs })}
                           onPointerUp={finishDrag}
-                          onClick={(e) => { e.stopPropagation(); onSelectTask(task.id); }}
+                          onPointerCancel={() => setDrag(null)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (didDragRef.current) { didDragRef.current = false; return; }
+                            onSelectTask(task.id);
+                          }}
                           style={{ top: (startMin / 60) * HOUR_PX, height: Math.max(24, (durMin / 60) * HOUR_PX), width: plannedVsActual ? '48%' : undefined }}
                           className={`absolute left-1 ${plannedVsActual ? '' : 'right-1'} rounded bg-[var(--accent-soft)] border border-[var(--accent)] px-1.5 py-0.5 text-[10px] text-[var(--accent)] cursor-grab overflow-hidden z-10`}
                         >
@@ -225,6 +280,8 @@ export function TimeBlockGrid({
                           <div
                             onPointerDown={(e) => beginDrag(e, { kind: 'task', mode: 'resize', id: task.id, originY: e.clientY, origStartMs: startMs, origEndMs: endMs })}
                             onPointerUp={finishDrag}
+                            onPointerCancel={() => setDrag(null)}
+                            onClick={(e) => e.stopPropagation()}
                             className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize bg-[var(--accent)]/30"
                           />
                         </div>

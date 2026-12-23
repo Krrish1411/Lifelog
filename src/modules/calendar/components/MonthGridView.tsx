@@ -43,6 +43,7 @@ export function MonthGridView({ anchorDate, todayKey, events, tasks, onSelectDay
               toLocalDateKey(new Date(t.scheduledStart)) === key,
           );
           const count = dayEvents.length + dayTasks.length;
+          const shownCount = Math.min(2, dayEvents.length) + Math.min(2, dayTasks.length);
 
           return (
             <button
@@ -73,7 +74,7 @@ export function MonthGridView({ anchorDate, todayKey, events, tasks, onSelectDay
                 ))}
                 {count > 0 && <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] sm:hidden" />}
               </div>
-              {count > 2 && <span className="text-[9px] text-[var(--ink-muted)] hidden sm:inline">+{count - 2} more</span>}
+              {count > shownCount && <span className="text-[9px] text-[var(--ink-muted)] hidden sm:inline">+{count - shownCount} more</span>}
             </button>
           );
         })}
