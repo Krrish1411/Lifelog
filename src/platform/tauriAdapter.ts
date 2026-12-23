@@ -13,8 +13,8 @@ async function invokeTauri<T>(cmd: string, args?: Record<string, unknown>): Prom
 }
 
 export function createTauriAdapter(): PlatformBridge {
-  const fallback = createWebAdapter();
   const dialogs = createDialogGuard();
+  const fallback = createWebAdapter(dialogs);
 
   return {
     ...fallback,

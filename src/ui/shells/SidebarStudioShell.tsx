@@ -14,6 +14,7 @@ export function SidebarStudioShell({ children }: ShellProps) {
   const activeRoute = useUiStore((s) => s.activeRoute);
   const setActiveRoute = useUiStore((s) => s.setActiveRoute);
   const flags = useSettingsStore((s) => s.settings.featureFlags);
+  const header = useVaultStore((s) => s.header);
   const lock = useVaultStore((s) => s.lock);
 
   const visibleNav = NAV_ITEMS.filter((i) => !i.flag || isFeatureEnabled(flags, i.flag));
@@ -43,14 +44,16 @@ export function SidebarStudioShell({ children }: ShellProps) {
             );
           })}
         </nav>
-        <button
-          type="button"
-          onClick={() => lock('manual')}
-          className="flex items-center gap-2.5 rounded-[var(--radius-input)] px-3 py-2 text-sm text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] tactile-press"
-        >
-          <Lock className="w-4 h-4" />
-          <span>Lock Vault</span>
-        </button>
+        {header?.protectionMode === 'password' && (
+          <button
+            type="button"
+            onClick={() => lock('manual')}
+            className="flex items-center gap-2.5 rounded-[var(--radius-input)] px-3 py-2 text-sm text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] tactile-press"
+          >
+            <Lock className="w-4 h-4" />
+            <span>Lock Vault</span>
+          </button>
+        )}
       </aside>
 
       <main className="flex-1 min-w-0 p-6 overflow-y-auto">{children}</main>

@@ -6,6 +6,7 @@ import { useVaultStore } from '../../stores/useVaultStore';
 import { ALL_THEMES } from '../../ui/themes/themeRegistry';
 import { ACCENT_PRESETS } from '../../ui/accents/accentEngine';
 import type { ColorMode, DensityLevel, LayoutShellId, MotionLevel } from '../../core/db/types';
+import { SecuritySettingsTab } from './SecuritySettingsTab';
 
 export function SettingsModule() {
   const [tab, setTab] = useState<'appearance' | 'features' | 'security'>('appearance');
@@ -15,7 +16,6 @@ export function SettingsModule() {
   const setAppMode = useSettingsStore((s) => s.setAppMode);
   const toggleFlag = useSettingsStore((s) => s.toggleFeatureFlag);
   const dek = useVaultStore((s) => s.dek);
-  const lock = useVaultStore((s) => s.lock);
 
   const categories = Array.from(new Set(FEATURE_FLAG_CATALOG.map((f) => f.category)));
 
@@ -221,40 +221,7 @@ export function SettingsModule() {
         </div>
       )}
 
-      {tab === 'security' && (
-        <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">Auto-lock timer</p>
-              <p className="text-xs text-[var(--ink-muted)]">Locks your AES-256 vault after inactivity.</p>
-            </div>
-            <select
-              value={settings.autoLockMinutes}
-              onChange={(e) =>
-                void updateSettings(
-                  { autoLockMinutes: Number(e.target.value) as 0 | 1 | 5 | 15 | 30 | -1 },
-                  dek,
-                )
-              }
-              className="rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2 text-xs"
-            >
-              <option value={0}>Immediate</option>
-              <option value={1}>1 min</option>
-              <option value={5}>5 mins</option>
-              <option value={15}>15 mins</option>
-              <option value={30}>30 mins</option>
-              <option value={-1}>Never</option>
-            </select>
-          </div>
-          <button
-            type="button"
-            onClick={() => lock('manual')}
-            className="rounded-[var(--radius-input)] border border-[var(--border-subtle)] px-4 py-2 text-sm font-medium hover:bg-[var(--surface-2)] tactile-press"
-          >
-            Lock Vault Now
-          </button>
-        </div>
-      )}
+      {tab === 'security' && <SecuritySettingsTab />}
     </div>
   );
 }

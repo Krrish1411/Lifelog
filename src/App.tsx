@@ -8,6 +8,7 @@ import { applyTypographyTokens } from './ui/typography/typographyEngine';
 import { ShellRouter } from './ui/shells/ShellRouter';
 import { ToastHost } from './components/common/ToastHost';
 import { ModulePlaceholder } from './modules/placeholder/ModulePlaceholder';
+import { getPlatformBridge } from './platform/PlatformBridge';
 
 const OnboardingWizard = React.lazy(() =>
   import('./modules/onboarding/OnboardingWizard').then((m) => ({
@@ -34,7 +35,9 @@ function RouteFallback() {
 
 export function App() {
   const status = useVaultStore((s) => s.status);
+  const header = useVaultStore((s) => s.header);
   const initialize = useVaultStore((s) => s.initialize);
+  const lock = useVaultStore((s) => s.lock);
   const activeRoute = useUiStore((s) => s.activeRoute);
   const settings = useSettingsStore((s) => s.settings);
 
@@ -58,6 +61,63 @@ export function App() {
   useEffect(() => {
     applyTypographyTokens(settings.fontFamily, settings.fontSizePx, settings.customFontName);
   }, [settings.fontFamily, settings.fontSizePx, settings.customFontName]);
+
+  useEffect(() => {
+    if (
+      status !== 'unlocked' ||
+      header?.protectionMode !== 'password' ||
+      settings.autoLockMinutes < 0
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    let lastActivity = Date.now();
+    const markActive = () => {
+      lastActivity = Date.now();
+    };
+
+    const passive: AddEventListenerOptions = { passive: true };
+    window.addEventListener('pointerdown', markActive, passive);
+    window.addEventListener('keydown', markActive, passive);
+    window.addEventListener('touchstart', markActive, passive);
+
+    const tryLock = async (reason: 'timeout' | 'background') => {
+      const bridge = await getPlatformBridge();
+      if (!cancelled && !bridge.dialogs.isSystemDialogOpen()) {
+        lock(reason);
+      }
+    };
+
+    let timer: number | undefined;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        void tryLock('background');
+      }
+    };
+
+    if (settings.autoLockMinutes === 0) {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    } else {
+      const thresholdMs = settings.autoLockMinutes * 60_000;
+      timer = window.setInterval(() => {
+        if (Date.now() - lastActivity >= thresholdMs) {
+          void tryLock('timeout');
+        }
+      }, 15_000);
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('pointerdown', markActive);
+      window.removeEventListener('keydown', markActive);
+      window.removeEventListener('touchstart', markActive);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (timer !== undefined) {
+        window.clearInterval(timer);
+      }
+    };
+  }, [status, header?.protectionMode, settings.autoLockMinutes, lock]);
 
   if (status === 'loading') {
     return (

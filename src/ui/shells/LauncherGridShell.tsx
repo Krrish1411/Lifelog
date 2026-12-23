@@ -17,6 +17,7 @@ export function LauncherGridShell({ children }: ShellProps) {
   const togglePrivacy = useUiStore((s) => s.togglePrivacyBlurOverride);
   const flags = useSettingsStore((s) => s.settings.featureFlags);
   const showPrivacy = useFeatureFlag('ui.privacyBlurButton');
+  const header = useVaultStore((s) => s.header);
   const lock = useVaultStore((s) => s.lock);
 
   const visibleNav = NAV_ITEMS.filter((i) => !i.flag || isFeatureEnabled(flags, i.flag));
@@ -73,14 +74,16 @@ export function LauncherGridShell({ children }: ShellProps) {
           >
             <Settings className="w-4 h-4" />
           </button>
-          <button
-            type="button"
-            onClick={() => lock('manual')}
-            aria-label="Lock vault"
-            className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-[var(--radius-input)] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] tactile-press"
-          >
-            <Lock className="w-4 h-4" />
-          </button>
+          {header?.protectionMode === 'password' && (
+            <button
+              type="button"
+              onClick={() => lock('manual')}
+              aria-label="Lock vault"
+              className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-[var(--radius-input)] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] tactile-press"
+            >
+              <Lock className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </header>
 

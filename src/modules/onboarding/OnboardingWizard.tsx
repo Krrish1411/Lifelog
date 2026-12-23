@@ -10,7 +10,6 @@ export function OnboardingWizard() {
   const [password, setPassword] = useState('');
   const [usePassword, setUsePassword] = useState(true);
   const [includeRecovery, setIncludeRecovery] = useState(true);
-  const [recoveryPhrase, setRecoveryPhrase] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const settings = useSettingsStore((s) => s.settings);
@@ -18,16 +17,14 @@ export function OnboardingWizard() {
   const updateSettings = useSettingsStore((s) => s.updateSettings);
   const createWithPassword = useVaultStore((s) => s.createVaultWithPassword);
   const createWithoutPassword = useVaultStore((s) => s.createVaultWithoutPassword);
+  const pendingRecoveryPhrase = useVaultStore((s) => s.pendingRecoveryPhrase);
+  const acknowledgeRecovery = useVaultStore((s) => s.acknowledgeRecoveryPhrase);
 
   const handleFinish = async () => {
     setBusy(true);
     try {
       if (usePassword && password.length >= 6) {
-        const phrase = await createWithPassword(password, includeRecovery);
-        if (phrase) {
-          setRecoveryPhrase(phrase);
-          return;
-        }
+        await createWithPassword(password, includeRecovery);
       } else {
         await createWithoutPassword();
       }
@@ -36,7 +33,7 @@ export function OnboardingWizard() {
     }
   };
 
-  if (recoveryPhrase) {
+  if (pendingRecoveryPhrase) {
     return (
       <main className="min-h-screen flex items-center justify-center p-4 bg-[var(--canvas)] text-[var(--ink-primary)]">
         <div className="w-full max-w-lg rounded-[var(--radius-modal)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 space-y-4">
@@ -45,11 +42,11 @@ export function OnboardingWizard() {
             Store this offline. It can unlock your encrypted vault if you forget your password.
           </p>
           <div className="rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] p-4 font-mono text-sm leading-relaxed select-all">
-            {recoveryPhrase}
+            {pendingRecoveryPhrase}
           </div>
           <button
             type="button"
-            onClick={() => setRecoveryPhrase(null)}
+            onClick={acknowledgeRecovery}
             className="w-full rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] py-2.5 text-sm font-medium tactile-press"
           >
             I Saved It — Enter LifeLog OS

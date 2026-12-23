@@ -2,8 +2,8 @@ import type { PlatformBridge } from './PlatformBridge';
 import { createDialogGuard } from './PlatformBridge';
 import { getVaultDb } from '../core/db/vaultDb';
 
-export function createWebAdapter(): PlatformBridge {
-  const dialogs = createDialogGuard();
+export function createWebAdapter(sharedDialogs = createDialogGuard()): PlatformBridge {
+  const dialogs = sharedDialogs;
 
   return {
     runtime: 'web',

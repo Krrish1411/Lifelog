@@ -19,12 +19,16 @@ interface VaultState {
   status: 'loading' | 'onboarding' | 'locked' | 'unlocked';
   header: VaultHeaderRecord | null;
   dek: CryptoKey | null;
+  pendingRecoveryPhrase: string | null;
   error: string | null;
   initialize: () => Promise<void>;
   createVaultWithPassword: (
     password: string,
     includeRecovery: boolean,
   ) => Promise<string | null>;
+  acknowledgeRecoveryPhrase: () => void;
+  setOrChangePassword: (newPassword: string, includeRecovery: boolean) => Promise<string | null>;
+  removePassword: () => Promise<void>;
   createVaultWithoutPassword: () => Promise<void>;
   unlockWithPassword: (password: string) => Promise<boolean>;
   unlockWithRecoveryPhrase: (phrase: string) => Promise<boolean>;
@@ -35,6 +39,7 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   status: 'loading',
   header: null,
   dek: null,
+  pendingRecoveryPhrase: null,
   error: null,
 
   async initialize() {
@@ -93,8 +98,93 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     await putVaultHeader(header);
     await useSettingsStore.getState().updateSettings({ onboardingCompleted: true }, dek);
     eventBus.emit('vault:unlocked', { vaultId });
-    set({ status: 'unlocked', header, dek, error: null });
+    if (recoveryPhrase) {
+      set({
+        status: 'onboarding',
+        header,
+        dek,
+        pendingRecoveryPhrase: recoveryPhrase,
+        error: null,
+      });
+    } else {
+      set({
+        status: 'unlocked',
+        header,
+        dek,
+        pendingRecoveryPhrase: null,
+        error: null,
+      });
+    }
     return recoveryPhrase;
+  },
+
+  acknowledgeRecoveryPhrase() {
+    set({ status: 'unlocked', pendingRecoveryPhrase: null, error: null });
+  },
+
+  async setOrChangePassword(newPassword, includeRecovery) {
+    const { dek, header } = get();
+    if (!dek || !header) {
+      throw new Error('Vault must be unlocked to set or change password.');
+    }
+
+    const { kek, kdf } = await deriveKekFromPassword(newPassword);
+    const passwordWrappedDek = await wrapDek(dek, kek);
+
+    let recoveryPhrase: string | null = null;
+    let recoveryKdf = undefined;
+    let recoveryWrappedDek = undefined;
+
+    if (includeRecovery) {
+      recoveryPhrase = generateRecoveryPhrase24();
+      const rec = await deriveKekFromPassword(normalizeRecoveryPhrase(recoveryPhrase));
+      recoveryKdf = rec.kdf;
+      recoveryWrappedDek = await wrapDek(dek, rec.kek);
+    }
+
+    const nextHeader: VaultHeaderRecord = {
+      ...header,
+      protectionMode: 'password',
+      passwordKdf: kdf,
+      passwordWrappedDek,
+      recoveryKdf,
+      recoveryWrappedDek,
+      biometricEnabled: false,
+      updatedAt: Date.now(),
+    };
+
+    await putVaultHeader(nextHeader);
+    const bridge = await getPlatformBridge();
+    await bridge.keyring.deleteDek(header.vaultId);
+    await bridge.biometrics.clearBiometricSecret(header.vaultId);
+    set({ header: nextHeader, error: null });
+    return recoveryPhrase;
+  },
+
+  async removePassword() {
+    const { dek, header } = get();
+    if (!dek || !header) {
+      throw new Error('Vault must be unlocked to remove password.');
+    }
+
+    const dekB64 = await exportDekBase64(dek);
+    const bridge = await getPlatformBridge();
+    await bridge.keyring.saveDek(header.vaultId, dekB64);
+    await bridge.biometrics.clearBiometricSecret(header.vaultId);
+
+    const nextHeader: VaultHeaderRecord = {
+      ...header,
+      protectionMode: 'os_keyring',
+      passwordKdf: undefined,
+      passwordWrappedDek: undefined,
+      recoveryKdf: undefined,
+      recoveryWrappedDek: undefined,
+      biometricEnabled: false,
+      updatedAt: Date.now(),
+    };
+
+    await putVaultHeader(nextHeader);
+    set({ header: nextHeader, error: null });
   },
 
   async createVaultWithoutPassword() {
@@ -170,6 +260,7 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   },
 
   lock(reason = 'manual') {
+    if (get().header?.protectionMode !== 'password') return;
     eventBus.emit('vault:locked', { reason });
     set({ status: 'locked', dek: null, error: null });
   },

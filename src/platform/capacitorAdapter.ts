@@ -3,8 +3,8 @@ import { createDialogGuard } from './PlatformBridge';
 import { createWebAdapter } from './webAdapter';
 
 export function createCapacitorAdapter(): PlatformBridge {
-  const fallback = createWebAdapter();
   const dialogs = createDialogGuard();
+  const fallback = createWebAdapter(dialogs);
 
   return {
     ...fallback,
