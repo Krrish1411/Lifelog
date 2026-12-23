@@ -8,3 +8,4 @@ dist/
 *.jks
 *.keystore
 keystore.properties
+public/assets/aistudio/
