@@ -1,5 +1,8 @@
 import { isFeatureEnabled } from '../../core/config/featureFlags';
-import { useSettingsStore } from '../../stores/useSettingsStore';
+import { isHabitDueOnDate } from '../../core/habits/habitMath';
+import { toLocalDateKey } from '../../core/utils/dateKeys';
+import { useHabitStore } from '../../stores/useHabitStore';
+import { useFeatureFlag, useSettingsStore } from '../../stores/useSettingsStore';
 import { useUiStore } from '../../stores/useUiStore';
 import { NAV_ITEMS } from '../../ui/shells/navItems';
 
@@ -7,6 +10,9 @@ export function LauncherHome() {
   const flags = useSettingsStore((s) => s.settings.featureFlags);
   const setActiveRoute = useUiStore((s) => s.setActiveRoute);
   const appMode = useSettingsStore((s) => s.settings.appMode);
+  const showHabits = useFeatureFlag('module.habits');
+  const habits = useHabitStore((s) => s.habits);
+  const logs = useHabitStore((s) => s.logs);
 
   const modules = NAV_ITEMS.filter(
     (item) =>
@@ -15,13 +21,62 @@ export function LauncherHome() {
       (!item.flag || isFeatureEnabled(flags, item.flag)),
   );
 
+  const todayKey = toLocalDateKey();
+  const dueHabits = showHabits
+    ? habits.filter((h) => !h.archived && h.deletedAt === null && isHabitDueOnDate(h, todayKey, toLocalDateKey(new Date(h.createdAt)), logs))
+    : [];
+  const doneHabits = dueHabits.filter((h) => {
+    if (h.archetype === 'quit') return true;
+    const log = logs.find((l) => l.habitId === h.id && l.dateKey === todayKey && l.deletedAt === null);
+    return log?.status === 'completed' || log?.status === 'partial';
+  }).length;
+  const pct = dueHabits.length > 0 ? Math.round((doneHabits / dueHabits.length) * 100) : 0;
+  const ringR = 20;
+  const ringC = 2 * Math.PI * ringR;
+  const ringOffset = ringC * (1 - pct / 100);
+
   return (
     <div className="space-y-6">
-      <section className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5">
-        <h1 className="text-xl font-semibold tracking-tight">LifeLog OS</h1>
-        <p className="text-sm text-[var(--ink-secondary)] mt-1">
-          Encrypted local-first workspace ({appMode === 'pro' ? 'Pro' : 'Essentials'} mode).
-        </p>
+      <section className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 flex items-center justify-between flex-wrap gap-4">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">LifeLog OS</h1>
+          <p className="text-sm text-[var(--ink-secondary)] mt-1">
+            Encrypted local-first workspace ({appMode === 'pro' ? 'Pro' : 'Essentials'} mode).
+          </p>
+        </div>
+
+        {showHabits && dueHabits.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setActiveRoute('habits')}
+            className="flex items-center gap-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--canvas)] px-3.5 py-2 hover:bg-[var(--surface-2)] tactile-press"
+          >
+            <svg width="48" height="48" viewBox="0 0 48 48" aria-label={`Today habits ${pct}%`}>
+              <circle cx="24" cy="24" r={ringR} fill="none" stroke="var(--surface-2)" strokeWidth="4" />
+              <circle
+                cx="24"
+                cy="24"
+                r={ringR}
+                fill="none"
+                stroke="var(--accent)"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray={ringC}
+                strokeDashoffset={ringOffset}
+                transform="rotate(-90 24 24)"
+              />
+              <text x="24" y="28" textAnchor="middle" fontSize="11" fill="var(--ink-primary)" className="font-semibold tabular-nums">
+                {pct}%
+              </text>
+            </svg>
+            <div className="text-left">
+              <p className="text-xs font-semibold">Today&apos;s Habits</p>
+              <p className="text-[11px] text-[var(--ink-muted)] tabular-nums">
+                {doneHabits}/{dueHabits.length} done
+              </p>
+            </div>
+          </button>
+        )}
       </section>
 
       <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">

@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect } from 'react';
+import { useHabitStore } from './stores/useHabitStore';
 import { useSettingsStore } from './stores/useSettingsStore';
 import { useTaskStore } from './stores/useTaskStore';
 import { useUiStore } from './stores/useUiStore';
@@ -33,6 +34,11 @@ const SettingsModule = React.lazy(() =>
 const TaskOSModule = React.lazy(() =>
   import('./modules/tasks/TaskOSModule').then((m) => ({
     default: m.TaskOSModule,
+  })),
+);
+const HabitOSModule = React.lazy(() =>
+  import('./modules/habits/HabitOSModule').then((m) => ({
+    default: m.HabitOSModule,
   })),
 );
 
@@ -74,12 +80,16 @@ export function App() {
   useEffect(() => {
     if (status !== 'unlocked') {
       useTaskStore.getState().resetInMemory();
+      useHabitStore.getState().resetInMemory();
       undoManager.clear();
       return;
     }
     const dek = useVaultStore.getState().dek;
     if (dek && !useTaskStore.getState().hydrated) {
       void useTaskStore.getState().hydrate(dek);
+    }
+    if (dek && !useHabitStore.getState().hydrated) {
+      void useHabitStore.getState().hydrate(dek);
     }
     const stopOrchestrator = initOrchestrator(() => useVaultStore.getState().dek);
     const stopUndo = undoManager.installKeyboardListener();
@@ -181,7 +191,7 @@ export function App() {
       case 'tasks':
         return <TaskOSModule />;
       case 'habits':
-        return <ModulePlaceholder title="Habit OS" phase="Phase 03" />;
+        return <HabitOSModule />;
       case 'focus':
         return <ModulePlaceholder title="Focus OS" phase="Phase 04" />;
       case 'calendar':

@@ -6,6 +6,7 @@ import { computeEffectiveEstimateMinutes, selectTodayTasks } from '../../../core
 import { useFeatureFlag, useSettingsStore } from '../../../stores/useSettingsStore';
 import { useTaskStore } from '../../../stores/useTaskStore';
 import { QuickCaptureBar } from '../../../components/common/QuickCaptureBar';
+import { TodayHabitStrip } from '../../habits/components/TodayHabitStrip';
 import { VirtualizedTaskList } from './VirtualizedTaskList';
 
 interface TodayViewProps {
@@ -15,11 +16,11 @@ interface TodayViewProps {
 
 export function TodayView({ tasks, onSelect }: TodayViewProps) {
   const [overdueOpen, setOverdueOpen] = useState(true);
-  const [habitStripOpen, setHabitStripOpen] = useState(false);
 
   const settings = useSettingsStore((s) => s.settings);
   const wipGuardOn = useFeatureFlag('tasks.wipLimitGuard');
-  const showHabitStrip = useFeatureFlag('tasks.todayHabitStrip');
+  const habitsModuleOn = useFeatureFlag('module.habits');
+  const showHabitStrip = useFeatureFlag('tasks.todayHabitStrip') && habitsModuleOn;
   const moveOverdue = useTaskStore((s) => s.moveOverdueTasks);
 
   const todayKey = toLocalDateKey();
@@ -38,23 +39,7 @@ export function TodayView({ tasks, onSelect }: TodayViewProps) {
     <div className="space-y-4">
       <QuickCaptureBar defaultDueDate={todayKey} defaultDoToday placeholder="Add task for Today..." />
 
-      {showHabitStrip && (
-        <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-4 py-2.5">
-          <button
-            type="button"
-            onClick={() => setHabitStripOpen((v) => !v)}
-            className="w-full flex items-center justify-between text-xs font-medium text-[var(--ink-secondary)]"
-          >
-            <span>Today&apos;s Habits Strip</span>
-            {habitStripOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-          </button>
-          {habitStripOpen && (
-            <p className="mt-2 text-xs text-[var(--ink-muted)]">
-              Habit OS quick-check strip activates in Phase 03.
-            </p>
-          )}
-        </div>
-      )}
+      {showHabitStrip && <TodayHabitStrip />}
 
       {(exceedsCount || exceedsHours) && (
         <div className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[var(--status-warning)] bg-[var(--surface-1)] px-4 py-3 text-xs">

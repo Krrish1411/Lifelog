@@ -1,6 +1,7 @@
 import type { FocusSession } from '../db/types';
 import { getAllEncrypted, putEncrypted } from '../db/vaultDb';
 import { eventBus } from './eventBus';
+import { useHabitStore } from '../../stores/useHabitStore';
 
 function toDeletedSnapshot(label: string): string {
   return label.startsWith('Deleted_') ? label : `Deleted_${label}`;
@@ -50,7 +51,7 @@ export async function rewriteFocusSnapshotsForTask(
 
 /**
  * Starts the centralized cross-OS Event Bus listener hub.
- * Preserves historical Focus Sessions when Projects or Tasks are deleted.
+ * Preserves historical Focus Sessions on delete and credits linked duration habits.
  */
 export function initOrchestrator(getDek: () => CryptoKey | null): () => void {
   const unsubProject = eventBus.on('project:deleted', ({ projectId, originalName }) => {
@@ -65,8 +66,15 @@ export function initOrchestrator(getDek: () => CryptoKey | null): () => void {
     void rewriteFocusSnapshotsForTask(dek, taskId, originalTitle);
   });
 
+  const unsubFocus = eventBus.on('focus:completed', ({ sessionId, linkedHabitId, netWorkSec, dateKey }) => {
+    if (!linkedHabitId || netWorkSec <= 0) return;
+    const minutes = Math.round((netWorkSec / 60) * 10) / 10;
+    void useHabitStore.getState().logDurationHabit(linkedHabitId, dateKey, minutes, sessionId);
+  });
+
   return () => {
     unsubProject();
     unsubTask();
+    unsubFocus();
   };
 }
