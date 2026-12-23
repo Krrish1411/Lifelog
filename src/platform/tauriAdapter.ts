@@ -2,7 +2,7 @@ import type { HostOsInfo, PlatformBridge } from './PlatformBridge';
 import { createDialogGuard } from './PlatformBridge';
 import { createWebAdapter } from './webAdapter';
 
-const SERVICE_NAME = 'com.krrish1411.lifelog';
+const SERVICE_NAME = 'io.github.krrish1411.lifelog';
 
 async function invokeTauri<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const modPath = '@tauri-apps/api/core';
@@ -10,6 +10,14 @@ async function invokeTauri<T>(cmd: string, args?: Record<string, unknown>): Prom
     invoke: <R>(command: string, payload?: Record<string, unknown>) => Promise<R>;
   };
   return mod.invoke<T>(cmd, args);
+}
+
+async function importTauriModule<T>(modPath: string): Promise<T | null> {
+  try {
+    return (await import(/* @vite-ignore */ modPath)) as T;
+  } catch {
+    return null;
+  }
 }
 
 export function createTauriAdapter(): PlatformBridge {
@@ -25,6 +33,25 @@ export function createTauriAdapter(): PlatformBridge {
         return await invokeTauri<HostOsInfo>('get_host_platform_info');
       } catch {
         return 'linux-other';
+      }
+    },
+    async openExternalUrl(url: string) {
+      if (!url.startsWith('https://')) return;
+      const shell = await importTauriModule<{ open: (target: string) => Promise<void> }>(
+        '@tauri-apps/plugin-shell',
+      );
+      if (shell?.open) {
+        await shell.open(url);
+      } else {
+        await fallback.openExternalUrl(url);
+      }
+    },
+    async toggleAlwaysOnTopMiniTimer(visible: boolean) {
+      const winMod = await importTauriModule<{
+        getCurrentWindow: () => { setAlwaysOnTop: (on: boolean) => Promise<void> };
+      }>('@tauri-apps/api/window');
+      if (winMod?.getCurrentWindow) {
+        await winMod.getCurrentWindow().setAlwaysOnTop(visible);
       }
     },
     async getSystemIdleSeconds(): Promise<number> {
@@ -78,8 +105,52 @@ export function createTauriAdapter(): PlatformBridge {
           return { ok: false, error: String(err) };
         }
       },
+      async pickDesktopBackupDirectory() {
+        dialogs.beginSystemDialog();
+        try {
+          const dialog = await importTauriModule<{
+            open: (opts: { directory: boolean; multiple: boolean }) => Promise<string | null>;
+          }>('@tauri-apps/plugin-dialog');
+          if (!dialog?.open) return null;
+          const result = await dialog.open({ directory: true, multiple: false });
+          return typeof result === 'string' ? result : null;
+        } finally {
+          dialogs.endSystemDialog();
+        }
+      },
       async openBackupFolder(dirPath?: string | null) {
         await invokeTauri('open_local_folder', { path: dirPath ?? null });
+      },
+    },
+    lifecycle: {
+      onBeforeCloseOrBackground(handler) {
+        let unlisten: (() => void) | null = null;
+        let disposed = false;
+        void importTauriModule<{
+          getCurrentWindow: () => {
+            onCloseRequested: (cb: (e: { preventDefault: () => void }) => Promise<void>) => Promise<() => void>;
+            destroy: () => Promise<void>;
+          };
+        }>('@tauri-apps/api/window').then(async (winMod) => {
+          if (disposed || !winMod?.getCurrentWindow) return;
+          const win = winMod.getCurrentWindow();
+          unlisten = await win.onCloseRequested(async (event) => {
+            event.preventDefault();
+            // Race flush against a 2,000ms timeout before destroying window
+            await Promise.race([
+              handler().catch(() => undefined),
+              new Promise<void>((resolve) => window.setTimeout(resolve, 2000)),
+            ]);
+            await win.destroy();
+          });
+        });
+        return () => {
+          disposed = true;
+          unlisten?.();
+        };
+      },
+      onDeepLinkShortcut() {
+        return () => undefined;
       },
     },
   };

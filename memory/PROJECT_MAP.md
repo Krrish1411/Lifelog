@@ -25,7 +25,7 @@
 * `src/modules/` — Lazy-loaded OS modules (`onboarding/`, `vault/`, `launcher/` incl. pinned KPIs, `placeholder/`, `tasks/`, `habits/` incl. `TodayHabitStrip`, `focus/` incl. `ZenFocusOverlay`, `calendar/` incl. `RemindersListEditor`, `notes/`, `review/`, `lifelog/`, `reports/` incl. `KpiStatCard`, `InsightsPanel`, `ReportTabsBody`, `settings/` incl. `NotificationSettingsTab`, `ReviewNudgeSettings`, `SecuritySettingsTab`, `BackupSettingsPanel`, `BackupRestoreModal`, `ShortcutsSettingsPanel`, `AboutUpdatesPanel` & `TrashBinView`)
 * `scripts/check-lines.mjs` — File size discipline checker (300 soft / 350 hard line cap)
 
-## Native & CI Shells (populated during Phase 10)
-* `src-tauri/` — Tauri v2 Rust desktop shell
-* `android/` — Capacitor 8 Android native plugins & build config
-* `.github/workflows/` — `ci.yml`, `pages.yml`, `release.yml`, `cleanup-runs.yml`
+## Native & CI Shells (populated in Phase 10)
+* `src-tauri/` — `Cargo.toml`, `build.rs`, `tauri.conf.json`, `capabilities/default.json`, `src/lib.rs`, `src/main.rs`, `icons/` (32/128/256/512 PNG + `.ico` + `.icns`)
+* `android/` — `capacitor.config.ts`, `app/build.gradle`, `app/proguard-rules.pro`, `app/src/main/AndroidManifest.xml`, `MainActivity.java`, `LifeLogStoragePlugin.java`, `LifeLogBiometricPlugin.java`, `LifeLogNotifyChannelPlugin.java`, `res/xml/shortcuts.xml`, `res/raw/keep.xml`, `res/values/strings.xml`
+* `.github/workflows/` — `ci.yml`, `pages.yml` (2-job deploy), `release.yml` (Linux Arch/Deb/RPM/AppImage + Win + non-blocking Mac + Signed Android + serialized `publish-release`), `cleanup-runs.yml` (keep latest 10 runs)

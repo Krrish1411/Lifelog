@@ -4,7 +4,7 @@ export const DEFAULT_AUTO_BACKUP_LIMIT = 7;
 export const MIN_AUTO_BACKUP_LIMIT = 5;
 export const MAX_AUTO_BACKUP_LIMIT = 30;
 export const AUTO_BACKUP_PREFIX = 'LifeLog-AutoBackup-';
-export const APP_VERSION = '0.1.0-alpha';
+export const APP_VERSION = '0.1.0';
 
 /**
  * Clamps retention days safely into [5, 30].

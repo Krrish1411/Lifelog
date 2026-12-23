@@ -1,0 +1,28 @@
+name: Cleanup Old Workflow Runs
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep latest 10 runs per workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          WORKFLOW_IDS="$(gh api "repos/${REPO}/actions/workflows" --jq '.workflows[].id')"
+          for WF_ID in $WORKFLOW_IDS; do
+            RUN_IDS="$(gh api "repos/${REPO}/actions/workflows/${WF_ID}/runs?per_page=100" --jq '.workflow_runs[10:][].id')"
+            for RUN_ID in $RUN_IDS; do
+              gh api -X DELETE "repos/${REPO}/actions/runs/${RUN_ID}" || true
+            done
+          done

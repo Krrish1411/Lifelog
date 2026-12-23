@@ -1,0 +1,23 @@
+[package]
+name = "lifelog-os"
+version = "0.1.0"
+description = "LifeLog OS — 100% Local-First Encrypted Personal Operating System"
+authors = ["krrish1411"]
+edition = "2021"
+
+[lib]
+name = "lifelog_os_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-notification = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-shell = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "5"
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }

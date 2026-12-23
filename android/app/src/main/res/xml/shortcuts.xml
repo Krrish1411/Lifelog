@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_task"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_quick_task">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.krrish1411.lifelog"
+            android:targetClass="io.github.krrish1411.lifelog.MainActivity"
+            android:data="lifelog://shortcut/quick_task" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="start_focus"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_start_focus">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.krrish1411.lifelog"
+            android:targetClass="io.github.krrish1411.lifelog.MainActivity"
+            android:data="lifelog://shortcut/start_focus" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="daily_note"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_daily_note">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.krrish1411.lifelog"
+            android:targetClass="io.github.krrish1411.lifelog.MainActivity"
+            android:data="lifelog://shortcut/daily_note" />
+    </shortcut>
+</shortcuts>

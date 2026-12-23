@@ -188,30 +188,40 @@ export async function checkUpdatesAndNotices(params: {
     };
   }
 
-  let rawNotice = await fetchJsonSafe<Partial<DeveloperNotice> & { active?: boolean }>(NOTICE_PRIMARY_URL, fetchImpl);
-  if (!rawNotice) {
-    rawNotice = await fetchJsonSafe<Partial<DeveloperNotice> & { active?: boolean }>(NOTICE_FALLBACK_URL, fetchImpl);
+  type RawNotice = Partial<DeveloperNotice> & { active?: boolean };
+  let rawPayload = await fetchJsonSafe<RawNotice | { notices?: RawNotice[] }>(NOTICE_PRIMARY_URL, fetchImpl);
+  if (!rawPayload) {
+    rawPayload = await fetchJsonSafe<RawNotice | { notices?: RawNotice[] }>(NOTICE_FALLBACK_URL, fetchImpl);
   }
 
+  const candidates: RawNotice[] = rawPayload
+    ? Array.isArray((rawPayload as { notices?: RawNotice[] }).notices)
+      ? (rawPayload as { notices: RawNotice[] }).notices
+      : [rawPayload as RawNotice]
+    : [];
+
+  const matched = candidates.find(
+    (n) =>
+      n &&
+      n.active !== false &&
+      typeof n.id === 'string' &&
+      n.id.trim() !== '' &&
+      typeof n.title === 'string' &&
+      typeof n.message === 'string' &&
+      !dismissedNoticeIds.includes(n.id),
+  );
+
   let notice: DeveloperNotice | null = null;
-  if (
-    rawNotice &&
-    rawNotice.active !== false &&
-    typeof rawNotice.id === 'string' &&
-    rawNotice.id.trim() !== '' &&
-    typeof rawNotice.title === 'string' &&
-    typeof rawNotice.message === 'string' &&
-    !dismissedNoticeIds.includes(rawNotice.id)
-  ) {
+  if (matched && matched.id && matched.title && matched.message) {
     const severity =
-      rawNotice.severity === 'critical' || rawNotice.severity === 'warning' ? rawNotice.severity : 'info';
+      matched.severity === 'critical' || matched.severity === 'warning' ? matched.severity : 'info';
     notice = {
-      id: rawNotice.id,
-      title: rawNotice.title,
-      message: rawNotice.message,
+      id: matched.id,
+      title: matched.title,
+      message: matched.message,
       severity,
-      actionLabel: typeof rawNotice.actionLabel === 'string' ? rawNotice.actionLabel : undefined,
-      actionUrl: isSafeHttpsUrl(rawNotice.actionUrl) ? rawNotice.actionUrl : undefined,
+      actionLabel: typeof matched.actionLabel === 'string' ? matched.actionLabel : undefined,
+      actionUrl: isSafeHttpsUrl(matched.actionUrl) ? matched.actionUrl : undefined,
     };
   }
 

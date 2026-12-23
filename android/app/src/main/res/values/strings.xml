@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LifeLog OS</string>
+    <string name="title_activity_main">LifeLog OS</string>
+    <string name="package_name">io.github.krrish1411.lifelog</string>
+    <string name="custom_url_scheme">lifelog</string>
+    <string name="shortcut_quick_task">Quick Task</string>
+    <string name="shortcut_start_focus">Start Focus</string>
+    <string name="shortcut_daily_note">Daily Note</string>
+</resources>
