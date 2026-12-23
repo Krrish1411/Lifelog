@@ -1,0 +1,30 @@
+# LifeLog OS — Project File Map (`memory/PROJECT_MAP.md`)
+
+> Update this file at the end of every Phase commit when new folders or core modules are introduced.
+
+## Root Governance & Blueprint Docs
+* `AGENTS.md` — Non-negotiable execution contract for coding agents (Helium / AI Studio)
+* `MASTER_BLUEPRINT.md` — Complete technical architecture specification
+* `DESIGN.md` — 4-folder UI engine, 5 visual themes, motion laws, SVG chart & 360px mobile specs
+* `QA_GATES.md` — 10-gate pre-release audit checklist & CI/CD specification
+* `docs/NON_CODER_MASTER_GUIDE.md` — Founder's Hinglish handbook & assembly-line guide
+* `docs/CONVERSATION_SUMMARY.md` — Complete planning & decision history
+* `docs/specs/DATA_SCHEMA.md` — TypeScript entities, IndexedDB layout, AES-256 envelopes, Smart Merge
+* `docs/specs/EVENT_BUS_AND_SYNC.md` — Typed Event Bus & 12 cross-OS interconnectivity contracts
+* `docs/specs/FEATURE_FLAGS.md` — Essentials/Pro presets & 46 granular user feature flags
+* `docs/specs/PLATFORM_BRIDGE.md` — Runtime-guarded Tauri v2 / Capacitor 8 / Web adapters & 12h Notice/Update spec
+* `PHASES/00_HOW_TO_RUN_PHASES.md` — Step-by-step guide to running Helium across Phases 1–10
+* `PHASES/PHASE_01.md` .. `PHASES/PHASE_10.md` — Atomic surgical implementation prompts
+
+## Application Source (`src/` — populated during Phases 1–9)
+* `src/core/` — `crypto/`, `db/`, `events/`, `config/`, `backup/`, `search/`, `graph/`, `analytics/`, `notifications/`, `updates/`, `undo/`, `demo/`
+* `src/platform/` — `PlatformBridge.ts`, `tauriAdapter.ts`, `capacitorAdapter.ts`, `webAdapter.ts`
+* `src/stores/` — Decoupled Zustand domain stores (zero monolithic Context)
+* `src/ui/` — `shells/`, `themes/`, `accents/`, `typography/`
+* `src/components/` — Shared primitives, custom SVG charts, modals, command palette, toasts
+* `src/modules/` — Lazy-loaded OS modules (`launcher/`, `tasks/`, `habits/`, `focus/`, `calendar/`, `notes/`, `review/`, `lifelog/`, `reports/`, `settings/`)
+
+## Native & CI Shells (populated during Phase 10)
+* `src-tauri/` — Tauri v2 Rust desktop shell
+* `android/` — Capacitor 8 Android native plugins & build config
+* `.github/workflows/` — `ci.yml`, `pages.yml`, `release.yml`, `cleanup-runs.yml`
