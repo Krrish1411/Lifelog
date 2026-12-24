@@ -21,8 +21,8 @@ export function DeveloperNoticeModal({ notice, onDismiss }: DeveloperNoticeModal
     notice.severity === 'critical' ? ShieldAlert : notice.severity === 'warning' ? AlertTriangle : Info;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-md max-h-[96%] overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--border-subtle)] glass-chrome p-5 space-y-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4">
+      <div className="w-full max-w-md max-h-[96%] overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--border-subtle)] glass-chrome shadow-[var(--shadow-modal)] animate-modal-enter p-5 space-y-4">
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-1">
             <span className={`inline-flex items-center gap-1 rounded-[var(--radius-pill)] px-2 py-0.5 text-[11px] font-semibold uppercase ${badgeTone}`}>

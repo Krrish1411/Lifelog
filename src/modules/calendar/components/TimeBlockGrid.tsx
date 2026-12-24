@@ -108,7 +108,7 @@ export function TimeBlockGrid({
   };
 
   return (
-    <div className="flex-1 min-w-0 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] overflow-hidden">
+    <div className="flex-1 min-w-0 surface-card overflow-hidden">
       <div className="overflow-x-auto">
         <div style={{ minWidth: days.length >= 7 ? 760 : days.length === 3 ? 340 : 280 }}>
           <div className="grid border-b border-[var(--border-subtle)] bg-[var(--surface-2)]" style={{ gridTemplateColumns: `52px repeat(${days.length}, minmax(0, 1fr))` }}>
@@ -142,10 +142,14 @@ export function TimeBlockGrid({
                         key={ev.id}
                         type="button"
                         onClick={() => onEditEvent(ev)}
-                        style={{ borderLeftColor: ev.colorHex }}
-                        className="w-full text-left truncate rounded border border-[var(--border-subtle)] border-l-4 bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] font-medium hover:opacity-90"
+                        style={{
+                          backgroundColor: `color-mix(in srgb, ${ev.colorHex} 14%, var(--surface-1))`,
+                          borderColor: `color-mix(in srgb, ${ev.colorHex} 38%, var(--border-subtle))`,
+                        }}
+                        className="w-full text-left flex items-center gap-1.5 truncate rounded-[var(--radius-input)] border px-1.5 py-0.5 text-[10px] font-medium hover:opacity-90"
                       >
-                        {ev.title}
+                        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: ev.colorHex }} />
+                        <span className="truncate">{ev.title}</span>
                       </button>
                     ))}
                   </div>
@@ -242,10 +246,19 @@ export function TimeBlockGrid({
                             if (didDragRef.current) { didDragRef.current = false; return; }
                             onEditEvent(ev);
                           }}
-                          style={{ top: (startMin / 60) * HOUR_PX, height: Math.max(22, (durMin / 60) * HOUR_PX), borderLeftColor: ev.colorHex, width: plannedVsActual ? '48%' : undefined }}
-                          className={`absolute left-1 ${plannedVsActual ? '' : 'right-1'} rounded bg-[var(--surface-2)] border border-[var(--border-subtle)] border-l-4 px-1.5 py-0.5 text-[10px] cursor-pointer overflow-hidden z-10`}
+                          style={{
+                            top: (startMin / 60) * HOUR_PX,
+                            height: Math.max(22, (durMin / 60) * HOUR_PX),
+                            backgroundColor: `color-mix(in srgb, ${ev.colorHex} 14%, var(--surface-1))`,
+                            borderColor: `color-mix(in srgb, ${ev.colorHex} 40%, var(--border-subtle))`,
+                            width: plannedVsActual ? '48%' : undefined,
+                          }}
+                          className={`absolute left-1 ${plannedVsActual ? '' : 'right-1'} rounded-[var(--radius-input)] border px-1.5 py-0.5 text-[10px] cursor-pointer overflow-hidden z-10`}
                         >
-                          <p className="font-semibold truncate">{ev.title}</p>
+                          <div className="flex items-center gap-1 min-w-0">
+                            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: ev.colorHex }} />
+                            <p className="font-semibold truncate">{ev.title}</p>
+                          </div>
                           <div
                             onPointerDown={(e) => beginDrag(e, { kind: 'event', mode: 'resize', id: ev.id, originY: e.clientY, origStartMs: ev.startAt, origEndMs: ev.endAt })}
                             onPointerUp={finishDrag}

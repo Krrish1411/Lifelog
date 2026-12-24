@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CustomSelect } from '../../../components/ui/CustomSelect';
 import type { Task, TaskStatus } from '../../../core/db/types';
 import { useTaskStore } from '../../../stores/useTaskStore';
 
@@ -81,16 +82,14 @@ export function KanbanBoardView({ tasks, onSelect }: KanbanBoardViewProps) {
                   </button>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-semibold text-[var(--ink-muted)]">P{task.priority}</span>
-                    <select
-                      aria-label={`Move "${task.title}" status`}
+                    <CustomSelect
+                      compact
+                      ariaLabel={`Move "${task.title}" status`}
                       value={task.status}
-                      onChange={(e) => moveToStatus(task.id, e.target.value as TaskStatus)}
-                      className="rounded border border-[var(--border-subtle)] bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] text-[var(--ink-secondary)]"
-                    >
-                      {COLUMNS.map((c) => (
-                        <option key={c.status} value={c.status}>{c.label}</option>
-                      ))}
-                    </select>
+                      onChange={(val) => moveToStatus(task.id, val as TaskStatus)}
+                      className="w-28"
+                      options={COLUMNS.map((c) => ({ value: c.status, label: c.label }))}
+                    />
                   </div>
                 </article>
               ))}

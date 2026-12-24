@@ -18,13 +18,13 @@ export function DeleteProjectModal({
   if (!project) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={onCancel}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4" onClick={onCancel}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-project-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[96%] overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-4"
+        className="w-full max-w-md max-h-[96%] overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--border-subtle)] bg-[var(--surface-1)] shadow-[var(--shadow-modal)] animate-modal-enter p-5 space-y-4"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2">

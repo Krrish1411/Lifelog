@@ -5,7 +5,9 @@ import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useUiStore } from '../../stores/useUiStore';
 import { useVaultStore } from '../../stores/useVaultStore';
 import { PrivacyBlurButton } from '../../components/common/PrivacyBlurButton';
+import { AppLogo } from '../../components/ui/AppLogo';
 import { NAV_ITEMS } from './navItems';
+import { CommandSearchButton, ThemeModeToggle } from './ShellControls';
 
 interface ShellProps {
   children: ReactNode;
@@ -22,16 +24,16 @@ export function LauncherGridShell({ children }: ShellProps) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--canvas)] text-[var(--ink-primary)] overflow-x-hidden">
-      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] glass-chrome px-4 py-3 flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] glass-chrome px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => setActiveRoute('launcher')}
-          className="font-semibold tracking-tight text-base flex items-center gap-2 tactile-press"
+          className="flex items-center tactile-press rounded-[var(--radius-input)] py-1"
         >
-          <span>LifeLog OS</span>
+          <AppLogo size="sm" />
         </button>
 
-        <nav className="hidden md:flex items-center gap-1 overflow-x-auto">
+        <nav className="hidden md:flex items-center gap-1 overflow-x-auto max-w-full py-0.5">
           {visibleNav.slice(0, -1).map((item) => {
             const Icon = item.icon;
             const active = activeRoute === item.route;
@@ -40,26 +42,32 @@ export function LauncherGridShell({ children }: ShellProps) {
                 key={item.route}
                 type="button"
                 onClick={() => setActiveRoute(item.route)}
-                className={`flex items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1.5 text-sm font-medium transition-colors tactile-press ${
+                className={`flex items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-all tactile-press ${
                   active
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                    : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-2)]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold shadow-[var(--shadow-xs)]'
+                    : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--ink-primary)]'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{item.label}</span>
               </button>
             );
           })}
         </nav>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <CommandSearchButton variant="pill" />
+          <ThemeModeToggle />
           <PrivacyBlurButton />
           <button
             type="button"
             onClick={() => setActiveRoute('settings')}
             aria-label="Open settings"
-            className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-[var(--radius-input)] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] tactile-press"
+            className={`p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-[var(--radius-input)] border transition-colors tactile-press ${
+              activeRoute === 'settings'
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                : 'border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-2)]'
+            }`}
           >
             <Settings className="w-4 h-4" />
           </button>
@@ -76,7 +84,11 @@ export function LauncherGridShell({ children }: ShellProps) {
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto p-4 sm:p-6">{children}</main>
+      <main className="flex-1 w-full max-w-6xl mx-auto p-4 sm:p-6">
+        <div key={activeRoute} className="animate-page-enter">
+          {children}
+        </div>
+      </main>
     </div>
   );
 }

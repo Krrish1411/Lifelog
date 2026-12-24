@@ -6,8 +6,8 @@
   --surface-1: #ffffff;
   --surface-2: #f0f2f5;
   --surface-elevated: #ffffff;
-  --surface-glass: rgba(255, 255, 255, 0.72);
-  --glass-rim: rgba(255, 255, 255, 0.55);
+  --surface-glass: rgba(255, 255, 255, 0.92);
+  --glass-rim: rgba(255, 255, 255, 0.65);
 
   /* Ink / Typography */
   --ink-primary: #111827;
@@ -37,6 +37,13 @@
   --radius-pill: 9999px;
   --radius-input: 12px;
   --border-width: 1px;
+
+  /* Elevation & Sheen (Light Defaults) */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px -4px rgba(15, 23, 42, 0.06);
+  --shadow-elevated: 0 10px 30px -8px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-modal: 0 24px 60px -12px rgba(15, 23, 42, 0.24), 0 4px 16px rgba(15, 23, 42, 0.08);
+  --surface-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0) 100%);
 
   /* Density Scale (comfortable default) */
   --space-row-y: 10px;
@@ -75,11 +82,18 @@
   --surface-1: #161920;
   --surface-2: #1e222b;
   --surface-elevated: #1e222b;
+  --surface-glass: rgba(22, 25, 32, 0.92);
+  --glass-rim: rgba(255, 255, 255, 0.08);
   --ink-primary: #f3f4f6;
   --ink-secondary: #9ca3af;
   --ink-muted: #6b7280;
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 4px 16px -4px rgba(0, 0, 0, 0.45);
+  --shadow-elevated: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 14px 36px -8px rgba(0, 0, 0, 0.65);
+  --shadow-modal: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 24px 64px -12px rgba(0, 0, 0, 0.8);
+  --surface-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 100%);
 }
 
 /* 2. iOS Liquid Glass (Blur strictly on static chrome only!) */
@@ -113,6 +127,11 @@
   --border-strong: rgba(255, 255, 255, 0.2);
   --radius-card: 22px;
   --radius-modal: 28px;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 4px 16px -4px rgba(0, 0, 0, 0.45);
+  --shadow-elevated: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 14px 36px -8px rgba(0, 0, 0, 0.65);
+  --shadow-modal: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 24px 64px -12px rgba(0, 0, 0, 0.8);
+  --surface-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 100%);
 }
 
 /* 3. Warm Paper */
@@ -121,6 +140,8 @@
   --surface-1: #fbf8f1;
   --surface-2: #efe8d8;
   --surface-elevated: #fffdf8;
+  --surface-glass: rgba(251, 248, 241, 0.94);
+  --glass-rim: rgba(255, 255, 255, 0.65);
   --ink-primary: #2b251f;
   --ink-secondary: #5c5246;
   --ink-muted: #7c7061;
@@ -133,11 +154,18 @@
   --surface-1: #201c18;
   --surface-2: #2a241e;
   --surface-elevated: #2a241e;
+  --surface-glass: rgba(32, 28, 24, 0.92);
+  --glass-rim: rgba(255, 255, 255, 0.08);
   --ink-primary: #ede5d8;
   --ink-secondary: #bfb4a3;
   --ink-muted: #8f8474;
   --border-subtle: rgba(237, 229, 216, 0.1);
   --border-strong: rgba(237, 229, 216, 0.2);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 4px 16px -4px rgba(0, 0, 0, 0.45);
+  --shadow-elevated: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 14px 36px -8px rgba(0, 0, 0, 0.65);
+  --shadow-modal: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 24px 64px -12px rgba(0, 0, 0, 0.8);
+  --surface-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 100%);
 }
 
 /* 4. High Contrast (WCAG AAA, zero blur, 2px borders) */
@@ -153,6 +181,11 @@
   --border-subtle: #000000;
   --border-strong: #000000;
   --border-width: 2px;
+  --shadow-xs: none;
+  --shadow-card: none;
+  --shadow-elevated: none;
+  --shadow-modal: none;
+  --surface-highlight: none;
 }
 
 [data-theme='high_contrast'][data-mode='dark'] {
@@ -167,6 +200,11 @@
   --border-subtle: #ffffff;
   --border-strong: #ffffff;
   --border-width: 2px;
+  --shadow-xs: none;
+  --shadow-card: none;
+  --shadow-elevated: none;
+  --shadow-modal: none;
+  --surface-highlight: none;
 }
 
 [data-theme='high_contrast'] * {
@@ -187,4 +225,9 @@
   --ink-muted: #94a3b8;
   --border-subtle: rgba(255, 255, 255, 0.12);
   --border-strong: rgba(255, 255, 255, 0.24);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 4px 16px -4px rgba(0, 0, 0, 0.45);
+  --shadow-elevated: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 14px 36px -8px rgba(0, 0, 0, 0.65);
+  --shadow-modal: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 24px 64px -12px rgba(0, 0, 0, 0.8);
+  --surface-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 100%);
 }

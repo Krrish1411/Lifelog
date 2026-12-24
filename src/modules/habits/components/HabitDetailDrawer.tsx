@@ -42,10 +42,10 @@ export function HabitDetailDrawer({ habit, logs, vacationWindows, todayKey, onCl
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end bg-black/45 backdrop-blur-xs" onClick={onClose}>
       <aside
         onClick={(e) => e.stopPropagation()}
-        className="w-full md:w-[440px] max-h-[96%] md:max-h-full overflow-y-auto rounded-t-[var(--radius-modal)] md:rounded-none md:border-l border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-5"
+        className="w-full md:w-[440px] max-h-[96%] md:max-h-full overflow-y-auto rounded-t-[var(--radius-modal)] md:rounded-none md:border-l border-[var(--border-subtle)] bg-[var(--surface-1)] shadow-[var(--shadow-modal)] animate-drawer-right p-5 space-y-5"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">

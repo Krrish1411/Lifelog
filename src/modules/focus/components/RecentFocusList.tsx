@@ -1,4 +1,5 @@
 import { Scissors } from 'lucide-react';
+import { CustomSelect } from '../../../components/ui/CustomSelect';
 import type { FocusSession } from '../../../core/db/types';
 import { formatTimerClock } from '../../../core/focus/focusEngine';
 import { toLocalDateKey } from '../../../core/utils/dateKeys';
@@ -19,7 +20,7 @@ export function RecentFocusList({ onTrim }: RecentFocusListProps) {
   const activeTasks = tasks.filter((t) => t.deletedAt === null && t.status !== 'cancelled');
 
   return (
-    <section className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-4 space-y-3">
+    <section className="surface-card p-4 sm:p-5 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Today&apos;s Focus Sessions</h2>
         <span className="text-xs text-[var(--ink-muted)] tabular-nums">
@@ -67,22 +68,22 @@ export function RecentFocusList({ onTrim }: RecentFocusListProps) {
 
                 <div className="flex items-center gap-1.5">
                   {isFree && activeTasks.length > 0 && (
-                    <select
-                      aria-label="Link session to task"
-                      defaultValue=""
-                      onChange={(e) => {
-                        const val = e.target.value;
+                    <CustomSelect
+                      compact
+                      ariaLabel="Link session to task"
+                      value=""
+                      placeholder="Link task..."
+                      onChange={(val) => {
                         if (val.startsWith('tsk_')) {
                           void attachTarget(s.id, val as `tsk_${string}`);
                         }
                       }}
-                      className="rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2 py-1 text-[11px]"
-                    >
-                      <option value="">Link task...</option>
-                      {activeTasks.slice(0, 30).map((t) => (
-                        <option key={t.id} value={t.id}>{t.title}</option>
-                      ))}
-                    </select>
+                      className="w-36"
+                      options={[
+                        { value: '', label: 'Link task...' },
+                        ...activeTasks.slice(0, 30).map((t) => ({ value: t.id, label: t.title })),
+                      ]}
+                    />
                   )}
                   <button
                     type="button"

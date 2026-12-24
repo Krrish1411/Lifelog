@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CalendarClock, Check } from 'lucide-react';
+import { CustomSelect } from '../../components/ui/CustomSelect';
 import {
   loadReviewNudgePrefs,
   saveReviewNudgePrefs,
@@ -88,17 +89,14 @@ export function ReviewNudgeSettings() {
             />
           </label>
           <div className="flex items-center gap-2 flex-wrap">
-            <select
-              value={prefs.weeklyDay}
+            <CustomSelect
+              ariaLabel="Weekly review day"
               disabled={!prefs.weeklyEnabled}
-              onChange={(e) => setPrefs((p) => ({ ...p, weeklyDay: Number(e.target.value) }))}
-              aria-label="Weekly review day"
-              className="flex-1 min-w-[110px] rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2 py-1 text-xs disabled:opacity-50"
-            >
-              {WEEKDAYS.map((day, idx) => (
-                <option key={day} value={idx}>{day}</option>
-              ))}
-            </select>
+              value={String(prefs.weeklyDay)}
+              onChange={(val) => setPrefs((p) => ({ ...p, weeklyDay: Number(val) }))}
+              className="flex-1 min-w-[120px]"
+              options={WEEKDAYS.map((day, idx) => ({ value: String(idx), label: day }))}
+            />
             <input
               type="time"
               value={prefs.weeklyTime}

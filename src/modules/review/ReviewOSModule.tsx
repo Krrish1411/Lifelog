@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { BookOpen, CalendarCheck2, FileText } from 'lucide-react';
 import { PrivacyBlurText } from '../../components/common/PrivacyBlurText';
 import { useSlidingPill } from '../../components/common/useSlidingPill';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { eventBus } from '../../core/events/eventBus';
 import { formatDurationShort } from '../../core/review/reviewMetrics';
 import { useReviewStore } from '../../stores/useReviewStore';
 import { useFeatureFlag } from '../../stores/useSettingsStore';
+import { MODULE_TINT_HEX } from '../../ui/accents/moduleTints';
 import { DailyShutdownWizard } from './components/DailyShutdownWizard';
 import { MonthlyReviewWizard } from './components/MonthlyReviewWizard';
 import { WeeklyReviewWizard } from './components/WeeklyReviewWizard';
@@ -31,48 +33,44 @@ export function ReviewOSModule() {
   const archive = reviews.filter((r) => r.deletedAt === null).slice(0, 15);
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-start justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
-            <CalendarCheck2 className="w-5 h-5 text-[var(--accent)]" />
-            <span>Review OS</span>
-          </h1>
-          <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-            Closed-loop daily, weekly, and monthly reflections synced safely inside your notes.
-          </p>
-        </div>
-
-        <div
-          ref={containerRef}
-          className="relative inline-flex items-center rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-2)] p-1"
-        >
-          <span
-            aria-hidden="true"
-            style={pillStyle}
-            className="absolute top-0 left-0 rounded-[var(--radius-pill)] bg-[var(--surface-1)] border border-[var(--border-subtle)] shadow-sm pointer-events-none"
-          />
-          {tabs.map((item) => (
-            <button
-              key={item.id}
-              ref={registerItem(item.id)}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`relative z-10 px-3.5 py-1.5 text-xs font-semibold rounded-[var(--radius-pill)] transition-colors min-h-[34px] ${
-                activeTab === item.id ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="space-y-5 max-w-5xl">
+      <PageHeader
+        title="Review OS"
+        subtitle="Closed-loop daily, weekly, and monthly reflections synced safely inside your notes."
+        icon={<CalendarCheck2 className="w-5 h-5" />}
+        tintHex={MODULE_TINT_HEX.review}
+        actions={
+          <div
+            ref={containerRef}
+            className="relative inline-flex items-center rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-2)] p-1"
+          >
+            <span
+              aria-hidden="true"
+              style={pillStyle}
+              className="absolute top-0 left-0 rounded-[var(--radius-pill)] bg-[var(--surface-1)] border border-[var(--border-subtle)] shadow-sm pointer-events-none"
+            />
+            {tabs.map((item) => (
+              <button
+                key={item.id}
+                ref={registerItem(item.id)}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`relative z-10 px-3.5 py-1.5 text-xs font-semibold rounded-[var(--radius-pill)] transition-colors min-h-[34px] ${
+                  activeTab === item.id ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       {activeTab === 'daily' && <DailyShutdownWizard />}
       {activeTab === 'weekly' && showWeeklyMonthly && <WeeklyReviewWizard />}
       {activeTab === 'monthly' && showWeeklyMonthly && <MonthlyReviewWizard />}
 
-      <section className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-3">
+      <section className="surface-card p-5 space-y-3">
         <h2 className="text-sm font-semibold flex items-center gap-1.5">
           <BookOpen className="w-4 h-4 text-[var(--accent)]" />
           <span>Past Review Archive ({archive.length})</span>

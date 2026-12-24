@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { BarChart3, Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { useSlidingPill } from '../../components/common/useSlidingPill';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { MODULE_TINT_HEX } from '../../ui/accents/moduleTints';
 import {
   computeDailySeries,
   computeEstimateVsActual,
@@ -146,25 +148,21 @@ export function ReportsOSModule() {
 
   return (
     <div ref={reportRef} className="space-y-5">
-      <div className="flex items-start justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-[var(--accent)]" />
-            <span>Reports & Insights</span>
-          </h1>
-          <p className="text-xs text-[var(--ink-muted)] mt-0.5 tabular-nums">
-            {range.label} ({range.startKey} → {range.endKey}) • 100% offline analytics
-          </p>
-        </div>
-
-        <div data-pdf-hide="true" className="flex items-center gap-1.5 flex-wrap">
-          <button type="button" disabled={busyExport} onClick={() => reportRef.current && void runExport(() => exportVisualReportPdf(reportRef.current!, 'white_paper', `lifelog-report-${range.endKey}.pdf`), 'White-paper PDF exported.')} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-xs font-medium min-h-[34px]"><Download className="w-3.5 h-3.5" /><span>PDF Light</span></button>
-          <button type="button" disabled={busyExport} onClick={() => reportRef.current && void runExport(() => exportVisualReportPdf(reportRef.current!, 'dark_screen', `lifelog-report-dark-${range.endKey}.pdf`), 'Dark-mode PDF exported.')} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-xs font-medium min-h-[34px]"><Download className="w-3.5 h-3.5" /><span>PDF Dark</span></button>
-          <button type="button" disabled={busyExport} onClick={() => void runExport(() => exportAnalyticsExcel(exportBundle, `lifelog-analytics-${range.endKey}.xlsx`), 'Excel workbook exported.')} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-xs font-medium min-h-[34px]"><FileSpreadsheet className="w-3.5 h-3.5" /><span>Excel</span></button>
-          <button type="button" disabled={busyExport} onClick={() => void runExport(() => exportAnalyticsCsv([['Date', 'Focus Min', 'Pause Min', 'Break Min', 'Tasks Done'], ...dailySeries.map((d) => [d.dateKey, d.focusMin, d.pauseMin, d.breakMin, d.completedTasks])], `lifelog-daily-${range.endKey}.csv`), 'CSV exported.')} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-xs font-medium min-h-[34px]"><span>CSV</span></button>
-          <button type="button" disabled={busyExport} onClick={() => void runExport(async () => { await saveReportDigestToNotes(exportBundle); }, 'Markdown digest saved to Notes OS.')} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] px-3 py-1.5 text-xs font-semibold min-h-[34px]"><FileText className="w-3.5 h-3.5" /><span>Save to Notes</span></button>
-        </div>
-      </div>
+      <PageHeader
+        title="Reports & Insights"
+        subtitle={`${range.label} (${range.startKey} → ${range.endKey}) • 100% offline analytics`}
+        icon={<BarChart3 className="w-5 h-5" />}
+        tintHex={MODULE_TINT_HEX.reports}
+        actions={
+          <div data-pdf-hide="true" className="flex items-center gap-1.5 flex-wrap">
+            <button type="button" disabled={busyExport} onClick={() => reportRef.current && void runExport(() => exportVisualReportPdf(reportRef.current!, 'white_paper', `lifelog-report-${range.endKey}.pdf`), 'White-paper PDF exported.')} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-xs font-medium min-h-[34px] hover:bg-[var(--surface-2)]"><Download className="w-3.5 h-3.5" /><span>PDF Light</span></button>
+            <button type="button" disabled={busyExport} onClick={() => reportRef.current && void runExport(() => exportVisualReportPdf(reportRef.current!, 'dark_screen', `lifelog-report-dark-${range.endKey}.pdf`), 'Dark-mode PDF exported.')} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-xs font-medium min-h-[34px] hover:bg-[var(--surface-2)]"><Download className="w-3.5 h-3.5" /><span>PDF Dark</span></button>
+            <button type="button" disabled={busyExport} onClick={() => void runExport(() => exportAnalyticsExcel(exportBundle, `lifelog-analytics-${range.endKey}.xlsx`), 'Excel workbook exported.')} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-xs font-medium min-h-[34px] hover:bg-[var(--surface-2)]"><FileSpreadsheet className="w-3.5 h-3.5" /><span>Excel</span></button>
+            <button type="button" disabled={busyExport} onClick={() => void runExport(() => exportAnalyticsCsv([['Date', 'Focus Min', 'Pause Min', 'Break Min', 'Tasks Done'], ...dailySeries.map((d) => [d.dateKey, d.focusMin, d.pauseMin, d.breakMin, d.completedTasks])], `lifelog-daily-${range.endKey}.csv`), 'CSV exported.')} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-xs font-medium min-h-[34px] hover:bg-[var(--surface-2)]"><span>CSV</span></button>
+            <button type="button" disabled={busyExport} onClick={() => void runExport(async () => { await saveReportDigestToNotes(exportBundle); }, 'Markdown digest saved to Notes OS.')} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] px-3 py-1.5 text-xs font-semibold min-h-[34px] tactile-press"><FileText className="w-3.5 h-3.5" /><span>Save to Notes</span></button>
+          </div>
+        }
+      />
 
       <div data-pdf-hide="true" className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-1.5 flex-wrap">

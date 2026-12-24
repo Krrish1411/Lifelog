@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Lock, Shield, ShieldOff } from 'lucide-react';
 import { HoldToConfirmButton } from '../../components/common/HoldToConfirmButton';
+import { CustomSelect } from '../../components/ui/CustomSelect';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useUiStore } from '../../stores/useUiStore';
 import { useVaultStore } from '../../stores/useVaultStore';
@@ -65,7 +66,7 @@ export function SecuritySettingsTab() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-4">
+      <div className="surface-card p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2 text-sm font-medium">
             {hasPassword ? <Shield className="w-4 h-4 text-[var(--accent)]" /> : <ShieldOff className="w-4 h-4 text-[var(--ink-muted)]" />}
@@ -83,19 +84,21 @@ export function SecuritySettingsTab() {
               {hasPassword ? 'Locks your AES-256 vault after inactivity.' : 'Enable a master password to activate auto-lock.'}
             </p>
           </div>
-          <select
+          <CustomSelect
+            ariaLabel="Auto-lock timer"
             disabled={!hasPassword}
-            value={settings.autoLockMinutes}
-            onChange={(e) => void updateSettings({ autoLockMinutes: Number(e.target.value) as 0 | 1 | 5 | 15 | 30 | -1 }, dek)}
-            className="rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2 text-xs disabled:opacity-50"
-          >
-            <option value={0}>Immediate</option>
-            <option value={1}>1 min</option>
-            <option value={5}>5 mins</option>
-            <option value={15}>15 mins</option>
-            <option value={30}>30 mins</option>
-            <option value={-1}>Never</option>
-          </select>
+            value={String(settings.autoLockMinutes)}
+            onChange={(val) => void updateSettings({ autoLockMinutes: Number(val) as 0 | 1 | 5 | 15 | 30 | -1 }, dek)}
+            className="w-36"
+            options={[
+              { value: '0', label: 'Immediate' },
+              { value: '1', label: '1 min' },
+              { value: '5', label: '5 mins' },
+              { value: '15', label: '15 mins' },
+              { value: '30', label: '30 mins' },
+              { value: '-1', label: 'Never' },
+            ]}
+          />
         </div>
 
         {hasPassword && (

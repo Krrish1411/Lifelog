@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { PrivacyBlurText } from '../../components/common/PrivacyBlurText';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { eventBus } from '../../core/events/eventBus';
 import { shiftDateKey } from '../../core/review/reviewMetrics';
 import { toLocalDateKey } from '../../core/utils/dateKeys';
@@ -23,6 +24,7 @@ import { useHabitStore } from '../../stores/useHabitStore';
 import { useLifeLogStore } from '../../stores/useLifeLogStore';
 import { useNoteStore } from '../../stores/useNoteStore';
 import { useTaskStore } from '../../stores/useTaskStore';
+import { MODULE_TINT_HEX } from '../../ui/accents/moduleTints';
 import { MicroLogBar } from './components/MicroLogBar';
 import { buildDayTimeline, type TimelineItemKind } from './timelineBuilder';
 
@@ -80,51 +82,47 @@ export function LifeLogOSModule() {
   );
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-start justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
-            <Activity className="w-5 h-5 text-[var(--accent)]" />
-            <span>LifeLog OS</span>
-          </h1>
-          <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-            Passive timeline stitched from your tasks, focus, habits, events & notes — zero GPS tracking.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-1">
-          <button
-            type="button"
-            aria-label="Previous day"
-            onClick={() => setDateKey((d) => shiftDateKey(d, -1))}
-            className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[var(--radius-pill)] hover:bg-[var(--surface-2)]"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <span className="px-2 text-xs font-semibold tabular-nums">{dateKey}</span>
-          <button
-            type="button"
-            aria-label="Next day"
-            onClick={() => setDateKey((d) => shiftDateKey(d, 1))}
-            className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[var(--radius-pill)] hover:bg-[var(--surface-2)]"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-          {dateKey !== todayKey && (
+    <div className="space-y-5 max-w-5xl">
+      <PageHeader
+        title="LifeLog OS"
+        subtitle="Passive timeline stitched from your tasks, focus, habits, events & notes — zero GPS tracking."
+        icon={<Activity className="w-5 h-5" />}
+        tintHex={MODULE_TINT_HEX.lifelog}
+        actions={
+          <div className="flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-1">
             <button
               type="button"
-              onClick={() => setDateKey(todayKey)}
-              className="rounded-[var(--radius-pill)] bg-[var(--accent-soft)] text-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold"
+              aria-label="Previous day"
+              onClick={() => setDateKey((d) => shiftDateKey(d, -1))}
+              className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[var(--radius-pill)] hover:bg-[var(--surface-2)]"
             >
-              Today
+              <ChevronLeft className="w-4 h-4" />
             </button>
-          )}
-        </div>
-      </div>
+            <span className="px-2 text-xs font-semibold tabular-nums">{dateKey}</span>
+            <button
+              type="button"
+              aria-label="Next day"
+              onClick={() => setDateKey((d) => shiftDateKey(d, 1))}
+              className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[var(--radius-pill)] hover:bg-[var(--surface-2)]"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+            {dateKey !== todayKey && (
+              <button
+                type="button"
+                onClick={() => setDateKey(todayKey)}
+                className="rounded-[var(--radius-pill)] bg-[var(--accent-soft)] text-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold"
+              >
+                Today
+              </button>
+            )}
+          </div>
+        }
+      />
 
       <MicroLogBar dateKey={dateKey} />
 
-      <section className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-4">
+      <section className="surface-card p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-sm font-semibold tabular-nums">Timeline ({visible.length})</h2>
           <div className="flex items-center gap-1.5">

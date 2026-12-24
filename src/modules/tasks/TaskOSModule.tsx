@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
+import { CheckSquare, Folder } from 'lucide-react';
 import { useSlidingPill } from '../../components/common/useSlidingPill';
 import { QuickCaptureBar } from '../../components/common/QuickCaptureBar';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { selectInboxTasks, selectUpcomingTasks } from '../../core/tasks/taskSelectors';
 import { useFeatureFlag } from '../../stores/useSettingsStore';
 import { useTaskStore } from '../../stores/useTaskStore';
 import { useVaultStore } from '../../stores/useVaultStore';
+import { MODULE_TINT_HEX } from '../../ui/accents/moduleTints';
 import type { Project } from '../../core/db/types';
 import { TodayView } from './components/TodayView';
 import { VirtualizedTaskList } from './components/VirtualizedTaskList';
@@ -62,33 +66,38 @@ export function TaskOSModule() {
     : [];
 
   return (
-    <div className="space-y-4 max-w-6xl">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">Task OS</h1>
-        <div
-          ref={containerRef}
-          className="relative flex flex-wrap gap-1 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-1"
-        >
-          <span
-            aria-hidden="true"
-            className="absolute top-0 left-0 rounded-[var(--radius-pill)] bg-[var(--accent)] pointer-events-none"
-            style={pillStyle}
-          />
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              ref={registerItem(tab.id)}
-              type="button"
-              onClick={() => setView(tab.id)}
-              className={`relative z-10 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs font-medium transition-colors ${
-                activeTab === tab.id ? 'text-[var(--accent-ink)]' : 'text-[var(--ink-secondary)]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="space-y-5 max-w-6xl">
+      <PageHeader
+        title="Task OS"
+        subtitle="Inbox, daily execution, upcoming schedule, projects & Kanban."
+        icon={<CheckSquare className="w-5 h-5" />}
+        tintHex={MODULE_TINT_HEX.tasks}
+        actions={
+          <div
+            ref={containerRef}
+            className="relative flex flex-wrap gap-1 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-1"
+          >
+            <span
+              aria-hidden="true"
+              className="absolute top-0 left-0 rounded-[var(--radius-pill)] bg-[var(--accent)] pointer-events-none"
+              style={pillStyle}
+            />
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                ref={registerItem(tab.id)}
+                type="button"
+                onClick={() => setView(tab.id)}
+                className={`relative z-10 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs font-medium transition-colors ${
+                  activeTab === tab.id ? 'text-[var(--accent-ink)]' : 'text-[var(--ink-secondary)]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       {activeTab === 'inbox' && (
         <div className="space-y-4">
@@ -141,9 +150,11 @@ export function TaskOSModule() {
                 />
               </>
             ) : (
-              <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border-subtle)] p-8 text-center text-sm text-[var(--ink-muted)]">
-                Select or create a project on the left.
-              </div>
+              <EmptyState
+                icon={<Folder className="w-5 h-5" />}
+                title="No project selected"
+                description="Select or create a project on the left to organize tasks by milestone or section."
+              />
             )}
           </div>
         </div>

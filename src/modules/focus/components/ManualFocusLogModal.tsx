@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
+import { CustomSelect } from '../../../components/ui/CustomSelect';
 import type { FocusMode, FocusSession } from '../../../core/db/types';
 import { toLocalDateKey } from '../../../core/utils/dateKeys';
 import { useFocusStore } from '../../../stores/useFocusStore';
@@ -52,11 +53,11 @@ export function ManualFocusLogModal({ open, editingSession, onClose }: ManualFoc
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-xs bg-black/45 p-4" onClick={onClose}>
       <form
         onSubmit={(e) => void handleSubmit(e)}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[96%] overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--border-subtle)] glass-chrome p-5 space-y-4"
+        className="animate-modal-enter w-full max-w-md max-h-[96%] overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--border-subtle)] glass-chrome shadow-[var(--shadow-modal)] p-5 space-y-4"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold">
@@ -82,45 +83,43 @@ export function ManualFocusLogModal({ open, editingSession, onClose }: ManualFoc
         {!editingSession && (
           <>
             <div className="grid grid-cols-2 gap-2">
-              <label className="block space-y-1">
-                <span className="text-xs font-medium text-[var(--ink-secondary)]">Mode</span>
-                <select
+              <div className="block space-y-1">
+                <span className="text-xs font-medium text-[var(--ink-secondary)] block">Mode</span>
+                <CustomSelect
+                  ariaLabel="Focus mode"
                   value={mode}
-                  onChange={(e) => setMode(e.target.value as FocusMode)}
-                  className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2 text-xs"
-                >
-                  <option value="pomodoro">Pomodoro</option>
-                  <option value="countdown">Countdown</option>
-                  <option value="flow">Flow</option>
-                </select>
-              </label>
+                  onChange={(val) => setMode(val as FocusMode)}
+                  options={[
+                    { value: 'pomodoro', label: 'Pomodoro' },
+                    { value: 'countdown', label: 'Countdown' },
+                    { value: 'flow', label: 'Flow' },
+                  ]}
+                />
+              </div>
               <label className="block space-y-1">
                 <span className="text-xs font-medium text-[var(--ink-secondary)]">Date</span>
                 <input
                   type="date"
                   value={dateKey}
                   onChange={(e) => setDateKey(e.target.value)}
-                  className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2 text-xs"
+                  className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2 text-xs min-h-[38px]"
                 />
               </label>
             </div>
 
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-[var(--ink-secondary)]">Link Target (optional)</span>
-              <select
+            <div className="block space-y-1">
+              <span className="text-xs font-medium text-[var(--ink-secondary)] block">Link Target (optional)</span>
+              <CustomSelect
+                ariaLabel="Link target"
                 value={targetValue}
-                onChange={(e) => setTargetValue(e.target.value)}
-                className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2 text-xs"
-              >
-                <option value="">Free Focus (unlinked)</option>
-                {activeTasks.map((t) => (
-                  <option key={t.id} value={t.id}>Task: {t.title}</option>
-                ))}
-                {activeHabits.map((h) => (
-                  <option key={h.id} value={h.id}>Habit: {h.name}</option>
-                ))}
-              </select>
-            </label>
+                onChange={setTargetValue}
+                options={[
+                  { value: '', label: 'Free Focus (unlinked)' },
+                  ...activeTasks.map((t) => ({ value: t.id, label: `Task: ${t.title}` })),
+                  ...activeHabits.map((h) => ({ value: h.id, label: `Habit: ${h.name}` })),
+                ]}
+              />
+            </div>
           </>
         )}
 

@@ -3,6 +3,7 @@ import {
   Calendar,
   Download,
   FilePlus2,
+  FileText,
   FolderPlus,
   LayoutTemplate,
   Network,
@@ -10,6 +11,7 @@ import {
   Search,
   Upload,
 } from 'lucide-react';
+import { PageHeader } from '../../components/ui/PageHeader';
 import type { NoteTemplate } from '../../core/db/types';
 import { exportNotesToMarkdownZip, importMarkdownOrZip } from '../../core/notes/markdownZipInterop';
 import { renderTemplate } from '../../core/notes/templateEngine';
@@ -19,6 +21,7 @@ import { toLocalDateKey } from '../../core/utils/dateKeys';
 import { useNoteStore } from '../../stores/useNoteStore';
 import { useFeatureFlag } from '../../stores/useSettingsStore';
 import { useUiStore } from '../../stores/useUiStore';
+import { MODULE_TINT_HEX } from '../../ui/accents/moduleTints';
 import { HybridMarkdownEditor } from './components/HybridMarkdownEditor';
 import { KnowledgeGraphCanvas } from './components/KnowledgeGraphCanvas';
 import { NoteInspectorSidebar } from './components/NoteInspectorSidebar';
@@ -130,55 +133,59 @@ export function NotesOSModule() {
   return (
     <div className={`${zenMode ? 'fixed inset-0 z-50 bg-[var(--canvas)]' : 'h-full min-h-[calc(100vh-140px)]'} flex flex-col`}>
       {!zenMode && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-1)] px-4 py-3">
-          <div>
-            <h1 className="text-lg font-bold tracking-tight">Notes OS</h1>
-            <p className="text-xs text-[var(--ink-muted)]">Pure Markdown • Zero-Ghost drafts • Bidirectional links</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <button
-              type="button"
-              onClick={() => { setGraphView(false); openDailyNoteDraft(); }}
-              className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-1.5 font-medium hover:opacity-90"
-            >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Today&apos;s Note</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setGraphView(false);
-                openNewNoteDraft(selectedFolderId !== 'all' && selectedFolderId !== 'unfiled' ? (selectedFolderId as `fld_${string}`) : null);
-              }}
-              className="inline-flex items-center gap-1 rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] px-2.5 py-1.5 font-medium hover:opacity-90"
-            >
-              <FilePlus2 className="w-3.5 h-3.5" />
-              <span>New Note</span>
-            </button>
-            {showTemplates && (
-              <button type="button" onClick={() => setTemplatesOpen(true)} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] px-2.5 py-1.5 hover:bg-[var(--surface-2)]">
-                <LayoutTemplate className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Templates</span>
-              </button>
-            )}
-            {showGraph && (
-              <button
-                type="button"
-                onClick={() => setGraphView((g) => !g)}
-                className={`inline-flex items-center gap-1 rounded-[var(--radius-input)] border px-2.5 py-1.5 ${graphView ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium' : 'border-[var(--border-subtle)] hover:bg-[var(--surface-2)]'}`}
-              >
-                <Network className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Graph</span>
-              </button>
-            )}
-            <button type="button" aria-label="Import Markdown or ZIP" onClick={() => void handleImportMdZip()} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] px-2 py-1.5 hover:bg-[var(--surface-2)]">
-              <Upload className="w-3.5 h-3.5" />
-            </button>
-            <button type="button" aria-label="Export Markdown ZIP" onClick={() => void handleExportZip()} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] px-2 py-1.5 hover:bg-[var(--surface-2)]">
-              <Download className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </header>
+        <div className="border-b border-[var(--border-subtle)] bg-[var(--surface-1)] px-4 py-3">
+          <PageHeader
+            title="Notes OS"
+            subtitle="Pure Markdown • Zero-Ghost drafts • Bidirectional links"
+            icon={<FileText className="w-5 h-5" />}
+            tintHex={MODULE_TINT_HEX.notes}
+            actions={
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => { setGraphView(false); openDailyNoteDraft(); }}
+                  className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-1.5 font-medium hover:opacity-90"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Today&apos;s Note</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGraphView(false);
+                    openNewNoteDraft(selectedFolderId !== 'all' && selectedFolderId !== 'unfiled' ? (selectedFolderId as `fld_${string}`) : null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] px-2.5 py-1.5 font-medium hover:opacity-90 tactile-press"
+                >
+                  <FilePlus2 className="w-3.5 h-3.5" />
+                  <span>New Note</span>
+                </button>
+                {showTemplates && (
+                  <button type="button" onClick={() => setTemplatesOpen(true)} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] px-2.5 py-1.5 hover:bg-[var(--surface-2)]">
+                    <LayoutTemplate className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Templates</span>
+                  </button>
+                )}
+                {showGraph && (
+                  <button
+                    type="button"
+                    onClick={() => setGraphView((g) => !g)}
+                    className={`inline-flex items-center gap-1 rounded-[var(--radius-input)] border px-2.5 py-1.5 ${graphView ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium' : 'border-[var(--border-subtle)] hover:bg-[var(--surface-2)]'}`}
+                  >
+                    <Network className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Graph</span>
+                  </button>
+                )}
+                <button type="button" aria-label="Import Markdown or ZIP" onClick={() => void handleImportMdZip()} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] px-2 py-1.5 hover:bg-[var(--surface-2)]">
+                  <Upload className="w-3.5 h-3.5" />
+                </button>
+                <button type="button" aria-label="Export Markdown ZIP" onClick={() => void handleExportZip()} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] px-2 py-1.5 hover:bg-[var(--surface-2)]">
+                  <Download className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            }
+          />
+        </div>
       )}
 
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row">

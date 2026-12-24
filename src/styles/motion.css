@@ -54,6 +54,8 @@
   background: var(--surface-glass);
   border-color: var(--border-subtle);
   box-shadow: inset 0 1px 0 var(--glass-rim);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 [data-theme='liquid_glass'] .glass-chrome {
@@ -71,3 +73,92 @@
     transform: translateY(-1px);
   }
 }
+
+/* Elevated Surface Cards */
+.surface-card {
+  background: var(--surface-1);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition:
+    transform var(--dur-micro) var(--ease-enter),
+    box-shadow var(--dur-micro) var(--ease-enter),
+    border-color var(--dur-micro) var(--ease-enter),
+    background-color var(--dur-micro) var(--ease-enter);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .surface-card-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-elevated);
+    border-color: var(--border-strong);
+  }
+}
+
+/* Authored GPU-Composited Entrances */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modal-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes popover-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes drawer-enter-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-page-enter {
+  animation: page-enter var(--dur-enter) var(--ease-enter) both;
+}
+
+.animate-modal-enter {
+  animation: modal-enter var(--dur-enter) var(--ease-enter) both;
+}
+
+.animate-popover-enter {
+  animation: popover-enter 140ms var(--ease-enter) both;
+}
+
+.animate-drawer-right {
+  animation: drawer-enter-right var(--dur-sheet) var(--ease-sheet) both;
+}
+
+.hero-ambient {
+  background-image: radial-gradient(
+    ellipse 80% 60% at 50% -10%,
+    color-mix(in srgb, var(--accent) 14%, transparent),
+    transparent 70%
+  );
+}
+

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
+import { CustomSelect } from '../../../components/ui/CustomSelect';
 import type { HabitArchetype, HabitFrequency, HabitRoutine } from '../../../core/db/types';
 import { useFeatureFlag } from '../../../stores/useSettingsStore';
 import { useHabitStore } from '../../../stores/useHabitStore';
@@ -65,11 +66,11 @@ export function HabitFormModal({ open, onClose }: HabitFormModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-xs bg-black/45 p-4" onClick={onClose}>
       <form
         onSubmit={(e) => void handleSubmit(e)}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[96%] overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-4"
+        className="animate-modal-enter w-full max-w-md max-h-[96%] overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--border-subtle)] bg-[var(--surface-1)] shadow-[var(--shadow-modal)] p-5 space-y-4"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold">New Habit</h2>
@@ -89,50 +90,53 @@ export function HabitFormModal({ open, onClose }: HabitFormModalProps) {
         />
 
         <div className="grid grid-cols-2 gap-2.5 text-xs">
-          <label className="space-y-1">
-            <span className="text-[var(--ink-muted)]">Type</span>
-            <select
+          <div className="space-y-1">
+            <span className="text-[var(--ink-muted)] block">Type</span>
+            <CustomSelect
+              ariaLabel="Habit type"
               value={archetype}
-              onChange={(e) => {
-                const next = e.target.value as HabitArchetype;
+              onChange={(val) => {
+                const next = val as HabitArchetype;
                 setArchetype(next);
                 if (next === 'duration') setTargetValue(30);
                 if (next === 'numeric') setTargetValue(8);
               }}
-              className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2"
-            >
-              <option value="binary">Checkmark (Binary)</option>
-              <option value="numeric">Counter (+1 Numeric)</option>
-              <option value="duration">Timed (Focus-linked)</option>
-              {allowQuit && <option value="quit">Quit / Avoid</option>}
-            </select>
-          </label>
-          <label className="space-y-1">
-            <span className="text-[var(--ink-muted)]">Routine</span>
-            <select
+              options={[
+                { value: 'binary', label: 'Checkmark (Binary)' },
+                { value: 'numeric', label: 'Counter (+1 Numeric)' },
+                { value: 'duration', label: 'Timed (Focus-linked)' },
+                ...(allowQuit ? [{ value: 'quit', label: 'Quit / Avoid' }] : []),
+              ]}
+            />
+          </div>
+          <div className="space-y-1">
+            <span className="text-[var(--ink-muted)] block">Routine</span>
+            <CustomSelect
+              ariaLabel="Habit routine"
               value={routine}
-              onChange={(e) => setRoutine(e.target.value as HabitRoutine)}
-              className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2"
-            >
-              <option value="morning">Morning</option>
-              <option value="afternoon">Afternoon</option>
-              <option value="evening">Evening</option>
-              <option value="anytime">Anytime</option>
-            </select>
-          </label>
-          <label className="space-y-1">
-            <span className="text-[var(--ink-muted)]">Frequency</span>
-            <select
+              onChange={(val) => setRoutine(val as HabitRoutine)}
+              options={[
+                { value: 'morning', label: 'Morning' },
+                { value: 'afternoon', label: 'Afternoon' },
+                { value: 'evening', label: 'Evening' },
+                { value: 'anytime', label: 'Anytime' },
+              ]}
+            />
+          </div>
+          <div className="space-y-1">
+            <span className="text-[var(--ink-muted)] block">Frequency</span>
+            <CustomSelect
+              ariaLabel="Habit frequency"
               value={freqType}
-              onChange={(e) => setFreqType(e.target.value as HabitFrequency['type'])}
-              className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2"
-            >
-              <option value="daily">Daily</option>
-              <option value="weekdays">Weekdays (Mon–Fri)</option>
-              <option value="times_per_week">Times per week</option>
-              <option value="every_n_days">Every N days</option>
-            </select>
-          </label>
+              onChange={(val) => setFreqType(val as HabitFrequency['type'])}
+              options={[
+                { value: 'daily', label: 'Daily' },
+                { value: 'weekdays', label: 'Weekdays (Mon–Fri)' },
+                { value: 'times_per_week', label: 'Times per week' },
+                { value: 'every_n_days', label: 'Every N days' },
+              ]}
+            />
+          </div>
           {freqType === 'times_per_week' && (
             <label className="space-y-1">
               <span className="text-[var(--ink-muted)]">Days / week</span>

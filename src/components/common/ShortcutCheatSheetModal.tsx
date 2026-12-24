@@ -15,9 +15,9 @@ export function ShortcutCheatSheetModal({ open, onClose }: ShortcutCheatSheetMod
   const categories = Array.from(new Set(DEFAULT_SHORTCUTS.map((d) => d.category)));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4" onClick={onClose}>
       <div
-        className="w-full max-w-xl max-h-[96%] overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--border-subtle)] glass-chrome p-5 space-y-4"
+        className="w-full max-w-xl max-h-[96%] overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--border-subtle)] glass-chrome shadow-[var(--shadow-modal)] animate-modal-enter p-5 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">

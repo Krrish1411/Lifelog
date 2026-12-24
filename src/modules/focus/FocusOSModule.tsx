@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Coffee, Maximize2, Pause, Play, Plus, Square } from 'lucide-react';
+import { Coffee, Maximize2, Pause, Play, Plus, Square, Timer } from 'lucide-react';
+import { CustomSelect } from '../../components/ui/CustomSelect';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { useSlidingPill } from '../../components/common/useSlidingPill';
 import type { FocusMode, FocusSession } from '../../core/db/types';
 import { formatTimerClock, suggestFlowBreakMinutes } from '../../core/focus/focusEngine';
 import { ambientSynth, type AmbientSoundType } from '../../core/focus/ambientSynth';
-import { useSlidingPill } from '../../components/common/useSlidingPill';
 import { useFocusStore } from '../../stores/useFocusStore';
 import { useHabitStore } from '../../stores/useHabitStore';
 import { useFeatureFlag, useSettingsStore } from '../../stores/useSettingsStore';
 import { useTaskStore } from '../../stores/useTaskStore';
 import { useVaultStore } from '../../stores/useVaultStore';
+import { MODULE_TINT_HEX } from '../../ui/accents/moduleTints';
 import { useLiveFocusMetrics } from './useLiveFocusTick';
 import { AmbientMixerBar } from './components/AmbientMixerBar';
 import { FocusBanners } from './components/FocusBanners';
@@ -135,36 +138,38 @@ export function FocusOSModule() {
   const openHabits = habits.filter((h) => h.deletedAt === null && !h.archived);
 
   return (
-    <div className="space-y-4">
-      <header className="flex items-center justify-between flex-wrap gap-2">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Focus OS</h1>
-          <p className="text-xs text-[var(--ink-muted)]">Wall-clock timer with strict Pause vs Break separation.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {showZen && active && (
+    <div className="space-y-5">
+      <PageHeader
+        title="Focus OS"
+        subtitle="Wall-clock timer with strict Pause vs Break separation."
+        icon={<Timer className="w-5 h-5" />}
+        tintHex={MODULE_TINT_HEX.focus}
+        actions={
+          <>
+            {showZen && active && (
+              <button
+                type="button"
+                onClick={() => setZenOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-2)] tactile-press"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+                <span>Zen</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setZenOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-3 py-1.5 text-xs font-medium"
+              onClick={() => {
+                setTrimTarget(null);
+                setManualOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-2)] tactile-press"
             >
-              <Maximize2 className="w-3.5 h-3.5" />
-              <span>Zen</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Manual Log</span>
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setTrimTarget(null);
-              setManualOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-3 py-1.5 text-xs font-medium"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Manual Log</span>
-          </button>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       <FocusBanners
         recoveryVisible={Boolean(recoveryBanner && active)}
@@ -181,9 +186,9 @@ export function FocusOSModule() {
         onSaveShortAttempt={() => void handleFinish(true)}
       />
 
-      <section className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 flex flex-col items-center gap-4">
-        <div ref={containerRef} className="relative inline-flex rounded-[var(--radius-pill)] bg-[var(--surface-2)] p-1">
-          <div className="absolute top-0 left-0 rounded-[var(--radius-pill)] bg-[var(--surface-1)] shadow-sm pointer-events-none" style={pillStyle} />
+      <section className="surface-card p-6 sm:p-7 flex flex-col items-center gap-5">
+        <div ref={containerRef} className="relative inline-flex rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-2)] p-1">
+          <div className="absolute top-0 left-0 rounded-[var(--radius-pill)] bg-[var(--surface-1)] shadow-[var(--shadow-xs)] pointer-events-none" style={pillStyle} />
           {modes.map((m) => (
             <button
               key={m.id}
@@ -192,7 +197,7 @@ export function FocusOSModule() {
               disabled={Boolean(active)}
               onClick={() => setSelectedMode(m.id)}
               className={`relative z-10 px-3.5 py-1.5 text-xs font-medium rounded-[var(--radius-pill)] ${
-                effectiveMode === m.id ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
+                effectiveMode === m.id ? 'text-[var(--ink-primary)] font-semibold' : 'text-[var(--ink-muted)]'
               } disabled:opacity-60`}
             >
               {m.label}
@@ -201,7 +206,14 @@ export function FocusOSModule() {
         </div>
 
         <div className="relative flex items-center justify-center">
-          <svg width="212" height="212" viewBox="0 0 212 212" aria-label="Focus session timer">
+          {active && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-4 rounded-full blur-2xl opacity-35 pointer-events-none transition-opacity"
+              style={{ backgroundColor: active.phase === 'paused' ? 'var(--status-warning)' : 'var(--accent)' }}
+            />
+          )}
+          <svg width="212" height="212" viewBox="0 0 212 212" aria-label="Focus session timer" className="relative">
             <circle cx="106" cy="106" r={r} fill="none" stroke="var(--surface-2)" strokeWidth="8" />
             <circle
               cx="106"
@@ -245,68 +257,63 @@ export function FocusOSModule() {
 
         {!active ? (
           <div className="w-full max-w-md space-y-2.5">
-            <select
-              aria-label="Focus target"
+            <CustomSelect
+              ariaLabel="Focus target"
               value={targetKey}
-              onChange={(e) => setTargetKey(e.target.value)}
-              className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-3 py-2 text-xs"
-            >
-              <option value="">Free Focus (unlinked)</option>
-              {openTasks.map((t) => (
-                <option key={t.id} value={t.id}>{t.depth > 0 ? '↳ ' : ''}Task: {t.title}</option>
-              ))}
-              {openHabits.map((h) => (
-                <option key={h.id} value={h.id}>Habit: {h.name}</option>
-              ))}
-            </select>
+              onChange={setTargetKey}
+              options={[
+                { value: '', label: 'Free Focus (unlinked)' },
+                ...openTasks.map((t) => ({ value: t.id, label: `${t.depth > 0 ? '↳ ' : ''}Task: ${t.title}` })),
+                ...openHabits.map((h) => ({ value: h.id, label: `Habit: ${h.name}` })),
+              ]}
+            />
 
             {effectiveMode !== 'flow' && settings.focusPresets.length > 0 && (
-              <select
-                aria-label="Focus preset"
+              <CustomSelect
+                ariaLabel="Focus preset"
                 value={settings.activeFocusPresetId}
-                onChange={(e) => void updateSettings({ activeFocusPresetId: e.target.value }, useVaultStore.getState().dek)}
-                className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-3 py-2 text-xs"
-              >
-                {settings.focusPresets.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name} ({p.workMinutes}m / {p.shortBreakMinutes}m)</option>
-                ))}
-              </select>
+                onChange={(val) => void updateSettings({ activeFocusPresetId: val }, useVaultStore.getState().dek)}
+                options={settings.focusPresets.map((p) => ({
+                  value: p.id,
+                  label: `${p.name} (${p.workMinutes}m / ${p.shortBreakMinutes}m)`,
+                }))}
+              />
             )}
 
             <button
               type="button"
               onClick={handleStart}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] py-2.5 text-sm font-semibold tactile-press"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] py-3 text-sm font-semibold tactile-press"
             >
               <Play className="w-4 h-4" />
               <span>Start Focus</span>
             </button>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
             {active.phase === 'paused' ? (
-              <button type="button" onClick={resumeSession} className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] px-4 py-2 text-xs font-semibold tactile-press">
+              <button type="button" onClick={resumeSession} className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] px-5 py-2.5 text-xs font-semibold tactile-press">
                 <Play className="w-3.5 h-3.5" /> Resume
               </button>
             ) : active.phase === 'break' ? (
-              <button type="button" onClick={endBreak} className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] px-4 py-2 text-xs font-semibold tactile-press">
+              <button type="button" onClick={endBreak} className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] px-5 py-2.5 text-xs font-semibold tactile-press">
                 <Play className="w-3.5 h-3.5" /> End Break
               </button>
             ) : (
               <>
-                <button type="button" onClick={pauseSession} className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-4 py-2 text-xs font-medium tactile-press">
+                <button type="button" onClick={pauseSession} className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-4 py-2.5 text-xs font-medium hover:border-[var(--border-strong)] tactile-press">
                   <Pause className="w-3.5 h-3.5" /> Pause
                 </button>
                 <button
                   type="button"
                   onClick={() => startBreak(active.mode === 'flow' ? 'flow_recovery' : 'short')}
-                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-3.5 py-2 text-xs font-medium tactile-press"
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-4 py-2.5 text-xs font-medium hover:border-[var(--border-strong)] tactile-press"
                 >
                   <Coffee className="w-3.5 h-3.5" /> Break ({suggestFlowBreakMinutes(metrics.netWorkSec)}m)
                 </button>
               </>
             )}
-            <button type="button" onClick={() => void handleFinish(false)} className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border border-[var(--status-danger)] text-[var(--status-danger)] px-4 py-2 text-xs font-medium tactile-press">
+            <button type="button" onClick={() => void handleFinish(false)} className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border border-[var(--status-danger)] text-[var(--status-danger)] px-4 py-2.5 text-xs font-semibold tactile-press">
               <Square className="w-3.5 h-3.5" /> Finish
             </button>
           </div>

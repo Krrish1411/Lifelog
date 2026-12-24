@@ -42,10 +42,10 @@ export function TemplateManagerModal({ open, onClose, onInsertTemplate }: Templa
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4" onClick={onClose}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[96%] flex flex-col rounded-[var(--radius-modal)] border border-[var(--border-subtle)] bg-[var(--surface-1)] overflow-hidden"
+        className="w-full max-w-2xl max-h-[96%] flex flex-col rounded-[var(--radius-modal)] border border-[var(--border-subtle)] bg-[var(--surface-1)] shadow-[var(--shadow-modal)] animate-modal-enter overflow-hidden"
       >
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
           <div>

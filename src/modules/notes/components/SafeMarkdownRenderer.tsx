@@ -15,10 +15,10 @@ interface SafeMarkdownRendererProps {
 }
 
 const CALLOUT_STYLES: Record<CalloutKind, { border: string; icon: ReactNode; label: string }> = {
-  tip: { border: 'border-l-[var(--status-success)] bg-[var(--surface-2)]', icon: <Lightbulb className="w-3.5 h-3.5 text-[var(--status-success)]" />, label: 'Tip' },
-  warning: { border: 'border-l-[var(--status-warning)] bg-[var(--surface-2)]', icon: <AlertTriangle className="w-3.5 h-3.5 text-[var(--status-warning)]" />, label: 'Warning' },
-  info: { border: 'border-l-[var(--accent)] bg-[var(--surface-2)]', icon: <Info className="w-3.5 h-3.5 text-[var(--accent)]" />, label: 'Info' },
-  note: { border: 'border-l-[var(--ink-muted)] bg-[var(--surface-2)]', icon: <Info className="w-3.5 h-3.5 text-[var(--ink-secondary)]" />, label: 'Note' },
+  tip: { border: 'border-[var(--status-success)]/35 bg-[var(--status-success)]/8', icon: <Lightbulb className="w-3.5 h-3.5 text-[var(--status-success)]" />, label: 'Tip' },
+  warning: { border: 'border-[var(--status-warning)]/35 bg-[var(--status-warning)]/8', icon: <AlertTriangle className="w-3.5 h-3.5 text-[var(--status-warning)]" />, label: 'Warning' },
+  info: { border: 'border-[var(--accent)]/35 bg-[var(--accent-soft)]', icon: <Info className="w-3.5 h-3.5 text-[var(--accent)]" />, label: 'Info' },
+  note: { border: 'border-[var(--border-subtle)] bg-[var(--surface-2)]', icon: <Info className="w-3.5 h-3.5 text-[var(--ink-secondary)]" />, label: 'Note' },
 };
 
 export function SafeMarkdownRenderer({ contentMd, onToggleChecklistLine, onWikiClick }: SafeMarkdownRendererProps) {
@@ -153,7 +153,7 @@ export function SafeMarkdownRenderer({ contentMd, onToggleChecklistLine, onWikiC
           case 'callout': {
             const style = CALLOUT_STYLES[block.kind];
             return (
-              <div key={key} className={`rounded-r-[var(--radius-input)] border border-[var(--border-subtle)] border-l-4 p-3 space-y-1 ${style.border}`}>
+              <div key={key} className={`rounded-[var(--radius-input)] border p-3.5 space-y-1 ${style.border}`}>
                 <div className="flex items-center gap-1.5 text-xs font-semibold">
                   {style.icon}
                   <span>{block.title || style.label}</span>

@@ -1,5 +1,6 @@
 import { useState, type FocusEvent } from 'react';
 import { Link2, Trash2, X } from 'lucide-react';
+import { CustomSelect } from '../../../components/ui/CustomSelect';
 import type { EnergyLevel, RecurrenceRule, Task, TaskPriority, TaskStatus } from '../../../core/db/types';
 import { computeEffectiveEstimateMinutes, wouldCreateDependencyCycle } from '../../../core/tasks/taskSelectors';
 import { useFeatureFlag } from '../../../stores/useSettingsStore';
@@ -85,10 +86,10 @@ export function TaskDetailDrawer({ taskId, onClose }: TaskDetailDrawerProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end backdrop-blur-xs bg-black/45" onClick={onClose}>
       <aside
         onClick={(e) => e.stopPropagation()}
-        className="w-full md:w-[420px] max-h-[96%] md:max-h-full overflow-y-auto rounded-t-[var(--radius-modal)] md:rounded-none md:border-l border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-4"
+        className="animate-drawer-right w-full md:w-[420px] max-h-[96%] md:max-h-full overflow-y-auto rounded-t-[var(--radius-modal)] md:rounded-none md:border-l border-[var(--border-subtle)] bg-[var(--surface-1)] shadow-[var(--shadow-modal)] p-5 space-y-4"
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">Task Details</span>
@@ -133,61 +134,61 @@ export function TaskDetailDrawer({ taskId, onClose }: TaskDetailDrawerProps) {
         />
 
         <div className="grid grid-cols-2 gap-2.5 text-xs">
-          <label className="space-y-1">
-            <span className="text-[var(--ink-muted)]">Status</span>
-            <select
+          <div className="space-y-1">
+            <span className="text-[var(--ink-muted)] block">Status</span>
+            <CustomSelect
+              ariaLabel="Status"
               value={task.status}
-              onChange={(e) => patch({ status: e.target.value as TaskStatus, completedAt: e.target.value === 'done' ? Date.now() : null })}
-              className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2"
-            >
-              <option value="inbox">Inbox</option>
-              <option value="todo">To Do</option>
-              <option value="in_progress">In Progress</option>
-              <option value="waiting">Waiting</option>
-              <option value="done">Done</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-          </label>
-          <label className="space-y-1">
-            <span className="text-[var(--ink-muted)]">Priority</span>
-            <select
-              value={task.priority}
-              onChange={(e) => patch({ priority: Number(e.target.value) as TaskPriority })}
-              className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2"
-            >
-              <option value={1}>P1 — Critical</option>
-              <option value={2}>P2 — High</option>
-              <option value={3}>P3 — Medium</option>
-              <option value={4}>P4 — Normal</option>
-            </select>
-          </label>
-          <label className="space-y-1">
-            <span className="text-[var(--ink-muted)]">Project</span>
-            <select
+              onChange={(val) => patch({ status: val as TaskStatus, completedAt: val === 'done' ? Date.now() : null })}
+              options={[
+                { value: 'inbox', label: 'Inbox' },
+                { value: 'todo', label: 'To Do' },
+                { value: 'in_progress', label: 'In Progress' },
+                { value: 'waiting', label: 'Waiting' },
+                { value: 'done', label: 'Done' },
+                { value: 'cancelled', label: 'Cancelled' },
+              ]}
+            />
+          </div>
+          <div className="space-y-1">
+            <span className="text-[var(--ink-muted)] block">Priority</span>
+            <CustomSelect
+              ariaLabel="Priority"
+              value={String(task.priority)}
+              onChange={(val) => patch({ priority: Number(val) as TaskPriority })}
+              options={[
+                { value: '1', label: 'P1 — Critical' },
+                { value: '2', label: 'P2 — High' },
+                { value: '3', label: 'P3 — Medium' },
+                { value: '4', label: 'P4 — Normal' },
+              ]}
+            />
+          </div>
+          <div className="space-y-1">
+            <span className="text-[var(--ink-muted)] block">Project</span>
+            <CustomSelect
+              ariaLabel="Project"
               value={task.projectId ?? ''}
-              onChange={(e) => patch({ projectId: (e.target.value || null) as `prj_${string}` | null, sectionId: null })}
-              className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2"
-            >
-              <option value="">No project</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-          </label>
-          <label className="space-y-1">
-            <span className="text-[var(--ink-muted)]">Section</span>
-            <select
-              value={task.sectionId ?? ''}
+              onChange={(val) => patch({ projectId: (val || null) as `prj_${string}` | null, sectionId: null })}
+              options={[
+                { value: '', label: 'No project' },
+                ...projects.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+            />
+          </div>
+          <div className="space-y-1">
+            <span className="text-[var(--ink-muted)] block">Section</span>
+            <CustomSelect
+              ariaLabel="Section"
               disabled={!task.projectId}
-              onChange={(e) => patch({ sectionId: (e.target.value || null) as `sec_${string}` | null })}
-              className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2 disabled:opacity-50"
-            >
-              <option value="">No section</option>
-              {projectSections.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-            </select>
-          </label>
+              value={task.sectionId ?? ''}
+              onChange={(val) => patch({ sectionId: (val || null) as `sec_${string}` | null })}
+              options={[
+                { value: '', label: 'No section' },
+                ...projectSections.map((s) => ({ value: s.id, label: s.name })),
+              ]}
+            />
+          </div>
           <label className="space-y-1">
             <span className="text-[var(--ink-muted)]">Due date</span>
             <input
@@ -223,34 +224,36 @@ export function TaskDetailDrawer({ taskId, onClose }: TaskDetailDrawerProps) {
         </label>
 
         <div className="grid grid-cols-2 gap-2.5 text-xs">
-          <label className="space-y-1">
-            <span className="text-[var(--ink-muted)]">Recurrence</span>
-            <select
+          <div className="space-y-1">
+            <span className="text-[var(--ink-muted)] block">Recurrence</span>
+            <CustomSelect
+              ariaLabel="Recurrence"
               value={task.recurrence?.unit ?? ''}
-              onChange={(e) => setRecurrenceUnit(e.target.value as '' | RecurrenceRule['unit'])}
-              className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2"
-            >
-              <option value="">None</option>
-              <option value="day">Daily</option>
-              <option value="week">Weekly</option>
-              <option value="month">Monthly</option>
-              <option value="year">Yearly</option>
-            </select>
-          </label>
+              onChange={(val) => setRecurrenceUnit(val as '' | RecurrenceRule['unit'])}
+              options={[
+                { value: '', label: 'None' },
+                { value: 'day', label: 'Daily' },
+                { value: 'week', label: 'Weekly' },
+                { value: 'month', label: 'Monthly' },
+                { value: 'year', label: 'Yearly' },
+              ]}
+            />
+          </div>
           {showEnergy && (
-            <label className="space-y-1">
-              <span className="text-[var(--ink-muted)]">Energy level</span>
-              <select
+            <div className="space-y-1">
+              <span className="text-[var(--ink-muted)] block">Energy level</span>
+              <CustomSelect
+                ariaLabel="Energy level"
                 value={task.energyLevel ?? ''}
-                onChange={(e) => patch({ energyLevel: (e.target.value || null) as EnergyLevel | null })}
-                className="w-full rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-2"
-              >
-                <option value="">Any</option>
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-              </select>
-            </label>
+                onChange={(val) => patch({ energyLevel: (val || null) as EnergyLevel | null })}
+                options={[
+                  { value: '', label: 'Any' },
+                  { value: 'low', label: 'Low' },
+                  { value: 'medium', label: 'Medium' },
+                  { value: 'high', label: 'High' },
+                ]}
+              />
+            </div>
           )}
         </div>
 
@@ -261,16 +264,17 @@ export function TaskDetailDrawer({ taskId, onClose }: TaskDetailDrawerProps) {
               <span>Blocked By</span>
             </div>
             <div className="flex gap-1.5">
-              <select
+              <CustomSelect
+                ariaLabel="Prerequisite task"
                 value={selectedDep}
-                onChange={(e) => setSelectedDep(e.target.value)}
-                className="flex-1 min-w-0 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2 py-1.5"
-              >
-                <option value="">Select prerequisite...</option>
-                {candidateDeps.map((c) => (
-                  <option key={c.id} value={c.id}>{c.title}</option>
-                ))}
-              </select>
+                onChange={setSelectedDep}
+                placeholder="Select prerequisite..."
+                className="flex-1 min-w-0"
+                options={[
+                  { value: '', label: 'Select prerequisite...' },
+                  ...candidateDeps.map((c) => ({ value: c.id, label: c.title })),
+                ]}
+              />
               <button type="button" onClick={handleAddDep} className="rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] px-3 py-1.5 font-medium">
                 Link
               </button>

@@ -110,9 +110,9 @@ export function CommandPaletteModal() {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-16" onClick={() => setOpen(false)}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 backdrop-blur-xs p-4 pt-16" onClick={() => setOpen(false)}>
       <div
-        className="w-full max-w-lg max-h-[96%] flex flex-col rounded-[var(--radius-modal)] border border-[var(--border-subtle)] glass-chrome overflow-hidden"
+        className="w-full max-w-lg max-h-[96%] flex flex-col rounded-[var(--radius-modal)] border border-[var(--border-subtle)] glass-chrome shadow-[var(--shadow-modal)] animate-modal-enter overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] px-3 py-2.5">

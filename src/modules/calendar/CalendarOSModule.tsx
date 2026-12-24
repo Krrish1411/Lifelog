@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Plus, Upload } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Download, Plus, Upload } from 'lucide-react';
 import type { CalendarEvent, Task } from '../../core/db/types';
 import { exportEventsToIcs, parseIcsToEvents } from '../../core/calendar/icsCodec';
 import { toLocalDateKey } from '../../core/utils/dateKeys';
 import { useSlidingPill } from '../../components/common/useSlidingPill';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { getPlatformBridge } from '../../platform/PlatformBridge';
 import { useCalendarStore } from '../../stores/useCalendarStore';
 import { useFocusStore } from '../../stores/useFocusStore';
@@ -11,6 +12,7 @@ import { useHabitStore } from '../../stores/useHabitStore';
 import { useFeatureFlag } from '../../stores/useSettingsStore';
 import { useTaskStore } from '../../stores/useTaskStore';
 import { useUiStore } from '../../stores/useUiStore';
+import { MODULE_TINT_HEX } from '../../ui/accents/moduleTints';
 import { TaskDetailDrawer } from '../tasks/components/TaskDetailDrawer';
 import { AgendaListView } from './components/AgendaListView';
 import { CalendarEventModal } from './components/CalendarEventModal';
@@ -121,45 +123,47 @@ export function CalendarOSModule() {
 
   return (
     <div className="space-y-4">
-      <header className="flex items-center justify-between flex-wrap gap-2">
-        <div className="flex items-center gap-2">
-          <h1 className="text-xl font-semibold tracking-tight">Calendar OS</h1>
-          <div className="flex items-center rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)]">
-            <button type="button" aria-label="Previous period" onClick={() => shiftAnchor(-1)} className="p-1.5 hover:bg-[var(--surface-2)]">
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button type="button" onClick={() => setAnchorDate(new Date())} className="px-2 py-1 text-xs font-medium">
-              Today
-            </button>
-            <button type="button" aria-label="Next period" onClick={() => shiftAnchor(1)} className="p-1.5 hover:bg-[var(--surface-2)]">
-              <ChevronRight className="w-4 h-4" />
-            </button>
+      <PageHeader
+        title="Calendar OS"
+        subtitle={anchorDate.toLocaleDateString([], { month: 'long', year: 'numeric' })}
+        icon={<CalendarDays className="w-5 h-5" />}
+        tintHex={MODULE_TINT_HEX.calendar}
+        actions={
+          <div className="flex items-center flex-wrap gap-2">
+            <div className="flex items-center rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)]">
+              <button type="button" aria-label="Previous period" onClick={() => shiftAnchor(-1)} className="p-1.5 hover:bg-[var(--surface-2)]">
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={() => setAnchorDate(new Date())} className="px-2.5 py-1 text-xs font-medium">
+                Today
+              </button>
+              <button type="button" aria-label="Next period" onClick={() => shiftAnchor(1)} className="p-1.5 hover:bg-[var(--surface-2)]">
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+            <PlannedVsActualToggle enabled={plannedVsActual} onToggle={() => setPlannedVsActual((v) => !v)} />
+            {allowIcs && (
+              <>
+                <button type="button" onClick={() => void handleImportIcs()} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-xs font-medium hover:bg-[var(--surface-2)]">
+                  <Upload className="w-3.5 h-3.5" /> Import .ics
+                </button>
+                <button type="button" onClick={() => void handleExportIcs()} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-xs font-medium hover:bg-[var(--surface-2)]">
+                  <Download className="w-3.5 h-3.5" /> Export .ics
+                </button>
+              </>
+            )}
+            {allowPureEvents && (
+              <button
+                type="button"
+                onClick={() => openNewEvent(new Date(anchorDate.getFullYear(), anchorDate.getMonth(), anchorDate.getDate(), 10, 0).getTime())}
+                className="inline-flex items-center gap-1 rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] px-3.5 py-1.5 text-xs font-semibold tactile-press"
+              >
+                <Plus className="w-3.5 h-3.5" /> New Event
+              </button>
+            )}
           </div>
-        </div>
-
-        <div className="flex items-center flex-wrap gap-2">
-          <PlannedVsActualToggle enabled={plannedVsActual} onToggle={() => setPlannedVsActual((v) => !v)} />
-          {allowIcs && (
-            <>
-              <button type="button" onClick={() => void handleImportIcs()} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-xs font-medium">
-                <Upload className="w-3.5 h-3.5" /> Import .ics
-              </button>
-              <button type="button" onClick={() => void handleExportIcs()} className="inline-flex items-center gap-1 rounded-[var(--radius-input)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-xs font-medium">
-                <Download className="w-3.5 h-3.5" /> Export .ics
-              </button>
-            </>
-          )}
-          {allowPureEvents && (
-            <button
-              type="button"
-              onClick={() => openNewEvent(new Date(anchorDate.getFullYear(), anchorDate.getMonth(), anchorDate.getDate(), 10, 0).getTime())}
-              className="inline-flex items-center gap-1 rounded-[var(--radius-input)] bg-[var(--accent)] text-[var(--accent-ink)] px-3 py-1.5 text-xs font-semibold tactile-press"
-            >
-              <Plus className="w-3.5 h-3.5" /> New Event
-            </button>
-          )}
-        </div>
-      </header>
+        }
+      />
 
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div ref={containerRef} className="relative inline-flex rounded-[var(--radius-pill)] bg-[var(--surface-2)] p-1 overflow-x-auto max-w-full">
